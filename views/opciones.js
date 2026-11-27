@@ -28,7 +28,8 @@ export const ESTADOS_CARGO = [
     { valor: 'pendiente', texto: 'Pendiente' },
     { valor: 'parcial', texto: 'Parcial' },
     { valor: 'vencido', texto: 'Vencido' },
-    { valor: 'pagado', texto: 'Pagado' }
+    { valor: 'pagado', texto: 'Pagado' },
+    { valor: 'cubierto_por_prestamo', texto: 'Cubierto por préstamo' }
 ];
 
 export const METODOS_PAGO = [
@@ -49,8 +50,8 @@ export const SENTIDOS_CAJA = [
 
 export const CONCEPTO_EXPENSAS = 'Expensas';  // igual que config/config.js
 
-// Sugerencias para el concepto de un cargo manual
-export const CONCEPTOS_CARGO = [CONCEPTO_EXPENSAS, 'Multa', 'Cuota extraordinaria', 'Reparación', 'Consumo de agua'];
+// Sugerencias para el concepto de un cargo manual (las cuotas extraordinarias tienen su propia pantalla)
+export const CONCEPTOS_CARGO = [CONCEPTO_EXPENSAS, 'Multa', 'Reparación', 'Consumo de agua'];
 
 export const MAX_MESES_ADELANTO = 24;  // igual que config/config.js
 

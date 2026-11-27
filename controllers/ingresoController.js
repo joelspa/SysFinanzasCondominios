@@ -33,7 +33,16 @@ module.exports = {
         if (meses > 0 && !data.aplica_deuda) {
             return rechazar(res, 'Para adelantar meses el pago debe aplicarse a la deuda del departamento');
         }
-        let nuevo = { ...data, meses_adelantados: meses, id_usuario: req.usuario.id_usuario };
+        // Qué hacer si sobra dinero: saldo a favor (por defecto) o aporte voluntario a una cuota en curso
+        let destino = req.body.destino_excedente === 'aporte_voluntario' ? 'aporte_voluntario' : 'saldo_favor';
+        let idCuotaAporte = Number(req.body.id_cuota_aporte) || null;
+        if (destino === 'aporte_voluntario' && (!data.aplica_deuda || !idCuotaAporte)) {
+            return rechazar(res, 'Para donar el excedente como aporte voluntario, elija la cuota extraordinaria');
+        }
+        let nuevo = {
+            ...data, meses_adelantados: meses, id_usuario: req.usuario.id_usuario,
+            destino_excedente: destino, id_cuota_aporte: idCuotaAporte
+        };
         responder(res, objIngresoModel.GuardarIngreso(req.idCondominio, nuevo).then((ingreso) => ingreso.id_ingreso));
     },
     anularIngreso: (req, res) => {

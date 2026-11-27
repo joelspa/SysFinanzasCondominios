@@ -4,7 +4,9 @@ import { dinero, mesLargo, capitalizar } from '../formato';
 
 // Muestra, antes de guardar, a qué cargos se aplicará el pago y cómo queda la cuenta
 //   simulacion: resultado de simularPago() (views/logica/pagos.js)
-export default function VistaPreviaPago({ simulacion, monto }) {
+//   aporte: { monto, cuota } si el excedente se dona como aporte voluntario (no queda a favor)
+export default function VistaPreviaPago({ simulacion, monto, aporte }) {
+    let aFavor = aporte ? Math.round((simulacion.aFavor - aporte.monto) * 100) / 100 : simulacion.aFavor;
     if (simulacion.detalle.length === 0 && !(Number(monto) > 0)) {
         return (
             <Nota tono="info" titulo="Sin deudas pendientes">
@@ -35,10 +37,13 @@ export default function VistaPreviaPago({ simulacion, monto }) {
                 {simulacion.deudaRestante > 0 && (
                     <div><span>Queda debiendo</span><strong className="texto-deuda">{dinero(simulacion.deudaRestante)}</strong></div>
                 )}
-                {simulacion.aFavor > 0 && (
-                    <div><span>Saldo a favor</span><strong className="sube">{dinero(simulacion.aFavor)}</strong></div>
+                {aFavor > 0 && (
+                    <div><span>Saldo a favor</span><strong className="sube">{dinero(aFavor)}</strong></div>
                 )}
-                {simulacion.deudaRestante === 0 && simulacion.aFavor === 0 && (
+                {aporte && (
+                    <div><span>Aporte voluntario{aporte.cuota && ' a «' + aporte.cuota + '»'}</span><strong className="texto-aporte">{dinero(aporte.monto)}</strong></div>
+                )}
+                {simulacion.deudaRestante === 0 && aFavor === 0 && !aporte && (
                     <div><span>La cuenta queda al día</span><Icono nombre="check" className="sube" /></div>
                 )}
             </div>

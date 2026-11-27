@@ -11,7 +11,7 @@ const SQL_HISTORIAL = 'EXISTS (SELECT 1 FROM residente r WHERE r.id_departamento
     + 'OR EXISTS (SELECT 1 FROM traspaso tr WHERE tr.id_departamento = v.id_departamento)';
 
 const SQL_DEPARTAMENTOS = 'SELECT id_departamento, numero, piso, estado, id_tipo_departamento, metros_cuadrados, '
-    + 'tipo_departamento, cuota_mensual, id_propietario, propietario, propietarios_activos, deuda, saldo_favor, '
+    + 'tipo_departamento, cuota_mensual, id_propietario, propietario, propietarios_activos, deuda, saldo_favor, credito_favor, '
     + '(' + SQL_HISTORIAL + ') AS con_historial FROM v_departamento v ';
 
 // Un departamento del condominio activo, o null si no existe o es de otro condominio
@@ -41,7 +41,7 @@ class departamentoModel {
         let sqlCargos = "SELECT c.id_cargo, c.concepto, TO_CHAR(c.periodo, 'YYYY-MM') AS periodo, "
             + "TO_CHAR(c.vencimiento, 'YYYY-MM-DD') AS vencimiento, c.monto, c.pagado, c.saldo, c.estado, "
             + 'c.id_responsable, p.nombre AS responsable FROM v_cargo c LEFT JOIN persona p ON p.id_persona = c.id_responsable '
-            + 'WHERE c.id_departamento = $1 ORDER BY c.periodo DESC, c.id_cargo DESC';
+            + "WHERE c.id_departamento = $1 AND c.estado <> 'anulado' ORDER BY c.periodo DESC, c.id_cargo DESC";
         let sqlPagos = "SELECT i.id_ingreso, TO_CHAR(i.fecha, 'YYYY-MM-DD') AS fecha, i.concepto, i.monto, i.aplicado, i.a_favor, "
             + 'i.metodo_pago, i.estado, i.aplica_deuda, t.nombre AS tipo_ingreso FROM v_ingreso i '
             + 'JOIN tipo_ingreso t ON t.id_tipo_ingreso = i.id_tipo_ingreso WHERE i.id_departamento = $1 '
@@ -50,13 +50,31 @@ class departamentoModel {
             + "TO_CHAR(r.fecha_fin, 'YYYY-MM-DD') AS fecha_fin, r.estado, p.nombre AS persona FROM residente r "
             + 'JOIN persona p ON p.id_persona = r.id_persona WHERE r.id_departamento = $1 ORDER BY r.estado, r.fecha_inicio DESC';
 
-        let [cargos, pagos, residentes, traspasos] = await Promise.all([
+        // Con la comunidad: lo que debe por préstamos, lo que aportó a préstamos de otros y su saldo a favor por origen
+        let sqlDeudas = "SELECT v.id_prestamo, v.monto, v.devuelto, v.saldo, v.estado, v.cuotas_devolucion, v.cuotas_pagadas, q.motivo AS cuota "
+            + 'FROM v_prestamo v JOIN cuota_extraordinaria q ON q.id_cuota_extraordinaria = v.id_cuota_extraordinaria '
+            + "WHERE v.id_departamento = $1 ORDER BY (v.estado = 'activo') DESC, v.id_prestamo DESC";
+        let sqlAportes = 'SELECT a.id_prestamo, q.motivo AS cuota, dd.numero AS deudor, a.monto_aportado, c.pagado + c.cubierto AS aportado, '
+            + 'a.monto_devuelto, c.pagado + c.cubierto - a.monto_devuelto AS por_recuperar FROM v_prestamo_aportante a '
+            + 'JOIN v_cargo c ON c.id_cargo = a.id_cargo JOIN prestamo_comunitario pr ON pr.id_prestamo = a.id_prestamo '
+            + 'JOIN cuota_extraordinaria q ON q.id_cuota_extraordinaria = pr.id_cuota_extraordinaria '
+            + 'JOIN departamento dd ON dd.id_departamento = pr.id_departamento WHERE a.id_departamento = $1 ORDER BY a.id_prestamo DESC';
+        let sqlSaldoFavor = "SELECT origen, TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha, disponible, id_ingreso, id_prestamo FROM v_saldo_favor "
+            + 'WHERE id_departamento = $1 ORDER BY fecha';
+
+        let [cargos, pagos, residentes, traspasos, deudas, aportes, saldoFavor] = await Promise.all([
             objDao.consultar(sqlCargos, [idDepartamento]),
             objDao.consultar(sqlPagos, [idDepartamento]),
             objDao.consultar(sqlResidentes, [idDepartamento]),
-            objTraspasoModel.ObtenerPorDepartamento(idDepartamento)
+            objTraspasoModel.ObtenerPorDepartamento(idDepartamento),
+            objDao.consultar(sqlDeudas, [idDepartamento]),
+            objDao.consultar(sqlAportes, [idDepartamento]),
+            objDao.consultar(sqlSaldoFavor, [idDepartamento])
         ]);
-        return { Departamento: departamento, Cargos: cargos, Pagos: pagos, Residentes: residentes, Traspasos: traspasos };
+        return {
+            Departamento: departamento, Cargos: cargos, Pagos: pagos, Residentes: residentes, Traspasos: traspasos,
+            Comunidad: { Deudas: deudas, Aportes: aportes, SaldoFavor: saldoFavor }
+        };
     }
 
     async GuardarDepartamento(idCondominio, data) {

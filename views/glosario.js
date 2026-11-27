@@ -5,6 +5,18 @@ export const GLOSARIO = {
         termino: 'Expensa',
         texto: 'Cuota mensual que paga cada departamento para cubrir los gastos comunes del condominio. El monto depende del tipo de departamento.'
     },
+    prestamoComunitario: {
+        termino: 'Préstamo de la comunidad',
+        texto: 'Cuando un propietario no puede pagar su parte de una cuota, la comunidad la cubre (primero con los aportes voluntarios y el resto entre los demás propietarios, sin quienes ya tienen un préstamo activo en esa cuota) y él la devuelve en cuotas sin intereses. Lo que devuelve vuelve como saldo a favor a quienes aportaron.'
+    },
+    aporteVoluntario: {
+        termino: 'Aporte voluntario',
+        texto: 'Lo que sobra de un pago y el propietario decide donar a una cuota extraordinaria. No reduce la cuota de los demás: se usa para cubrir préstamos de esa cuota.'
+    },
+    cuotaExtraordinaria: {
+        termino: 'Cuota extraordinaria',
+        texto: 'Cobro puntual a los propietarios para una necesidad de la comunidad (una reparación, una mejora). El monto se reparte en partes iguales, por m² o como monto fijo a algunos departamentos, y cada uno recibe su cargo.'
+    },
     cargo: {
         termino: 'Cargo',
         texto: 'Todo lo que se le cobra a un departamento: la expensa del mes, una multa o una cuota extraordinaria. Cada cargo tiene una fecha de vencimiento.'

@@ -24,6 +24,8 @@ const reporteRouter = require('./routers/reporteRouter');
 const catalogoRouter = require('./routers/catalogoRouter');
 const condominioRouter = require('./routers/condominioRouter');
 const usuarioRouter = require('./routers/usuarioRouter');
+const cuotaRouter = require('./routers/cuotaRouter');
+const prestamoRouter = require('./routers/prestamoRouter');
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -41,6 +43,8 @@ app.use('/api/departamento', departamentoRouter);
 app.use('/api/residente', residenteRouter);
 app.use('/api/ingreso', ingresoRouter);
 app.use('/api/cargo', cargoRouter);
+app.use('/api/cuota', cuotaRouter);
+app.use('/api/prestamo', prestamoRouter);
 app.use('/api/traspaso', traspasoRouter);
 app.use('/api/egreso', egresoRouter);
 app.use('/api/caja', cajaRouter);

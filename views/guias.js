@@ -43,7 +43,7 @@ const GUIAS = {
         {
             objetivo: '[data-guia="accion-principal"]',
             titulo: 'Cobros extra',
-            texto: 'Para una multa o una cuota extraordinaria, cree un cargo nuevo para ese departamento.'
+            texto: 'Para una multa u otro cobro suelto, cree un cargo nuevo para ese departamento. Las cuotas para toda la comunidad se emiten en «Cuotas extraordinarias».'
         },
         {
             objetivo: '.resumen',
@@ -161,6 +161,54 @@ const GUIAS = {
             objetivo: '.pestanas',
             titulo: 'Su historia completa',
             texto: 'Estado de cuenta, pagos, propietarios y traspasos.'
+        }
+    ],
+    '/cuota': () => [
+        {
+            objetivo: '[data-guia="accion-principal"]',
+            titulo: 'Una cuota para cada necesidad',
+            texto: 'Cuando la comunidad necesita reunir dinero (una reparación, una mejora, un daño), emita una cuota: el sistema reparte el monto entre los propietarios y crea sus cargos.'
+        },
+        {
+            objetivo: '.cuota-tarjeta',
+            titulo: 'El avance de un vistazo',
+            texto: 'Verde: lo cobrado. Azul: lo que cubrió un préstamo de la comunidad. Gris: lo que falta. La cuota se cierra cuando no quedan cargos pendientes.'
+        }
+    ],
+    '/cuota/nueva': () => [
+        {
+            objetivo: '.pasos',
+            titulo: 'Tres pasos',
+            texto: 'Datos, departamentos y vista previa. Nada se guarda hasta que pulse «Emitir» al final de la vista previa.'
+        },
+        {
+            objetivo: '.opciones-reparto',
+            titulo: 'Cómo se reparte',
+            texto: 'En partes iguales, según los m² de cada departamento, o un monto fijo solo a algunos (para un daño o arreglo puntual).'
+        }
+    ],
+    '/cuota/detalle': () => [
+        {
+            objetivo: '.cuota-avance',
+            titulo: 'Cómo va la cuota',
+            texto: 'Cuánto se cobró, cuánto cubrieron los préstamos de la comunidad, cuánto falta y los aportes voluntarios recibidos.'
+        },
+        {
+            objetivo: '.pestanas',
+            titulo: 'Todo el detalle',
+            texto: 'Los cargos de cada departamento, quién debe todavía, los préstamos (con lo que falta recuperar y quiénes aportaron) y los aportes voluntarios.'
+        }
+    ],
+    '/prestamo': () => [
+        {
+            objetivo: '[data-guia="accion-principal"]',
+            titulo: 'Cuando alguien no puede pagar',
+            texto: 'Registre la solicitud del propietario: queda pendiente hasta que el administrador la revise.'
+        },
+        {
+            objetivo: '.pestanas',
+            titulo: 'Solicitud, verificación, aprobación y aplicación',
+            texto: 'Al aprobar, se ve antes exactamente qué pasará: cuánto cubren los aportes voluntarios, cuánto paga cada propietario y el plan de devolución, sin intereses.'
         }
     ],
     '/propietario': () => [

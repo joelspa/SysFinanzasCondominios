@@ -10,7 +10,8 @@ export default function AplicacionesPago({ ingreso }) {
     }
     let aplicaciones = ingreso.aplicaciones || [];
     if (aplicaciones.length === 0) {
-        return <span className="text-body-tertiary small">{ingreso.estado === 'anulado' ? '—' : 'Saldo a favor'}</span>;
+        let texto = ingreso.estado === 'anulado' ? '—' : Number(ingreso.aporte_voluntario) > 0 ? 'Aporte voluntario' : 'Saldo a favor';
+        return <span className="text-body-tertiary small">{texto}</span>;
     }
     return (
         <div className="chips">

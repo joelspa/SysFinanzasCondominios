@@ -22,7 +22,7 @@ import AplicacionesPago from '../secciones/AplicacionesPago';
 export default function Ingresos() {
     const crud = useCrud({
         rutas: { obtener: '/api/ingreso/obtenerIngresos', guardar: '/api/ingreso/guardarIngreso' },
-        id: 'id_ingreso', nombre: 'El pago', inicial: { Ingresos: [], Departamentos: [], Tipos: [], Pendientes: [] },
+        id: 'id_ingreso', nombre: 'El pago', inicial: { Ingresos: [], Departamentos: [], Tipos: [], Pendientes: [], CuotasEnCurso: [] },
         accionAlCrear: (id) => ({ texto: 'Ver e imprimir el recibo', href: '/ingreso/comprobante?id=' + id })
     });
     const [busqueda, setBusqueda] = useState('');
@@ -30,7 +30,7 @@ export default function Ingresos() {
     const [filtroMetodo, setFiltroMetodo] = useState('');
     const [aAnular, setAAnular] = useState(null);   // pago que se va a anular
 
-    const { Ingresos: ingresos, Departamentos: departamentos, Tipos: tipos, Pendientes: pendientes } = crud.datos;
+    const { Ingresos: ingresos, Departamentos: departamentos, Tipos: tipos, Pendientes: pendientes, CuotasEnCurso: cuotas } = crud.datos;
     const formulario = crud.formulario;
 
     // Propone el primer departamento (y a su propietario como quien paga); si el condominio aún no
@@ -43,6 +43,7 @@ export default function Ingresos() {
             id_tipo_ingreso: tipoSugerido(tipos, id !== ''),
             concepto: id === '' ? '' : 'Pago de expensas', monto: '',
             fecha: hoy(), metodo_pago: 'efectivo', referencia: '', aplica_deuda: id !== '', meses_adelantados: 0,
+            destino_excedente: 'saldo_favor', id_cuota_aporte: '',
             pagador: departamento ? departamento.propietario : '',
             pagador_documento: departamento ? departamento.documento_propietario : ''
         });
@@ -83,7 +84,8 @@ export default function Ingresos() {
                 { etiqueta: 'Recaudado este mes', valor: dinero(sumar(registrados.filter((i) => i.fecha.startsWith(mesActual())))) },
                 { etiqueta: 'Total recaudado', valor: dinero(sumar(registrados)), detalle: registrados.length + (registrados.length === 1 ? ' pago registrado' : ' pagos registrados') },
                 { etiqueta: 'Deuda pendiente', valor: dinero(sumar(pendientes, 'saldo')), tono: pendientes.length > 0 ? 'critico' : undefined, ayuda: 'deudaTotal' },
-                { etiqueta: 'Saldos a favor', valor: dinero(sumar(departamentos, 'saldo_favor')), detalle: 'Pagos adelantados sin aplicar', ayuda: 'saldoFavor' }
+                { etiqueta: 'Saldos a favor', valor: dinero(sumar(departamentos, 'saldo_favor') + sumar(departamentos, 'credito_favor')),
+                    detalle: 'Pagos adelantados y devoluciones sin aplicar', ayuda: 'saldoFavor' }
             ]} />
 
             <PanelTabla mostrados={filtrados.length} total={ingresos.length} herramientas={<>
@@ -128,6 +130,11 @@ export default function Ingresos() {
                             <td className="text-end">
                                 <span className="numero fw-semibold monto">{dinero(ingreso.monto)}</span>
                                 {Number(ingreso.a_favor) > 0 && <span className="secundario sube">{dinero(ingreso.a_favor)} a favor</span>}
+                                {Number(ingreso.aporte_voluntario) > 0 && (
+                                    <span className="secundario texto-aporte" title={'Aporte voluntario a la cuota «' + ingreso.cuota_aporte + '»'}>
+                                        {dinero(ingreso.aporte_voluntario)} aporte voluntario
+                                    </span>
+                                )}
                             </td>
                             <td>
                                 <Estado valor={ingreso.estado} />
@@ -157,7 +164,7 @@ export default function Ingresos() {
                     textoAceptar={formulario.id_ingreso == 0 ? 'Registrar pago' : 'Guardar cambios'}
                     error={crud.error} onCerrar={crud.cerrarFormulario} onAceptar={crud.guardar}>
                     <FormularioPago formulario={formulario} cambiar={crud.cambiar} actualizar={crud.actualizarFormulario}
-                        departamentos={departamentos} tipos={tipos} pendientes={pendientes} />
+                        departamentos={departamentos} tipos={tipos} pendientes={pendientes} cuotas={cuotas} />
                 </Modal>
             )}
 

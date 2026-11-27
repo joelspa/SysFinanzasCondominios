@@ -42,7 +42,9 @@ export default function Comprobante() {
                     </thead>
                     <tbody>
                         {aplicaciones.length === 0 && (
-                            <tr><td colSpan={4} className="text-body-secondary">El pago quedó como saldo a favor del departamento.</td></tr>
+                            <tr><td colSpan={4} className="text-body-secondary">
+                                {Number(ingreso.aporte_voluntario) > 0 ? 'El pago se donó como aporte voluntario.' : 'El pago quedó como saldo a favor del departamento.'}
+                            </td></tr>
                         )}
                         {aplicaciones.map((a) => (
                             <tr key={a.id_cargo}>
@@ -58,6 +60,9 @@ export default function Comprobante() {
 
             <div className="comprobante-totales">
                 {Number(ingreso.a_favor) > 0 && <div><span>Queda como saldo a favor</span><span className="numero">{dinero(ingreso.a_favor)}</span></div>}
+                {Number(ingreso.aporte_voluntario) > 0 && (
+                    <div><span>Aporte voluntario a la cuota «{ingreso.cuota_aporte}»</span><span className="numero">{dinero(ingreso.aporte_voluntario)}</span></div>
+                )}
                 <div className="comprobante-total"><span>Total recibido</span><span className="numero">{dinero(ingreso.monto)}</span></div>
             </div>
             <p className="comprobante-literal">Son: {montoEnLetras(ingreso.monto)}</p>
@@ -65,7 +70,7 @@ export default function Comprobante() {
             {ingreso.estado === 'registrado' && ingreso.departamento && (
                 <p className="comprobante-pie">
                     {/* Es el saldo de hoy, no el del día del pago: si el recibo se reimprime después, la fecha lo aclara */}
-                    Saldo del departamento al {formatoFecha(hoy())}: deuda {dinero(ingreso.deuda)} · a favor {dinero(ingreso.saldo_favor)}
+                    Saldo del departamento al {formatoFecha(hoy())}: deuda {dinero(ingreso.deuda)} · a favor {dinero(Number(ingreso.saldo_favor) + Number(ingreso.credito_favor || 0))}
                 </p>
             )}
         </DocumentoComprobante>

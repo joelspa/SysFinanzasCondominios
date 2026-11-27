@@ -7,16 +7,19 @@ import VistaPreviaPago from './VistaPreviaPago';
 import { METODOS_PAGO, MAX_MESES_ADELANTO, CONCEPTO_EXPENSAS } from '../opciones';
 import { dinero, sumar, hoy } from '../formato';
 import { periodosAdelantados, simularPago, tipoSugerido } from '../logica/pagos';
+import { saldoFavorTotal } from '../logica/departamentos';
 
 // Campos del pago (izquierda) y cuenta del departamento con la vista previa (derecha)
 //   pendientes: cargos con saldo de todos los departamentos
-export default function FormularioPago({ formulario, cambiar, actualizar, departamentos, tipos, pendientes }) {
+//   cuotas: cuotas extraordinarias en curso (para donar el excedente como aporte voluntario)
+export default function FormularioPago({ formulario, cambiar, actualizar, departamentos, tipos, pendientes, cuotas = [] }) {
     const esNuevo = formulario.id_ingreso == 0;
     const aplica = formulario.aplica_deuda;
     const meses = Number(formulario.meses_adelantados) || 0;
     const departamento = departamentos.find((d) => d.id_departamento == formulario.id_departamento);
     const cuota = Number(departamento ? departamento.cuota_mensual : 0);
-    const saldoFavor = Number(departamento ? departamento.saldo_favor : 0);
+    // Todo su saldo a favor: excedente de pagos anteriores y créditos por devolución de préstamos
+    const saldoFavor = departamento ? saldoFavorTotal(departamento) : 0;
     const deudas = pendientes.filter((c) => c.id_departamento == formulario.id_departamento);
     const deuda = sumar(deudas, 'saldo');
 
@@ -27,6 +30,10 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
     const cargosVista = deudas.map((c) => ({ clave: 'cargo-' + c.id_cargo, concepto: c.concepto, periodo: c.periodo, saldo: c.saldo }))
         .concat(adelantos);
     const simulacion = simularPago(formulario.monto, saldoFavor, cargosVista);
+    // Excedente de ESTE pago: lo que sobra después de cubrir las deudas (el saldo a favor anterior se usa primero)
+    const excedente = esNuevo && aplica && departamento ? Math.min(simulacion.aFavor, Number(formulario.monto) || 0) : 0;
+    const esAporte = excedente > 0 && formulario.destino_excedente === 'aporte_voluntario';
+    const cuotaAporte = cuotas.find((c) => c.id_cuota_extraordinaria == formulario.id_cuota_aporte);
 
     // Monto para dejar la cuenta al día más los meses adelantados
     function sugerido(cantidadMeses) {
@@ -125,6 +132,42 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
                             )}
                         </div>
                     )}
+                    {excedente > 0 && (
+                        <div className="col-12">
+                            <fieldset className="excedente">
+                                <legend>¿Qué hacer con el excedente de {dinero(excedente)}?</legend>
+                                <label className={'excedente-opcion' + (!esAporte ? ' elegida' : '')}>
+                                    <input type="radio" name="destino_excedente" value="saldo_favor" checked={!esAporte}
+                                        onChange={() => actualizar({ destino_excedente: 'saldo_favor' })} />
+                                    <span>
+                                        <strong>Dejarlo como saldo a favor</strong> <span className="chip">Recomendado</span>
+                                        <small>Es crédito del propietario: se descuenta solo de sus próximos cargos.</small>
+                                    </span>
+                                </label>
+                                <label className={'excedente-opcion' + (esAporte ? ' elegida' : '') + (cuotas.length === 0 ? ' deshabilitada' : '')}>
+                                    <input type="radio" name="destino_excedente" value="aporte_voluntario" checked={esAporte} disabled={cuotas.length === 0}
+                                        onChange={() => actualizar({
+                                            destino_excedente: 'aporte_voluntario',
+                                            id_cuota_aporte: formulario.id_cuota_aporte || (cuotas[0] ? cuotas[0].id_cuota_extraordinaria : '')
+                                        })} />
+                                    <span>
+                                        <strong>Donarlo como aporte voluntario</strong>
+                                        <small>
+                                            {cuotas.length === 0 ? 'No hay cuotas extraordinarias en curso.'
+                                                : 'Solo si el propietario lo pide: entra a una cuota como donación y no reduce la cuota de los demás. No se devuelve.'}
+                                        </small>
+                                    </span>
+                                </label>
+                                {esAporte && (
+                                    <select className="form-select mt-2" aria-label="Cuota que recibe el aporte" value={formulario.id_cuota_aporte}
+                                        onChange={(e) => actualizar({ id_cuota_aporte: e.target.value })}>
+                                        {cuotas.map((c) => <option key={c.id_cuota_extraordinaria} value={c.id_cuota_extraordinaria}>
+                                            Cuota N.º {c.id_cuota_extraordinaria}: {c.motivo}</option>)}
+                                    </select>
+                                )}
+                            </fieldset>
+                        </div>
+                    )}
                     <Campo etiqueta="Fecha de pago" requerido ancho="col-sm-6">
                         <input name="fecha" type="date" className="form-control" max={hoy()} disabled={!esNuevo}
                             value={formulario.fecha} onChange={cambiar} />
@@ -179,7 +222,8 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
                 ) : !esNuevo ? (
                     <Nota tono="info">Lo que cubre este recibo no cambia: se definió cuando se registró el pago.</Nota>
                 ) : (
-                    <VistaPreviaPago simulacion={simulacion} monto={formulario.monto} />
+                    <VistaPreviaPago simulacion={simulacion} monto={formulario.monto}
+                        aporte={esAporte ? { monto: excedente, cuota: cuotaAporte ? cuotaAporte.motivo : '' } : null} />
                 )}
             </div>
         </div>

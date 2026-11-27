@@ -2911,3 +2911,944 @@ a.enlace-etiqueta:hover {
         display: none !important;
     }
 }
+
+/* ===== Cuotas extraordinarias ===== */
+.cuotas-herramientas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.cuotas-herramientas .pestanas {
+    margin-bottom: 0;
+    flex: 1 1 auto;
+}
+
+.cuotas-grilla {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 1rem;
+}
+
+@media (max-width: 575.98px) {
+    .cuotas-grilla {
+        grid-template-columns: 1fr;
+    }
+}
+
+.cuota-tarjeta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1.25rem;
+    transition: box-shadow var(--duracion-normal) ease-out, border-color var(--duracion-normal) ease-out;
+}
+
+.cuota-tarjeta:hover {
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07);
+}
+
+.cuota-tarjeta.destacada {
+    border-color: var(--serie);
+    box-shadow: 0 0 0 3px rgba(42, 120, 214, 0.15);
+}
+
+.cuota-tarjeta.anulada {
+    background: var(--superficie-2);
+}
+
+.cuota-tarjeta.anulada .cuota-motivo,
+.cuota-tarjeta.anulada .cuota-cifras strong {
+    color: var(--texto-3);
+}
+
+.cuota-tarjeta.anulada .cuota-barra span {
+    background: var(--neutro);
+}
+
+.cuota-tarjeta-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.cuota-numero {
+    margin-left: auto;
+    font-size: 0.8rem;
+    color: var(--texto-3);
+    font-variant-numeric: tabular-nums;
+}
+
+.cuota-motivo {
+    margin: 0.25rem 0 0;
+    font-size: 1.05rem;
+    font-weight: 650;
+    line-height: 1.3;
+}
+
+.cuota-descripcion {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--texto-2);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.cuota-fechas {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--texto-3);
+}
+
+.cuota-cifras {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-top: 0.5rem;
+}
+
+.cuota-cifras span {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--texto-3);
+}
+
+.cuota-cifras strong {
+    font-size: 1.3rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+}
+
+.cuota-porcentaje.completo {
+    color: var(--sube);
+}
+
+/* Barra de tres colores: cobrado (verde), cubierto por préstamo (azul) y lo que falta (el fondo gris) */
+.cuota-barra {
+    display: flex;
+    gap: 2px;
+    height: 10px;
+    border-radius: 999px;
+    background: #e3e7ee;
+    overflow: hidden;
+}
+
+.cuota-barra span {
+    height: 100%;
+    transform-origin: left;
+    animation: llenar 700ms var(--curva-llegada) both;
+    transition: width var(--duracion-lenta) var(--curva-llegada);
+}
+
+.cuota-cobrado {
+    background: var(--bueno);
+}
+
+.cuota-cubierto {
+    background: var(--serie);
+}
+
+.cuota-falta {
+    background: #e3e7ee;
+    box-shadow: inset 0 0 0 1px var(--eje);
+}
+
+.cuota-leyenda {
+    list-style: none;
+    margin: 0.25rem 0 0;
+    padding: 0;
+    font-size: 0.82rem;
+}
+
+.cuota-leyenda li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.15rem 0;
+    color: var(--texto-2);
+}
+
+.cuota-leyenda li.cero {
+    opacity: 0.55;
+}
+
+.cuota-tarjeta-pie,
+.cuota-anulacion {
+    margin-top: auto;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--borde-suave);
+}
+
+.cuota-tarjeta-pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.cuota-pendientes {
+    font-size: 0.82rem;
+    color: var(--texto-3);
+}
+
+.cuota-acciones {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.cuota-anulacion {
+    margin-bottom: 0;
+    font-size: 0.82rem;
+    color: var(--texto-3);
+}
+
+.cuotas-vacio {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 3rem 1.5rem;
+    text-align: center;
+    color: var(--texto-3);
+    font-size: 0.9rem;
+}
+
+.cuotas-vacio strong {
+    color: var(--texto);
+    font-size: 1rem;
+}
+
+.cuotas-vacio span:not(.sin-datos-icono) {
+    max-width: 520px;
+}
+
+.cuotas-vacio .sin-datos-icono {
+    width: 48px;
+    height: 48px;
+    margin-bottom: 0.5rem;
+    border-radius: 50%;
+    background: var(--superficie-2);
+    display: grid;
+    place-items: center;
+}
+
+/* Cargos filtrados por una cuota (Cuentas por cobrar) */
+.filtro-activo {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+    padding: 0.55rem 0.6rem 0.55rem 0.9rem;
+    border-radius: 0.75rem;
+    background: var(--brand-suave);
+    color: var(--texto);
+    font-size: 0.9rem;
+}
+
+.filtro-activo svg {
+    color: var(--brand);
+}
+
+.filtro-activo a {
+    margin-left: auto;
+    font-weight: 500;
+}
+
+.etiqueta-cuota {
+    margin-right: 0.4rem;
+    padding: 0.05rem 0.4rem;
+    font-size: 0.7rem;
+    background: var(--brand-suave);
+    color: var(--brand);
+    text-decoration: none;
+}
+
+.celda-concepto {
+    min-width: 200px;
+}
+
+/* ===== Nueva cuota: indicador de pasos ===== */
+.pasos {
+    display: flex;
+    gap: 0.75rem;
+    list-style: none;
+    margin: 0 0 1.25rem;
+    padding: 0;
+}
+
+.pasos li {
+    flex: 1;
+    border-top: 3px solid var(--borde);
+    transition: border-color var(--duracion-normal) ease-out;
+}
+
+.pasos li.actual {
+    border-color: var(--brand);
+}
+
+.pasos li.hecho {
+    border-color: #9dbbe9;
+}
+
+.pasos button {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.6rem 0 0;
+    border: 0;
+    background: none;
+    color: var(--texto-3);
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-align: left;
+}
+
+.pasos button:disabled {
+    cursor: default;
+}
+
+.pasos .actual button {
+    color: var(--texto);
+    font-weight: 600;
+}
+
+.pasos .hecho button {
+    color: var(--texto-2);
+}
+
+.pasos .hecho button:hover .pasos-texto {
+    color: var(--brand);
+    text-decoration: underline;
+}
+
+.pasos-numero {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    border: 1.5px solid var(--eje);
+    border-radius: 50%;
+    background: var(--superficie);
+    font-size: 0.8rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.actual .pasos-numero {
+    border-color: var(--brand);
+    background: var(--brand);
+    color: #fff;
+}
+
+.hecho .pasos-numero {
+    border-color: var(--brand-suave);
+    background: var(--brand-suave);
+    color: var(--brand);
+}
+
+@media (max-width: 575.98px) {
+    .pasos li:not(.actual) .pasos-texto {
+        display: none;
+    }
+}
+
+.pasos-acciones {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 1.25rem;
+}
+
+/* ===== Nueva cuota: formas de reparto ===== */
+.opciones-reparto {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+@media (max-width: 767.98px) {
+    .opciones-reparto {
+        grid-template-columns: 1fr;
+    }
+}
+
+.opcion-reparto {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 1rem;
+    border: 1.5px solid var(--borde);
+    border-radius: 0.75rem;
+    background: var(--superficie);
+    color: var(--texto);
+    text-align: left;
+    transition: border-color var(--duracion-rapida) ease-out, background-color var(--duracion-rapida) ease-out,
+        box-shadow var(--duracion-rapida) ease-out;
+}
+
+.opcion-reparto:hover {
+    border-color: #c3d2ea;
+}
+
+.opcion-reparto.elegida {
+    border-color: var(--brand);
+    background: var(--brand-suave);
+    box-shadow: 0 0 0 3px rgba(31, 95, 196, 0.12);
+}
+
+.opcion-reparto-icono {
+    width: 36px;
+    height: 36px;
+    margin-bottom: 0.4rem;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--brand-suave);
+    color: var(--brand);
+    transition: background-color var(--duracion-rapida) ease-out, color var(--duracion-rapida) ease-out;
+}
+
+.opcion-reparto.elegida .opcion-reparto-icono {
+    background: var(--brand);
+    color: #fff;
+}
+
+.opcion-reparto strong {
+    font-size: 0.95rem;
+}
+
+.opcion-reparto span {
+    font-size: 0.85rem;
+    color: var(--texto-2);
+}
+
+.opcion-reparto small {
+    font-size: 0.78rem;
+    color: var(--texto-3);
+}
+
+/* ===== Nueva cuota: elegir departamentos y vista previa ===== */
+.columna-casilla {
+    width: 44px;
+}
+
+.tabla-eleccion tbody tr {
+    cursor: pointer;
+}
+
+.tabla-eleccion tbody tr.elegida td {
+    background: #f5f9ff;
+}
+
+.tabla-eleccion tbody tr.deshabilitada {
+    cursor: default;
+}
+
+.tabla-eleccion tbody tr.deshabilitada td {
+    color: var(--texto-3);
+}
+
+.resumen-cuota {
+    display: grid;
+    grid-template-columns: 2fr repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1rem;
+    padding: 1rem 1.25rem;
+}
+
+@media (max-width: 767.98px) {
+    .resumen-cuota {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.resumen-cuota span,
+.emitir-totales span {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--texto-3);
+}
+
+.resumen-cuota strong {
+    font-weight: 600;
+}
+
+.columna-monto {
+    width: 210px;
+}
+
+.monto-editable {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.25rem;
+}
+
+.monto-editable input {
+    max-width: 140px;
+    text-align: right;
+}
+
+.monto-editable input.ajustado {
+    border-color: var(--aviso);
+    background: #fffaf0;
+}
+
+.emitir-cuota {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.emitir-totales {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.emitir-totales strong {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 1.25rem;
+    font-weight: 650;
+}
+
+.emitir-totales .cuadra strong {
+    color: var(--sube);
+}
+
+.emitir-totales .no-cuadra strong {
+    color: var(--critico);
+}
+
+.emitir-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--borde-suave);
+}
+
+@media (max-width: 575.98px) {
+    .emitir-totales {
+        grid-template-columns: 1fr;
+    }
+
+    .emitir-acciones .btn-lg {
+        width: 100%;
+    }
+}
+
+/* ===== Ingresos: qué hacer con el excedente de un pago ===== */
+.excedente {
+    margin: 0;
+    padding: 0.9rem 1rem 1rem;
+    border: 1px solid var(--borde);
+    border-radius: 0.75rem;
+    background: var(--superficie-2);
+}
+
+.excedente legend {
+    float: none;
+    width: auto;
+    margin: 0 0 0.6rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.excedente-opcion {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.6rem 0.75rem;
+    border: 1.5px solid transparent;
+    border-radius: 0.6rem;
+    cursor: pointer;
+    transition: border-color var(--duracion-rapida) ease-out, background-color var(--duracion-rapida) ease-out;
+}
+
+.excedente-opcion + .excedente-opcion {
+    margin-top: 0.35rem;
+}
+
+.excedente-opcion.elegida {
+    border-color: var(--brand);
+    background: var(--superficie);
+}
+
+.excedente-opcion.deshabilitada {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.excedente-opcion input {
+    margin-top: 0.2rem;
+}
+
+.excedente-opcion strong {
+    font-size: 0.9rem;
+}
+
+.excedente-opcion small {
+    display: block;
+    color: var(--texto-3);
+    font-size: 0.8rem;
+}
+
+.texto-aporte {
+    color: #6d3fc0;
+}
+
+/* ===== Préstamos de la comunidad ===== */
+.flujo-prestamo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.25rem;
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0 0 0.9rem;
+    border-bottom: 1px solid var(--borde-suave);
+    font-size: 0.82rem;
+    color: var(--texto-3);
+}
+
+.flujo-prestamo li {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.flujo-prestamo li span {
+    width: 20px;
+    height: 20px;
+    display: grid;
+    place-items: center;
+    border: 1.5px solid var(--eje);
+    border-radius: 50%;
+    font-size: 0.7rem;
+    font-weight: 600;
+}
+
+.flujo-prestamo li.hecho span {
+    border-color: var(--brand-suave);
+    background: var(--brand-suave);
+    color: var(--brand);
+}
+
+.flujo-prestamo li.actual {
+    color: var(--texto);
+    font-weight: 600;
+}
+
+.flujo-prestamo li.actual span {
+    border-color: var(--brand);
+    background: var(--brand);
+    color: #fff;
+}
+
+.solicitud-resumen {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 0.75rem 1rem;
+    margin-bottom: 1rem;
+    padding: 0.8rem 1rem;
+    border-radius: 0.75rem;
+    background: var(--superficie-2);
+}
+
+.solicitud-resumen span,
+.plan-cifras span {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--texto-3);
+}
+
+.solicitud-resumen strong {
+    font-weight: 600;
+    font-size: 0.92rem;
+}
+
+.plan-prestamo {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--borde-suave);
+}
+
+.plan-prestamo h6 {
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.plan-cifras {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+@media (max-width: 575.98px) {
+    .plan-cifras {
+        grid-template-columns: 1fr;
+    }
+}
+
+.plan-cifras strong {
+    display: block;
+    font-size: 1.2rem;
+    font-weight: 650;
+}
+
+.plan-cifras small {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--texto-3);
+}
+
+.plan-vence {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.82rem;
+    color: var(--texto-3);
+}
+
+.plan-vence input {
+    width: auto;
+}
+
+.tabla-compacta td {
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
+}
+
+.plan-cuotas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0;
+}
+
+.plan-cuotas li {
+    display: flex;
+    flex-direction: column;
+    min-width: 120px;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--borde);
+    border-radius: 0.6rem;
+    font-size: 0.8rem;
+    color: var(--texto-3);
+}
+
+.plan-cuotas li b {
+    color: var(--texto);
+    font-size: 0.95rem;
+}
+
+.fila-pendiente td {
+    background: #fffbf0;
+}
+
+.celda-motivo {
+    max-width: 320px;
+}
+
+/* ===== Detalle de una cuota extraordinaria ===== */
+.cuota-motivo a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.cuota-motivo a:hover {
+    color: var(--brand);
+    text-decoration: underline;
+}
+
+.cuota-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    padding: 1.25rem 1.5rem;
+}
+
+.cuota-cabecera h1 {
+    margin: 0.5rem 0 0.25rem;
+    font-size: 1.5rem;
+    font-weight: 650;
+}
+
+.cuota-descripcion-larga {
+    margin: 0 0 0.4rem;
+    max-width: 720px;
+    color: var(--texto-2);
+}
+
+.cuota-avance {
+    margin-bottom: 1rem;
+}
+
+.cuota-avance-cifras {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+@media (max-width: 991.98px) {
+    .cuota-avance-cifras {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.cuota-avance-cifras span,
+.prestamo-detalle-cifras span {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--texto-3);
+}
+
+.cuota-avance-cifras strong {
+    display: block;
+    font-size: 1.3rem;
+    font-weight: 650;
+}
+
+.cuota-avance-cifras small {
+    font-size: 0.78rem;
+    color: var(--texto-3);
+}
+
+.cuota-avance-barra .cuota-barra {
+    height: 14px;
+}
+
+.cuota-avance .cuota-leyenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+    margin: 0.6rem 0 0.75rem;
+}
+
+.texto-serie {
+    color: var(--serie);
+}
+
+.resumen-chico {
+    margin-bottom: 1rem;
+}
+
+.prestamo-detalle {
+    margin-bottom: 0.75rem;
+    padding: 1rem 1.25rem;
+}
+
+.prestamo-detalle-cabecera {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.prestamo-detalle-cifras {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+    margin-top: 0.75rem;
+}
+
+.prestamo-detalle-cifras strong {
+    font-weight: 600;
+}
+
+.prestamo-detalle-cifras small {
+    font-size: 0.78rem;
+    color: var(--texto-3);
+}
+
+.aportantes {
+    list-style: none;
+    margin: 0.75rem 0 0;
+    padding: 0.5rem 0 0;
+    border-top: 1px solid var(--borde-suave);
+    font-size: 0.85rem;
+}
+
+.aportantes li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1rem;
+    padding: 0.3rem 0;
+}
+
+/* ===== Ficha del departamento: cuenta con la comunidad ===== */
+.cuenta-comunidad {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.comunidad-tarjeta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 1rem 1.25rem;
+    border-left: 4px solid var(--borde);
+}
+
+.comunidad-tarjeta.deudor {
+    border-left-color: var(--critico);
+}
+
+.comunidad-tarjeta.aportante {
+    border-left-color: var(--serie);
+}
+
+.comunidad-tarjeta.favor {
+    border-left-color: var(--bueno);
+}
+
+.comunidad-titulo {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--texto-2);
+}
+
+.comunidad-tarjeta strong {
+    font-size: 1.25rem;
+    font-weight: 650;
+}
+
+.comunidad-detalle {
+    font-size: 0.8rem;
+    color: var(--texto-3);
+}
+
+.comunidad-tarjeta ul {
+    margin: 0.25rem 0 0;
+    padding-left: 1.1rem;
+    font-size: 0.82rem;
+    color: var(--texto-2);
+}

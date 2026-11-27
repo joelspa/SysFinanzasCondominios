@@ -40,7 +40,7 @@ Requisitos: **Node.js 22.9 o superior** y **PostgreSQL**.
    ```
    y abrir <http://localhost:3000>.
 
-> **¿Ya tenía una base de una versión anterior?** No ejecute `schema.sql`: aplique en orden las migraciones que le falten, por ejemplo `npm run migrar -- database/migracion_fase5.sql`, hasta la fase 9.
+> **¿Ya tenía una base de una versión anterior?** No ejecute `schema.sql`: aplique en orden las migraciones que le falten, por ejemplo `npm run migrar -- database/migracion_fase5.sql`, hasta la fase 10.
 
 ---
 
@@ -101,8 +101,18 @@ Muestra el dinero disponible (separado en caja y banco), el resultado del mes, l
 
 ### 4. Emitir lo que se cobra (Cuentas por cobrar)
 - **Generar expensas**: elija un mes y el sistema crea la expensa de cada departamento activo con la cuota de su tipo. No duplica las que ya existen.
-- **Nuevo cargo**: para cobros sueltos, como una multa o una cuota extraordinaria.
+- **Nuevo cargo**: para cobros sueltos de un departamento, como una multa.
+- Las cuotas para toda la comunidad se emiten en **Cuotas extraordinarias** (paso 4b).
 - Cada cargo muestra cuánto se pagó, cuánto falta y su estado: pendiente, parcial, pagado o vencido.
+
+### 4b. Cuotas extraordinarias y préstamos de la comunidad
+Para reunir dinero para una necesidad de la comunidad (una reparación, una mejora, un daño). Se cobra **solo a propietarios**.
+1. **Cuotas extraordinarias → Nueva cuota**: un asistente de 3 pasos. En *Datos* elija la forma de reparto (partes iguales, por m² o monto fijo a algunos departamentos); en *Departamentos*, a quién se cobra; en *Vista previa* puede ajustar a mano el monto de cada uno (la suma debe dar el total) y recién ahí **Emitir**. Los centavos del redondeo van al último cargo.
+2. Cada cuota se ve en una tarjeta con su avance: cobrado (verde), cubierto por préstamo (azul) y lo que falta (gris). **Ver detalle** muestra los cargos de cada departamento, quién debe, los préstamos y los aportes voluntarios.
+3. Al cobrar, si alguien paga de más, el formulario pregunta qué hacer con el excedente: **saldo a favor** (por defecto) o **aporte voluntario** a una cuota (no reduce la cuota de los demás).
+4. Si un propietario no puede pagar su parte: **Préstamos de la comunidad → Registrar solicitud**. El administrador la revisa con **Revisar y aprobar**: antes de confirmar ve cuánto cubren los aportes voluntarios, el cargo adicional para cada uno de los demás propietarios (sin el deudor ni quienes ya tienen un préstamo activo en esa cuota) y el plan de devolución (sin intereses). Al aprobar se aplica todo en una sola transacción.
+5. Cuando el deudor paga cada cuota de devolución, el dinero vuelve a quienes aportaron, en proporción a lo que cada uno realmente pagó, como saldo a favor. Se ve en la ficha del departamento (*Debe a la comunidad*, *Por recuperar* y el saldo a favor por origen).
+6. Una cuota solo se anula si nadie la pagó; se **cierra** (administrador) cuando no quedan cargos pendientes, aunque haya préstamos en curso.
 
 ### 5. Cobrar (Ingresos)
 1. En Cuentas por cobrar, pulse el ícono **Cobrar** de la fila de A-101 (o vaya a Ingresos → Registrar pago).
@@ -149,6 +159,9 @@ Cierre sesión (ícono de salida en el menú) e ingrese como **tesorero**:
 - **Nada se borra si tiene historial.** Pagos y gastos se anulan; los departamentos y usuarios con movimientos se marcan como inactivos, y una persona con historial no se puede eliminar.
 - **El efectivo está en la caja; lo demás, en el banco.** Así se calculan los dos saldos.
 - No se aceptan pagos, gastos ni traspasos con fecha futura.
+- **Cuota extraordinaria:** sus cargos no se editan ni se borran (se anula la cuota entera) y toda operación que crea o cambia varios registros (emitir, anular, aprobar un préstamo, repartir una devolución) va en una sola transacción.
+- **Préstamo de la comunidad:** cubre solo lo que le faltaba pagar al deudor; primero con los aportes voluntarios de la cuota y el resto en partes iguales entre los demás departamentos a los que se cobró la cuota. Se excluye al deudor, a los departamentos sin propietario y a todo departamento que tenga un préstamo activo en esa misma cuota; si no queda nadie entre quien repartir, el préstamo no se aplica. Nadie recupera más de lo que aportó; quien paga su parte tarde participa solo de las devoluciones siguientes.
+- **Pendiente (fuera de alcance por ahora):** qué pasa con un préstamo de la comunidad o con el saldo a favor por devolución si se vende el departamento. Hoy las cuotas de devolución pendientes pasan al nuevo dueño como cualquier cargo y el saldo a favor queda en el departamento.
 
 ---
 

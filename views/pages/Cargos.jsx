@@ -31,6 +31,8 @@ export default function Cargos() {
     const [filtroEstado, setFiltroEstado] = useState('');
     const [filtroPeriodo, setFiltroPeriodo] = useState('');
     const [generando, setGenerando] = useState(false);
+    // Desde una cuota extraordinaria se llega con ?cuota=ID para ver solo sus cargos
+    const [filtroCuota, setFiltroCuota] = useState(parametro('cuota') || '');
 
     const { Cargos: cargos, Departamentos: departamentos, DiaVencimiento: diaVencimiento } = crud.datos;
     const formulario = crud.formulario;
@@ -82,6 +84,7 @@ export default function Cargos() {
     const periodos = [...new Set(cargos.map((c) => c.periodo))]
         .map((periodo) => ({ valor: periodo, texto: capitalizar(mesLargo(periodo)) }));
     const filtrados = cargos.filter((c) => (filtroEstado === '' || c.estado === filtroEstado)
+        && (filtroCuota === '' || String(c.id_cuota_extraordinaria) === filtroCuota)
         && (filtroPeriodo === '' || c.periodo === filtroPeriodo)
         && coincide(busqueda, c.departamento, c.concepto, c.responsable));
     const vencidos = cargos.filter((c) => c.estado === 'vencido');
@@ -107,6 +110,18 @@ export default function Cargos() {
                 { etiqueta: 'Por cobrar', valor: dinero(sumar(porCobrar, 'saldo')), detalle: porCobrar.length + ' cargos sin vencer', tono: 'aviso', ayuda: 'porCobrar' },
                 { etiqueta: 'En mora', valor: dinero(sumar(vencidos, 'saldo')), detalle: cantidad(vencidos.length, 'cargo vencido', 'cargos vencidos'), tono: vencidos.length > 0 ? 'critico' : undefined, ayuda: 'mora' }
             ]} />
+
+            {filtroCuota !== '' && (
+                <div className="filtro-activo">
+                    <Icono nombre="cuota" tamano={16} />
+                    <span>Solo los cargos de la <b>cuota extraordinaria N.º {filtroCuota}</b></span>
+                    <a href="/cuota">Ver la cuota</a>
+                    <button type="button" className="boton-icono" aria-label="Quitar el filtro" title="Ver todos los cargos"
+                        onClick={() => { setFiltroCuota(''); window.history.replaceState(null, '', '/cargo'); }}>
+                        <Icono nombre="cerrar" tamano={15} />
+                    </button>
+                </div>
+            )}
 
             <PanelTabla mostrados={filtrados.length} total={cargos.length} herramientas={<>
                 <Buscador valor={busqueda} onCambiar={setBusqueda} placeholder="Buscar por departamento, concepto o responsable" />
@@ -137,9 +152,14 @@ export default function Cargos() {
                         <tr key={cargo.id_cargo}>
                             <td className="text-nowrap">{mesAbreviado(cargo.periodo)}</td>
                             <td><a className="etiqueta enlace-etiqueta" href={enlaceFicha(cargo.id_departamento)}>{cargo.departamento}</a></td>
-                            <td className="text-nowrap">
+                            <td className="celda-concepto">
                                 {cargo.concepto}
-                                <span className="secundario">Vence {formatoFecha(cargo.vencimiento)}</span>
+                                <span className="secundario">
+                                    {cargo.tipo && <a className="etiqueta etiqueta-cuota" href={cargo.tipo === 'cuota_extraordinaria' ? '/cuota' : '/prestamo'}>
+                                        {{ cuota_extraordinaria: 'Cuota extraordinaria', redistribucion: 'Préstamo: aporte', devolucion_prestamo: 'Préstamo: devolución' }[cargo.tipo]}
+                                    </a>}
+                                    Vence {formatoFecha(cargo.vencimiento)}
+                                </span>
                             </td>
                             <td>{cargo.responsable || <span className="text-body-tertiary">Sin responsable</span>}</td>
                             <td className="text-end numero">{dinero(cargo.monto)}</td>
@@ -150,7 +170,12 @@ export default function Cargos() {
                             <td className={'text-end numero fw-semibold' + (Number(cargo.saldo) > 0 ? ' texto-deuda' : '')}>{dinero(cargo.saldo)}</td>
                             <td><Estado valor={cargo.estado} /></td>
                             {/* Con saldo se ofrece cobrar; si ya está pagado, ver la ficha del departamento */}
-                            <Acciones onEditar={() => crud.abrirFormulario(cargo)} onEliminar={() => crud.confirmarEliminar(cargo)}>
+                            {/* Los cargos de una cuota extraordinaria no se editan ni se eliminan: se anula la cuota entera */}
+                            <Acciones onEditar={cargo.tipo ? undefined : () => crud.abrirFormulario(cargo)}
+                                onEliminar={cargo.tipo ? undefined : () => crud.confirmarEliminar(cargo)}>
+                                {Number(cargo.saldo) > 0 && (cargo.tipo === 'cuota_extraordinaria' || cargo.tipo === 'redistribucion') && (
+                                    <BotonIcono icono="prestamo" titulo="No puede pagar: solicitar préstamo de la comunidad" href={'/prestamo?solicitar=' + cargo.id_cargo} />
+                                )}
                                 {Number(cargo.saldo) > 0
                                     ? <BotonIcono icono="ingresos" titulo="Cobrar a este departamento" href={enlaceCobro(cargo.id_departamento)} />
                                     : <BotonIcono icono="ficha" titulo="Ver ficha del departamento" href={enlaceFicha(cargo.id_departamento)} />}

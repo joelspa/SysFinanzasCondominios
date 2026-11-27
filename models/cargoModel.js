@@ -6,12 +6,17 @@ const objDao = new dao();
 
 const SQL_CARGOS = "SELECT c.id_cargo, c.id_departamento, d.numero AS departamento, c.concepto, "
     + "TO_CHAR(c.periodo, 'YYYY-MM') AS periodo, TO_CHAR(c.vencimiento, 'YYYY-MM-DD') AS vencimiento, "
-    + 'c.monto, c.pagado, c.saldo, c.estado, c.id_responsable, p.nombre AS responsable FROM v_cargo c '
+    + 'c.monto, c.pagado, c.saldo, c.estado, c.cubierto, c.tipo, c.id_cuota_extraordinaria, c.id_responsable, '
+    + 'p.nombre AS responsable FROM v_cargo c '
     + 'JOIN departamento d ON d.id_departamento = c.id_departamento '
     + 'LEFT JOIN persona p ON p.id_persona = c.id_responsable ';
 
 // Condición para que una consulta por id_cargo solo alcance los cargos del condominio ($N = id_condominio)
 const delCondominio = (parametro) => 'id_departamento IN (SELECT id_departamento FROM departamento WHERE id_condominio = ' + parametro + ')';
+
+// Los cargos de una cuota extraordinaria (y de sus préstamos) no se editan ni se eliminan uno por uno
+const SOLO_CUOTA = 'Este cargo es de una cuota extraordinaria: no se edita ni se elimina. '
+    + 'Si hubo un error, anule la cuota en Cuotas extraordinarias';
 
 // 'YYYY-MM' del formulario -> primer día del mes para la columna periodo
 const fechaPeriodo = (periodo) => periodo ? periodo + '-01' : null;
@@ -26,7 +31,9 @@ class cargoModel {
         let sqlDepartamentos = 'SELECT id_departamento, numero, estado, cuota_mensual, propietario '
             + 'FROM v_departamento WHERE id_condominio = $1 ORDER BY numero';
         return Promise.all([
-            objDao.consultar(SQL_CARGOS + 'WHERE d.id_condominio = $1 ORDER BY c.periodo DESC, d.numero, c.id_cargo', [idCondominio]),
+            // Los cargos de una cuota anulada no se cobran: no se listan (quedan en el historial de la cuota)
+            objDao.consultar(SQL_CARGOS + "WHERE d.id_condominio = $1 AND c.estado <> 'anulado' ORDER BY c.periodo DESC, d.numero, c.id_cargo",
+                [idCondominio]),
             objDao.consultar(sqlDepartamentos, [idCondominio]),
             objDao.obtenerUno('SELECT dia_vencimiento FROM condominio WHERE id_condominio = $1', [idCondominio])
         ]).then(function (data) {
@@ -55,10 +62,13 @@ class cargoModel {
         let sql = 'UPDATE cargo SET concepto = $1, periodo = $2, monto = $3, vencimiento = $4 WHERE id_cargo = $5';
         let params = [data.concepto, fechaPeriodo(data.periodo), data.monto, data.vencimiento, data.id_cargo];
         return objDao.transaccion(async function (t) {
-            let cargo = await t.oneOrNone('SELECT id_departamento, pagado FROM v_cargo WHERE id_cargo = $1 AND ' + delCondominio('$2'),
+            let cargo = await t.oneOrNone('SELECT id_departamento, pagado, tipo FROM v_cargo WHERE id_cargo = $1 AND ' + delCondominio('$2'),
                 [data.id_cargo, idCondominio]);
             if (!cargo) {
                 return;
+            }
+            if (cargo.tipo) {
+                throw new Error(SOLO_CUOTA);
             }
             if (Number(data.monto) < Number(cargo.pagado)) {
                 throw new Error('Este cargo ya tiene pagos por Bs ' + cargo.pagado
@@ -73,7 +83,10 @@ class cargoModel {
     EliminarCargo(idCondominio, data) {
         let params = [data.id_cargo, idCondominio];
         return objDao.transaccion(async function (t) {
-            let cargo = await t.oneOrNone('SELECT pagado FROM v_cargo WHERE id_cargo = $1 AND ' + delCondominio('$2'), params);
+            let cargo = await t.oneOrNone('SELECT pagado, tipo FROM v_cargo WHERE id_cargo = $1 AND ' + delCondominio('$2'), params);
+            if (cargo && cargo.tipo) {
+                throw new Error(SOLO_CUOTA);
+            }
             if (cargo && Number(cargo.pagado) > 0) {
                 throw new Error('No se puede eliminar un cargo que ya tiene pagos aplicados. Anule primero esos pagos');
             }

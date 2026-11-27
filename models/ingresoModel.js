@@ -1,5 +1,6 @@
 const dao = require('./dao');
 const { aplicar } = require('../services/aplicarPagos');
+const { revertirDevoluciones } = require('../services/devoluciones');
 const { adelantarExpensas } = require('../services/expensas');
 const { validarDepartamento } = require('../services/condominio');
 const { siguienteNumero } = require('../services/correlativo');
@@ -14,21 +15,66 @@ const SQL_APLICACIONES = "(SELECT JSON_AGG(JSON_BUILD_OBJECT('id_cargo', c.id_ca
 // LEFT JOIN: un ingreso del condominio (alquiler del salón a un tercero) no tiene departamento
 const SQL_INGRESOS = 'SELECT i.id_ingreso, i.numero, i.id_departamento, i.id_tipo_ingreso, i.concepto, i.monto, i.aplicado, i.a_favor, '
     + "TO_CHAR(i.fecha, 'YYYY-MM-DD') AS fecha, i.metodo_pago, i.referencia, i.pagador, i.pagador_documento, "
-    + 'i.estado, i.aplica_deuda, i.motivo_anulacion, ua.nombre AS anulado_por, '
+    + 'i.estado, i.aplica_deuda, i.motivo_anulacion, ua.nombre AS anulado_por, i.destino_excedente, i.aporte_voluntario, '
+    + 'av.id_cuota_extraordinaria AS id_cuota_aporte, qa.motivo AS cuota_aporte, '
     + "TO_CHAR(i.fecha_anulacion, 'YYYY-MM-DD') AS fecha_anulacion, "
     + 'd.numero AS departamento, t.nombre AS tipo_ingreso, ' + SQL_APLICACIONES + ' FROM v_ingreso i '
     + 'LEFT JOIN departamento d ON d.id_departamento = i.id_departamento '
     + 'LEFT JOIN usuario ua ON ua.id_usuario = i.anulado_por '
+    + 'LEFT JOIN aporte_voluntario av ON av.id_ingreso = i.id_ingreso '
+    + 'LEFT JOIN cuota_extraordinaria qa ON qa.id_cuota_extraordinaria = av.id_cuota_extraordinaria '
     + 'JOIN tipo_ingreso t ON t.id_tipo_ingreso = i.id_tipo_ingreso ';
+
+// Lo que sobró de un pago recién aplicado (su saldo a favor) va adonde eligió el propietario.
+// Se calcula DESPUÉS de aplicar el pago: así el excedente es exactamente lo que no cubrió ninguna deuda.
+// Si no sobró nada, no se marca ningún destino.
+async function destinarExcedente(t, idCondominio, idIngreso, data) {
+    let { a_favor: excedente } = await t.one('SELECT a_favor FROM v_ingreso WHERE id_ingreso = $1', [idIngreso]);
+    if (!(Number(excedente) > 0)) {
+        return;
+    }
+    if (data.destino_excedente !== 'aporte_voluntario') {
+        await t.none("UPDATE ingreso SET destino_excedente = 'saldo_favor' WHERE id_ingreso = $1", [idIngreso]);
+        return;
+    }
+    // FOR UPDATE: mientras se registra el aporte, nadie aprueba un préstamo de esa cuota con los aportes a medio contar
+    let cuota = await t.oneOrNone('SELECT estado FROM cuota_extraordinaria WHERE id_cuota_extraordinaria = $1 AND id_condominio = $2 FOR UPDATE',
+        [data.id_cuota_aporte, idCondominio]);
+    if (!cuota || cuota.estado !== 'en_curso') {
+        throw new Error('Elija una cuota extraordinaria en curso para el aporte voluntario');
+    }
+    await t.none('INSERT INTO aporte_voluntario (id_condominio, id_cuota_extraordinaria, id_ingreso, id_departamento, monto) '
+        + 'VALUES ($1, $2, $3, $4, $5)', [idCondominio, data.id_cuota_aporte, idIngreso, data.id_departamento, excedente]);
+    await t.none("UPDATE ingreso SET destino_excedente = 'aporte_voluntario' WHERE id_ingreso = $1", [idIngreso]);
+}
+
+// Un pago cuyo aporte voluntario ya se usó para cubrir un préstamo no se puede anular: ese dinero ya se
+// gastó en la cuota. (Si el aporte sigue disponible, al anular el pago simplemente deja de contar.)
+async function validarAporteSinUsar(t, idIngreso) {
+    let aporte = await t.oneOrNone('SELECT a.id_cuota_extraordinaria, a.monto, q.motivo FROM aporte_voluntario a '
+        + "JOIN ingreso i ON i.id_ingreso = a.id_ingreso AND i.estado = 'registrado' "
+        + 'JOIN cuota_extraordinaria q ON q.id_cuota_extraordinaria = a.id_cuota_extraordinaria WHERE a.id_ingreso = $1', [idIngreso]);
+    if (!aporte) {
+        return;
+    }
+    await t.any('SELECT 1 FROM cuota_extraordinaria WHERE id_cuota_extraordinaria = $1 FOR UPDATE', [aporte.id_cuota_extraordinaria]);
+    let { aportes_disponibles: disponibles } = await t.one('SELECT aportes_disponibles FROM v_cuota_extraordinaria WHERE id_cuota_extraordinaria = $1',
+        [aporte.id_cuota_extraordinaria]);
+    if (Number(disponibles) < Number(aporte.monto)) {
+        throw new Error('No se puede anular: el aporte voluntario de este pago (Bs ' + Number(aporte.monto).toFixed(2)
+            + ') ya se usó para cubrir un préstamo de la cuota «' + aporte.motivo + '»');
+    }
+}
 
 // Todos los métodos reciben primero el condominio activo: cada condominio ve y cambia solo sus ingresos
 class ingresoModel {
     constructor() { }
 
     // Devuelve los ingresos, los departamentos con su cuenta (y los datos del propietario para proponer
-    // quién paga), los tipos y los cargos con saldo (para mostrar cómo se aplicará el pago)
+    // quién paga), los tipos, los cargos con saldo (para mostrar cómo se aplicará el pago) y las cuotas
+    // extraordinarias en curso (a las que se puede donar el excedente como aporte voluntario)
     ObtenerIngresos(idCondominio) {
-        let sqlDepartamentos = 'SELECT v.id_departamento, v.numero, v.estado, v.cuota_mensual, v.propietario, v.deuda, v.saldo_favor, '
+        let sqlDepartamentos = 'SELECT v.id_departamento, v.numero, v.estado, v.cuota_mensual, v.propietario, v.deuda, v.saldo_favor, v.credito_favor, '
             + '(SELECT p.documento FROM persona p WHERE p.id_persona = v.id_propietario) AS documento_propietario, '
             + "(SELECT TO_CHAR(MAX(c.periodo), 'YYYY-MM') FROM cargo c WHERE c.id_departamento = v.id_departamento "
             + 'AND c.concepto = $2) AS ultima_expensa FROM v_departamento v WHERE v.id_condominio = $1 ORDER BY v.numero';
@@ -40,15 +86,17 @@ class ingresoModel {
             objDao.consultar(SQL_INGRESOS + 'WHERE i.id_condominio = $1 ORDER BY i.fecha DESC, i.id_ingreso DESC', [idCondominio]),
             objDao.consultar(sqlDepartamentos, [idCondominio, CONCEPTO_EXPENSAS]),
             objDao.consultar(sqlTipos),
-            objDao.consultar(sqlPendientes, [idCondominio])
+            objDao.consultar(sqlPendientes, [idCondominio]),
+            objDao.consultar("SELECT id_cuota_extraordinaria, motivo FROM cuota_extraordinaria WHERE id_condominio = $1 AND estado = 'en_curso' "
+                + 'ORDER BY fecha_emision DESC, id_cuota_extraordinaria DESC', [idCondominio])
         ]).then(function (data) {
-            return { Ingresos: data[0], Departamentos: data[1], Tipos: data[2], Pendientes: data[3] };
+            return { Ingresos: data[0], Departamentos: data[1], Tipos: data[2], Pendientes: data[3], CuotasEnCurso: data[4] };
         });
     }
 
     // Datos para imprimir el recibo de un pago
     async ObtenerComprobante(idCondominio, idIngreso) {
-        let sqlExtra = 'SELECT u.nombre AS usuario, v.propietario, v.deuda, v.saldo_favor FROM ingreso i '
+        let sqlExtra = 'SELECT u.nombre AS usuario, v.propietario, v.deuda, v.saldo_favor, v.credito_favor FROM ingreso i '
             + 'JOIN usuario u ON u.id_usuario = i.id_usuario '
             + 'LEFT JOIN v_departamento v ON v.id_departamento = i.id_departamento WHERE i.id_ingreso = $1';
         let [ingreso, extra, condominio] = await Promise.all([
@@ -64,7 +112,9 @@ class ingresoModel {
 
     // Transacción: registra el pago con el siguiente número de recibo del condominio (a nombre del
     // usuario que lo cobró). Si es de un departamento, emite las expensas adelantadas que pidió
-    // y reparte el dinero entre sus cargos.
+    // y reparte el dinero entre sus cargos. Si sobra dinero (excedente), se hace lo que eligió el propietario:
+    //   saldo_favor (por defecto): queda a favor del departamento y se descuenta de sus próximos cargos
+    //   aporte_voluntario: se dona a una cuota extraordinaria en curso (no reduce la cuota de los demás)
     async GuardarIngreso(idCondominio, data) {
         await validarDepartamento(idCondominio, data.id_departamento);
         let sql = 'INSERT INTO ingreso (id_condominio, numero, id_departamento, id_tipo_ingreso, id_usuario, concepto, monto, fecha, '
@@ -80,6 +130,7 @@ class ingresoModel {
                     await adelantarExpensas(t, idCondominio, data.id_departamento, data.meses_adelantados);
                 }
                 await aplicar(t, data.id_departamento);
+                await destinarExcedente(t, idCondominio, nuevo.id_ingreso, data);
             }
             return nuevo;
         });
@@ -100,10 +151,15 @@ class ingresoModel {
 
     // Los pagos no se eliminan, se anulan: quedan en el historial con el motivo, quién lo anuló y cuándo.
     // Lo que cubría vuelve a quedar pendiente (y si el departamento tiene otro saldo a favor, lo cubre).
+    // Si el pago devolvió parte de un préstamo, los créditos que recibieron los aportantes se anulan en la
+    // misma transacción; si alguno ya usó su crédito, no se puede anular.
     AnularIngreso(idCondominio, data) {
         let sql = "UPDATE ingreso SET estado = 'anulado', motivo_anulacion = $2, anulado_por = $3, fecha_anulacion = now() "
             + "WHERE id_ingreso = $1 AND id_condominio = $4 AND estado = 'registrado' RETURNING id_departamento";
         return objDao.transaccion(async function (t) {
+            await validarAporteSinUsar(t, data.id_ingreso);
+            // Si este pago devolvió parte de un préstamo, se anulan esos repartos y sus créditos (o se impide)
+            await revertirDevoluciones(t, data.id_ingreso);
             let ingreso = await t.oneOrNone(sql, [data.id_ingreso, data.motivo, data.id_usuario, idCondominio]);
             if (!ingreso) {
                 throw new Error('El pago no existe o ya estaba anulado');

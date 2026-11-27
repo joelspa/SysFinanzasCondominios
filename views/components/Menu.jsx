@@ -21,6 +21,8 @@ const grupos = [
         // En el orden del trabajo de cada mes: emitir lo que se cobra, cobrar, gastar, depositar y rendir cuentas
         titulo: 'Finanzas', opciones: [
             { ruta: '/cargo', texto: 'Cuentas por cobrar', icono: 'cargos' },
+            { ruta: '/cuota', texto: 'Cuotas extraordinarias', icono: 'cuota' },
+            { ruta: '/prestamo', texto: 'Préstamos de la comunidad', icono: 'prestamo' },
             { ruta: '/ingreso', texto: 'Ingresos', icono: 'ingresos' },
             { ruta: '/egreso', texto: 'Gastos', icono: 'gastos' },
             { ruta: '/caja', texto: 'Caja y banco', icono: 'caja' },
@@ -47,6 +49,8 @@ const subpaginas = {
     '/departamento/ficha': 'Ficha del departamento',
     '/ingreso/comprobante': 'Recibo',
     '/cargo/avisos': 'Avisos de cobranza',
+    '/cuota/nueva': 'Nueva cuota',
+    '/cuota/detalle': 'Detalle de la cuota',
     '/egreso/comprobante': 'Comprobante'
 };
 
