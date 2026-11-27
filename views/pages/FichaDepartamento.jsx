@@ -17,8 +17,6 @@ import Cargando from '../components/Cargando';
 import Alerta from '../components/Alerta';
 import ModalTraspaso from '../secciones/ModalTraspaso';
 
-const idDepartamento = parametro('id');
-
 // Deuda pendiente agrupada por el responsable de cada cargo (normalmente el propietario actual)
 function deudaPorResponsable(cargos) {
     let grupos = {};
@@ -30,6 +28,7 @@ function deudaPorResponsable(cargos) {
 }
 
 export default function FichaDepartamento() {
+    const idDepartamento = parametro('id');
     const ficha = useDatos('/api/departamento/obtenerFicha?id_departamento=' + idDepartamento, null);
     // Departamentos y personas para el formulario de traspaso
     const datosTraspaso = useDatos('/api/traspaso/obtenerTraspasos', { Traspasos: [], Departamentos: [], Personas: [] });

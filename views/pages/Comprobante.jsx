@@ -4,10 +4,9 @@ import { dinero, formatoFecha, hoy, capitalizar, mesLargo, montoEnLetras, textoA
 import Cargando from '../components/Cargando';
 import DocumentoComprobante, { DatosComprobante } from '../secciones/DocumentoComprobante';
 
-const idIngreso = parametro('id');
-
 // Recibo de un pago, con los cargos que cubrió
 export default function Comprobante() {
+    const idIngreso = parametro('id');
     const comprobante = useDatos('/api/ingreso/obtenerComprobante?id_ingreso=' + idIngreso, null);
     if (!comprobante.datos) {
         return <Cargando texto="Cargando el recibo..." error={comprobante.error} />;

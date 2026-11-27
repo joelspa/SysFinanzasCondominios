@@ -98,7 +98,7 @@ export default function Menu({ ruta, usuario }) {
     return (
         <>
             <aside className={'menu-lateral' + (abierto ? ' abierto' : '')}>
-                <a className="menu-marca" href="/">
+                <a className="menu-marca" href="/" onClick={() => setAbierto(false)}>
                     <span className="menu-logo"><Icono nombre="departamentos" tamano={20} /></span>
                     <span>
                         <strong>{nombre}</strong>
@@ -114,7 +114,8 @@ export default function Menu({ ruta, usuario }) {
                         </select>
                     </div>
                 )}
-                <nav className="menu-navegacion" data-guia="menu">
+                {/* En el celular, elegir una página cierra el menú (la página cambia sin recargar) */}
+                <nav className="menu-navegacion" data-guia="menu" onClick={() => setAbierto(false)}>
                     {visibles.map((grupo) => (
                         <div key={grupo.titulo}>
                             <div className="menu-grupo">{grupo.titulo}</div>

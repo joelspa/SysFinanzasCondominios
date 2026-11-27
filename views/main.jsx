@@ -1,6 +1,8 @@
+import { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { obtener } from './api';
 import { RUTAS_ADMIN } from './opciones';
+import { limpiarRuta, navegar, alNavegar } from './ruta';
 import Menu from './components/Menu';
 import Guia from './components/Guia';
 import Login from './pages/Login';
@@ -43,8 +45,69 @@ const paginas = {
     '/usuario': Usuarios
 };
 
-const ruta = window.location.pathname.replace(/\/$/, '') || '/';
 const raiz = createRoot(document.getElementById('root'));
+
+// Enlaces que se abren sin recargar: los de la misma aplicación hacia una de sus páginas, con clic normal
+// (Ctrl, Shift o la rueda del ratón siguen abriendo una pestaña nueva como siempre)
+function destinoInterno(e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+        return null;
+    }
+    let enlace = e.target.closest('a[href]');
+    if (!enlace || (enlace.target && enlace.target !== '_self') || enlace.hasAttribute('download')) {
+        return null;
+    }
+    let url = new URL(enlace.href);
+    if (url.origin !== window.location.origin || !paginas[limpiarRuta(url.pathname)]) {
+        return null;
+    }
+    // Si solo cambia lo que va después de # (las pestañas de Configuración), lo maneja el navegador
+    if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) {
+        return null;
+    }
+    return url.pathname + url.search + url.hash;
+}
+
+// La aplicación con la sesión abierta. Al cambiar de página solo se reemplaza el contenido principal
+// (con una aparición suave, ver .app-principal en Site.css): el menú queda en su lugar, sin parpadeos.
+//   usuario: { nombre, correo, rol, condominios: los que puede usar, id_condominio: en el que está trabajando }
+function Aplicacion({ usuario }) {
+    // Cada visita a una página la monta de nuevo (aunque sea la misma): carga sus datos y lee la dirección
+    const [visita, setVisita] = useState(0);
+
+    useEffect(() => {
+        function clic(e) {
+            let destino = destinoInterno(e);
+            if (destino) {
+                e.preventDefault();
+                navegar(destino);
+                window.scrollTo(0, 0);
+            }
+        }
+        document.addEventListener('click', clic);
+        let dejarDeEscuchar = alNavegar(() => setVisita((v) => v + 1));
+        return () => {
+            document.removeEventListener('click', clic);
+            dejarDeEscuchar();
+        };
+    }, []);
+
+    let ruta = limpiarRuta(window.location.pathname);
+    let permitida = usuario.rol === 'admin' || !RUTAS_ADMIN.includes(ruta);
+    // Una dirección desconocida o sin permiso muestra el panel principal (y su menú y su guía)
+    let mostrada = permitida && paginas[ruta] ? ruta : '/';
+    let Pagina = paginas[mostrada];
+
+    return (
+        <div className="app">
+            <Menu ruta={mostrada} usuario={usuario} />
+            <main className="app-principal" key={"pagina-" + visita}>
+                <Pagina usuario={usuario} />
+            </main>
+            <Guia key={"guia-" + visita} ruta={mostrada} usuario={usuario} />
+        </div>
+    );
+}
 
 // Antes de dibujar se pregunta al servidor quién ingresó. Sin sesión solo se muestra la pantalla de ingreso
 // (api.js ya llevó el navegador a /login si estaba en otra página).
@@ -54,27 +117,11 @@ async function iniciar() {
         raiz.render(<Login />);
         return;
     }
-    if (ruta === '/login') {
+    if (limpiarRuta(window.location.pathname) === '/login') {
         window.location.replace('/');
         return;
     }
-
-    // usuario: { nombre, correo, rol, condominios: los que puede usar, id_condominio: en el que está trabajando }
-    let usuario = sesion.Data;
-    let permitida = usuario.rol === 'admin' || !RUTAS_ADMIN.includes(ruta);
-    // Una dirección desconocida o sin permiso muestra el panel principal (y su menú y su guía)
-    let mostrada = permitida && paginas[ruta] ? ruta : '/';
-    let Pagina = paginas[mostrada];
-
-    raiz.render(
-        <div className="app">
-            <Menu ruta={mostrada} usuario={usuario} />
-            <main className="app-principal">
-                <Pagina usuario={usuario} />
-            </main>
-            <Guia ruta={mostrada} usuario={usuario} />
-        </div>
-    );
+    raiz.render(<Aplicacion usuario={sesion.Data} />);
 }
 
 iniciar();

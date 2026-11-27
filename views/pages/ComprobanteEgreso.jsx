@@ -4,10 +4,9 @@ import { dinero, formatoFecha, capitalizar, montoEnLetras, textoAnulacion } from
 import Cargando from '../components/Cargando';
 import DocumentoComprobante, { DatosComprobante } from '../secciones/DocumentoComprobante';
 
-const idEgreso = parametro('id');
-
 // Comprobante de un gasto del condominio (respaldo interno del pago al proveedor)
 export default function ComprobanteEgreso() {
+    const idEgreso = parametro('id');
     const comprobante = useDatos('/api/egreso/obtenerComprobante?id_egreso=' + idEgreso, null);
     if (!comprobante.datos) {
         return <Cargando texto="Cargando el comprobante..." error={comprobante.error} />;
