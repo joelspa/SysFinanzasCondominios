@@ -22,6 +22,9 @@ const SQL_TOTALES = 'SELECT ' + totales() + ', '
 // Saldos con los que el condominio empezó un día: solo cuenta lo anterior a esa fecha ($2)
 const SQL_TOTALES_ANTES = 'SELECT ' + totales(' AND fecha < $2');
 
+// Saldos al terminar un día: cuenta todo hasta esa fecha ($2), incluida
+const SQL_TOTALES_HASTA = 'SELECT ' + totales(' AND fecha <= $2');
+
 const SQL_MOVIMIENTOS = "SELECT m.id_movimiento_caja, m.sentido, m.monto, TO_CHAR(m.fecha, 'YYYY-MM-DD') AS fecha, m.observacion, "
     + 'm.estado, m.motivo_anulacion, u.nombre AS usuario, ua.nombre AS anulado_por, '
     + "TO_CHAR(m.fecha_anulacion, 'YYYY-MM-DD') AS fecha_anulacion FROM movimiento_caja m "
@@ -51,16 +54,24 @@ class cajaModel {
         return { Saldos: saldos, Movimientos: movimientos };
     }
 
-    // Transacción: comprueba que el dinero esté en el lugar de donde se quiere sacar y registra el movimiento
+    // Transacción: comprueba que el dinero esté en el lugar de donde se quiere sacar y registra el movimiento.
+    // Se revisa el saldo de hoy y también el del día del movimiento (si es de una fecha pasada, ese día
+    // tenía que haber dinero).
     GuardarMovimiento(idCondominio, data) {
         let sql = 'INSERT INTO movimiento_caja (id_condominio, id_usuario, sentido, monto, fecha, observacion) '
             + 'VALUES ($1, $2, $3, $4, $5, $6) RETURNING id_movimiento_caja';
         return objDao.transaccion(async function (t) {
-            let saldos = calcularSaldos(await t.one(SQL_TOTALES, [idCondominio]));
-            let origen = origenDe(data.sentido, saldos);
-            if (Number(data.monto) > origen.disponible) {
-                throw new Error('No se puede mover Bs ' + Number(data.monto).toFixed(2) + ': en ' + origen.nombre
-                    + ' solo hay Bs ' + origen.disponible.toFixed(2));
+            // Bloquea el condominio: si dos personas mueven dinero a la vez, la segunda espera y ve el saldo ya descontado
+            await t.one('SELECT id_condominio FROM condominio WHERE id_condominio = $1 FOR NO KEY UPDATE', [idCondominio]);
+            let hoy = origenDe(data.sentido, calcularSaldos(await t.one(SQL_TOTALES, [idCondominio])));
+            let eseDia = origenDe(data.sentido, calcularSaldos(await t.one(SQL_TOTALES_HASTA, [idCondominio, data.fecha])));
+            if (Number(data.monto) > hoy.disponible) {
+                throw new Error('No se puede mover Bs ' + Number(data.monto).toFixed(2) + ': en ' + hoy.nombre
+                    + ' solo hay Bs ' + hoy.disponible.toFixed(2));
+            }
+            if (Number(data.monto) > eseDia.disponible) {
+                throw new Error('No se puede mover Bs ' + Number(data.monto).toFixed(2) + ' con fecha ' + data.fecha + ': ese día en '
+                    + eseDia.nombre + ' solo había Bs ' + eseDia.disponible.toFixed(2));
             }
             return t.one(sql, [idCondominio, data.id_usuario, data.sentido, data.monto, data.fecha, data.observacion]);
         });

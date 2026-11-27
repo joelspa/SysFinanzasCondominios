@@ -9,9 +9,10 @@ async function siguienteNumero(t, tabla, idCondominio) {
     if (!TABLAS.includes(tabla)) {
         throw new Error('La tabla ' + tabla + ' no lleva numeración');
     }
-    // FOR UPDATE bloquea la fila del condominio hasta que termine la transacción: si dos personas
+    // FOR NO KEY UPDATE bloquea la fila del condominio hasta que termine la transacción: si dos personas
     // registran al mismo tiempo, la segunda espera a la primera y no toman el mismo número.
-    await t.one('SELECT id_condominio FROM condominio WHERE id_condominio = $1 FOR UPDATE', [idCondominio]);
+    // (No usa FOR UPDATE porque ese bloqueo también frena los INSERT en las tablas que apuntan al condominio)
+    await t.one('SELECT id_condominio FROM condominio WHERE id_condominio = $1 FOR NO KEY UPDATE', [idCondominio]);
     let { numero } = await t.one('SELECT COALESCE(MAX(numero), 0) + 1 AS numero FROM ' + tabla + ' WHERE id_condominio = $1',
         [idCondominio]);
     return numero;
