@@ -40,7 +40,7 @@ Requisitos: **Node.js 22.9 o superior** y **PostgreSQL**.
    ```
    y abrir <http://localhost:3000>.
 
-> **¿Ya tenía una base de una versión anterior?** No ejecute `schema.sql`: aplique en orden las migraciones que le falten, por ejemplo `npm run migrar -- database/migracion_fase5.sql`, hasta la fase 10.
+> **¿Ya tenía una base de una versión anterior?** No ejecute `schema.sql`: aplique en orden las migraciones que le falten, por ejemplo `npm run migrar -- database/migracion_fase5.sql`, hasta la fase 11.
 
 ---
 

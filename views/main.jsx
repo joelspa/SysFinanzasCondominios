@@ -6,6 +6,7 @@ import { limpiarRuta, navegar, alNavegar } from './ruta';
 import Menu from './components/Menu';
 import Guia from './components/Guia';
 import Login from './pages/Login';
+import ErrorInicio from './pages/ErrorInicio';
 import CentroAyuda from './pages/CentroAyuda';
 import Inicio from './pages/Inicio';
 import Condominios from './pages/Condominios';
@@ -118,11 +119,16 @@ function Aplicacion({ usuario }) {
 }
 
 // Antes de dibujar se pregunta al servidor quién ingresó. Sin sesión solo se muestra la pantalla de ingreso
-// (api.js ya llevó el navegador a /login si estaba en otra página).
+// (api.js ya llevó el navegador a /login si estaba en otra página). Si el servidor falló por otro motivo
+// (por ejemplo, la base de datos no responde), se muestra el error con un botón para reintentar.
 async function iniciar() {
     let sesion = await obtener('/api/sesion/obtenerSesion');
-    if (!sesion.Success) {
+    if (sesion.SinSesion) {
         raiz.render(<Login />);
+        return;
+    }
+    if (!sesion.Success) {
+        raiz.render(<ErrorInicio mensaje={sesion.Mensaje} />);
         return;
     }
     if (limpiarRuta(window.location.pathname) === '/login') {

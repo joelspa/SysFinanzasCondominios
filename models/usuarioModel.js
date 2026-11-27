@@ -3,13 +3,16 @@ const { cifrar } = require('../utils/contrasena');
 const objDao = new dao();
 
 // Nunca se devuelve password_hash: la contraseña no sale del servidor.
-//   movimientos: pagos, gastos, traspasos y movimientos de caja que registró o anuló (si tiene, no se puede eliminar)
+//   movimientos: pagos, gastos, traspasos, movimientos de caja, cuotas extraordinarias y solicitudes de préstamo
+//                que registró, anuló, cerró o resolvió (si tiene, no se puede eliminar)
 //   condominios: ids de los condominios asignados (solo importa en el tesorero; el administrador ve todos)
 const SQL_USUARIOS = 'SELECT u.id_usuario, u.nombre, u.correo, u.rol, u.activo, '
     + '((SELECT COUNT(*) FROM ingreso i WHERE u.id_usuario IN (i.id_usuario, i.anulado_por)) '
     + '+ (SELECT COUNT(*) FROM egreso e WHERE u.id_usuario IN (e.id_usuario, e.anulado_por)) '
     + '+ (SELECT COUNT(*) FROM movimiento_caja m WHERE u.id_usuario IN (m.id_usuario, m.anulado_por)) '
-    + '+ (SELECT COUNT(*) FROM traspaso tr WHERE tr.id_usuario = u.id_usuario))::int AS movimientos, '
+    + '+ (SELECT COUNT(*) FROM traspaso tr WHERE tr.id_usuario = u.id_usuario) '
+    + '+ (SELECT COUNT(*) FROM cuota_extraordinaria q WHERE u.id_usuario IN (q.id_usuario, q.cerrada_por, q.anulado_por)) '
+    + '+ (SELECT COUNT(*) FROM solicitud_prestamo s WHERE u.id_usuario IN (s.id_usuario, s.resuelta_por)))::int AS movimientos, '
     + 'ARRAY(SELECT uc.id_condominio FROM usuario_condominio uc WHERE uc.id_usuario = u.id_usuario ORDER BY uc.id_condominio) AS condominios '
     + 'FROM usuario u ';
 
@@ -28,9 +31,14 @@ async function validarAdministradores(t, idUsuario, sigueSiendoAdmin) {
 }
 
 // Deja al usuario con los condominios indicados. Al administrador no se le guarda ninguno: ve todos.
+// Si alguno ya no existe (otro administrador lo eliminó mientras se llenaba el formulario), no se guarda nada.
 async function asignarCondominios(t, idUsuario, data) {
     await t.none('DELETE FROM usuario_condominio WHERE id_usuario = $1', [idUsuario]);
     if (data.rol === 'tesorero') {
+        let { existen } = await t.one('SELECT COUNT(*)::int AS existen FROM condominio WHERE id_condominio = ANY($1::int[])', [data.condominios]);
+        if (existen !== data.condominios.length) {
+            throw new Error('Uno de los condominios elegidos ya no existe. Recargue la página.');
+        }
         await t.none('INSERT INTO usuario_condominio (id_usuario, id_condominio) SELECT $1, UNNEST($2::int[])',
             [idUsuario, data.condominios]);
     }

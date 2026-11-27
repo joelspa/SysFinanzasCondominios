@@ -80,6 +80,9 @@ CREATE TABLE usuario (
                   CHECK (rol IN ('admin', 'tesorero')),
     activo        BOOLEAN NOT NULL DEFAULT TRUE   -- false: no puede iniciar sesión
 );
+-- El correo no distingue mayúsculas: Ana@x.com y ana@x.com no pueden ser de dos usuarios
+-- (la aplicación lo guarda siempre en minúsculas)
+CREATE UNIQUE INDEX usuario_correo_minusculas ON usuario (LOWER(correo));
 
 -- Sesiones abiertas. Se guardan en la base para que no se pierdan al reiniciar el servidor.
 -- Los nombres de las columnas los define la librería connect-pg-simple.

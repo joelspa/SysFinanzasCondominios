@@ -11,7 +11,8 @@ if (fs.existsSync(archivoEnv)) {
 const db = require('../config/db');
 const { cifrar, MINIMO } = require('../utils/contrasena');
 
-const [correo, contrasena] = process.argv.slice(2);
+const [correoEscrito, contrasena] = process.argv.slice(2);
+const correo = (correoEscrito || '').trim().toLowerCase();   // los correos se guardan en minúsculas
 if (!correo || !contrasena || contrasena.length < MINIMO) {
     console.error('Indique el correo y una contraseña de al menos ' + MINIMO + ' caracteres.');
     console.error('Ejemplo: npm run admin -- admin@condominio.com SuContraseña');

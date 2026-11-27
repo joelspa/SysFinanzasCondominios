@@ -22,6 +22,10 @@ module.exports = {
             condominios: leerCondominios(req.body)
         };
         let esNuevo = data.id_usuario == 0;
+        // El correo se guarda siempre en minúsculas: Ana@x.com y ana@x.com son el mismo correo
+        if (data.correo) {
+            data.correo = data.correo.trim().toLowerCase();
+        }
         if (data.correo && !CORREO.test(data.correo)) {
             return rechazar(res, 'El correo electrónico no es válido');
         }
