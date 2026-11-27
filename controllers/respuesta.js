@@ -1,4 +1,5 @@
 const mensajeError = require('./mensajeError');
+const { hoy } = require('../utils/fecha');
 
 // Espera la promesa del modelo y envía la respuesta estándar de la API:
 // { Success: true, Data } si salió bien o { Success: false, Mensaje } si falló
@@ -47,8 +48,7 @@ function esDiaVencimiento(dia) {
 
 // true si la fecha ('YYYY-MM-DD') es posterior a hoy: no se registran movimientos que aún no ocurrieron
 function esFechaFutura(fecha) {
-    let hoy = new Date().toLocaleDateString('en-CA');   // 'YYYY-MM-DD' en hora local
-    return String(fecha) > hoy;
+    return String(fecha) > hoy();
 }
 
 module.exports = { responder, rechazar, leerCampos, leerMotivo, PERIODO, esDiaVencimiento, esFechaFutura };

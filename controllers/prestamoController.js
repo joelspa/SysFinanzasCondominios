@@ -1,9 +1,9 @@
 const prestamoModel = require('../models/prestamoModel');
 const { responder, rechazar, leerMotivo, esFechaFutura } = require('./respuesta');
+const { hoy } = require('../utils/fecha');
 const objPrestamoModel = new prestamoModel();
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-const hoy = () => new Date().toLocaleDateString('en-CA');
 
 // Plan de devolución de la aprobación (también lo usa la vista previa). Devuelve el mensaje de error o null.
 function validarPlan(b) {

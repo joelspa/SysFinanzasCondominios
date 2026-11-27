@@ -2,6 +2,7 @@ const dao = require('./dao');
 const { aplicar } = require('../services/aplicarPagos');
 const { centavos, repartir } = require('../services/reparto');
 const { sumarMeses } = require('../utils/periodo');
+const { hoy } = require('../utils/fecha');
 const objDao = new dao();
 
 // Préstamo de la comunidad: cuando un propietario no puede pagar su cargo de una cuota extraordinaria.
@@ -189,7 +190,7 @@ class prestamoModel {
             await t.none("UPDATE cargo SET estado_cierre = 'cubierto_por_prestamo', fecha_cierre = now() WHERE id_cargo = $1", [s.id_cargo]);
 
             // c) y d) cargos de redistribución y aportantes
-            let periodoHoy = new Date().toLocaleDateString('en-CA').slice(0, 7) + '-01';
+            let periodoHoy = hoy().slice(0, 7) + '-01';
             let sqlCargo = 'INSERT INTO cargo (id_departamento, id_responsable, concepto, periodo, monto, vencimiento, tipo, id_cuota_extraordinaria, id_prestamo) '
                 + 'VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id_cargo';
             for (let p of plan.participantes) {
