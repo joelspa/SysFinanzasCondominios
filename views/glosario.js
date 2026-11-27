@@ -61,9 +61,9 @@ export const GLOSARIO = {
         termino: 'Responsable',
         texto: 'Persona a cuyo nombre está un cargo: el propietario del departamento. Si el departamento se vende, los cargos pendientes pasan al nuevo dueño.'
     },
-    residente: {
-        termino: 'Residente',
-        texto: 'Persona vinculada a un departamento: su propietario, un inquilino o un familiar. Una misma persona puede serlo en varios departamentos.'
+    propietario: {
+        termino: 'Propietario',
+        texto: 'Dueño de un departamento y responsable de sus expensas. Un departamento puede tener copropietarios y una misma persona puede ser dueña de varios. Al venderlo se registra un traspaso.'
     },
     tesorero: {
         termino: 'Tesorero',

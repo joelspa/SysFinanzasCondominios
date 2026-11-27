@@ -1,15 +1,15 @@
-// Un departamento está desocupado si está activo y no tiene residentes activos.
-// Desocupado no es «libre de pagar»: su expensa se sigue emitiendo a nombre del propietario.
-export function estaDesocupado(departamento) {
-    return departamento.estado === 'activo' && Number(departamento.residentes_activos) === 0;
+// Un departamento activo sin propietario vigente registrado. Igual se le emiten expensas
+// (quedan sin responsable hasta que se asigne uno).
+export function sinPropietario(departamento) {
+    return departamento.estado === 'activo' && Number(departamento.propietarios_activos) === 0;
 }
 
-// 'desocupado' | 'ocupado' | null (inactivo)
-export function ocupacion(departamento) {
+// 'sin_propietario' | 'con_propietario' | null (inactivo)
+export function propiedad(departamento) {
     if (departamento.estado !== 'activo') {
         return null;
     }
-    return estaDesocupado(departamento) ? 'desocupado' : 'ocupado';
+    return sinPropietario(departamento) ? 'sin_propietario' : 'con_propietario';
 }
 
 export function enlaceFicha(idDepartamento) {

@@ -5,15 +5,16 @@ export const ESTADOS_REGISTRO = [
     { valor: 'inactivo', texto: 'Inactivo' }
 ];
 
-export const OCUPACION = [
-    { valor: 'desocupado', texto: 'Desocupados' },
-    { valor: 'ocupado', texto: 'Ocupados' }
+// Filtro de departamentos según tengan o no un propietario registrado
+export const PROPIEDAD = [
+    { valor: 'sin_propietario', texto: 'Sin propietario' },
+    { valor: 'con_propietario', texto: 'Con propietario' }
 ];
 
-export const RELACIONES = [
-    { valor: 'propietario', texto: 'Propietario' },
-    { valor: 'inquilino', texto: 'Inquilino' },
-    { valor: 'familiar', texto: 'Familiar' }
+// Estado de un propietario: vigente (activo) o anterior (inactivo, ya vendió)
+export const ESTADOS_PROPIEDAD = [
+    { valor: 'activo', texto: 'Vigente' },
+    { valor: 'inactivo', texto: 'Anterior' }
 ];
 
 // Estados de un pago o un gasto

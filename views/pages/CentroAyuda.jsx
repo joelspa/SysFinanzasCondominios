@@ -12,8 +12,8 @@ const ETAPAS = [
         pasos: [
             { texto: 'Completar los datos del condominio y la cuota mensual de cada tipo de departamento', ruta: '/configuracion', pantalla: 'Configuración' },
             { texto: 'Registrar los departamentos', ruta: '/departamento', pantalla: 'Departamentos' },
-            { texto: 'Registrar a los propietarios e inquilinos, con su CI o NIT', ruta: '/persona', pantalla: 'Personas' },
-            { texto: 'Indicar quién es el propietario y quién vive en cada departamento', ruta: '/residente', pantalla: 'Residentes' },
+            { texto: 'Registrar a los propietarios, con su CI o NIT', ruta: '/persona', pantalla: 'Personas' },
+            { texto: 'Indicar quién es el propietario de cada departamento', ruta: '/propietario', pantalla: 'Propietarios' },
             { texto: 'Crear un usuario para cada tesorero', ruta: '/usuario', pantalla: 'Usuarios' }
         ]
     },

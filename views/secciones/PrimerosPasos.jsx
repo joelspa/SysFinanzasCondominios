@@ -26,7 +26,7 @@ export default function PrimerosPasos({ usuario, tipos, departamentos, cargos, i
         },
         {
             texto: 'Indicar el propietario de cada departamento', hecho: activos.length > 0 && conPropietario === activos.length,
-            ruta: '/residente', detalle: activos.length > 0 ? conPropietario + ' de ' + activos.length + ' tienen propietario' : null
+            ruta: '/propietario', detalle: activos.length > 0 ? conPropietario + ' de ' + activos.length + ' tienen propietario' : null
         },
         { texto: 'Generar las primeras expensas', hecho: cargos.length > 0, ruta: '/cargo?generar=1' },
         { texto: 'Registrar el primer pago', hecho: ingresos.length > 0, ruta: '/ingreso' }

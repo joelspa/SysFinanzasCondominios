@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import useCrud from '../hooks/useCrud';
 import useDatos from '../hooks/useDatos';
-import { coincide, iniciales, capitalizar, formatoFecha, dinero, hoy } from '../formato';
-import { puedeTenerSalida, textoSalida, otrosPropietarios } from '../logica/residentes';
-import { ESTADOS_REGISTRO, RELACIONES } from '../opciones';
+import { coincide, iniciales, formatoFecha, dinero, hoy } from '../formato';
+import { puedeTenerSalida, textoSalida, otrosPropietarios, textoEstadoPropiedad } from '../logica/propietarios';
+import { ESTADOS_PROPIEDAD } from '../opciones';
 import { enlaceFicha } from '../logica/departamentos';
 import Encabezado from '../components/Encabezado';
 import Alerta from '../components/Alerta';
@@ -24,47 +24,54 @@ import Nota from '../components/Nota';
 import Casilla from '../components/Casilla';
 import ModalTraspaso from '../secciones/ModalTraspaso';
 
-export default function Residentes() {
+// Propietarios de cada departamento (vigentes y anteriores) y el historial de traspasos.
+// El sistema registra solo propietarios: el responsable de las expensas es siempre el dueño.
+export default function Propietarios() {
     const crud = useCrud({
         rutas: {
             obtener: '/api/residente/obtenerResidentes',
             guardar: '/api/residente/guardarResidente',
             eliminar: '/api/residente/eliminarResidente'
         },
-        id: 'id_residente', nombre: 'El residente', inicial: { Residentes: [], Departamentos: [], Personas: [] }
+        id: 'id_residente', nombre: 'El propietario', inicial: { Residentes: [], Departamentos: [], Personas: [] }
     });
     const historial = useDatos('/api/traspaso/obtenerTraspasos', { Traspasos: [], Departamentos: [], Personas: [] });
-    const [pestana, setPestana] = useState('residentes');
+    const [pestana, setPestana] = useState('propietarios');
     const [busqueda, setBusqueda] = useState('');
-    const [filtroRelacion, setFiltroRelacion] = useState('');
     const [filtroEstado, setFiltroEstado] = useState('activo');
     const [traspasando, setTraspasando] = useState(false);
 
-    const { Residentes: residentes, Departamentos: departamentos, Personas: personas } = crud.datos;
+    const { Residentes: propietarios, Departamentos: departamentos, Personas: personas } = crud.datos;
     const traspasos = historial.datos.Traspasos;
     const formulario = crud.formulario;
-    const coPropietarios = formulario ? otrosPropietarios(residentes, formulario) : [];
+    const coPropietarios = formulario ? otrosPropietarios(propietarios, formulario) : [];
+
+    const vigentes = propietarios.filter((r) => r.estado === 'activo');
+    const conDueno = new Set(vigentes.map((r) => r.id_departamento));
+    const sinDueno = departamentos.filter((d) => d.estado === 'activo' && !conDueno.has(d.id_departamento));
 
     function adicionar() {
-        // Para registrar un residente primero deben existir departamentos y personas
+        // Para asignar un propietario primero deben existir departamentos y personas
         if (departamentos.length === 0 || personas.length === 0) {
             crud.avisar('warning', 'Primero debe registrar al menos un departamento y una persona');
             return;
         }
+        // Se propone el primer departamento que todavía no tiene dueño
+        let departamento = sinDueno[0] || departamentos[0];
         crud.abrirFormulario({
-            id_residente: 0, id_departamento: departamentos[0].id_departamento, id_persona: personas[0].id_persona,
-            tipo_relacion: 'inquilino', fecha_inicio: hoy(), fecha_fin: '', estado: 'activo'
+            id_residente: 0, id_departamento: departamento.id_departamento, id_persona: personas[0].id_persona,
+            fecha_inicio: hoy(), fecha_fin: '', estado: 'activo'
         });
     }
 
-    // Si queda como propietario activo se borra la fecha de salida (no la lleva).
-    // Si cambia el departamento, la persona, la relación o el estado, hay que volver a confirmar la copropiedad.
+    // Si queda como propietario vigente se borra la fecha de salida (no la lleva).
+    // Si cambia el departamento, la persona o el estado, hay que volver a confirmar la copropiedad.
     function cambiar(e) {
         let cambios = { [e.target.name]: e.target.value };
         if (!puedeTenerSalida({ ...formulario, ...cambios })) {
             cambios.fecha_fin = '';
         }
-        if (['id_departamento', 'id_persona', 'tipo_relacion', 'estado'].includes(e.target.name)) {
+        if (['id_departamento', 'id_persona', 'estado'].includes(e.target.name)) {
             cambios.confirmar_copropiedad = false;
         }
         crud.actualizarFormulario(cambios);
@@ -86,17 +93,15 @@ export default function Residentes() {
         historial.recargar();
     }
 
-    const activos = residentes.filter((r) => r.estado === 'activo');
-    const filtrados = residentes.filter((r) => (filtroRelacion === '' || r.tipo_relacion === filtroRelacion)
-        && (filtroEstado === '' || r.estado === filtroEstado)
-        && coincide(busqueda, r.persona, r.departamento, r.tipo_relacion));
+    const filtrados = propietarios.filter((r) => (filtroEstado === '' || r.estado === filtroEstado)
+        && coincide(busqueda, r.persona, r.departamento));
     const traspasosFiltrados = traspasos.filter((t) => coincide(busqueda, t.departamento, t.propietario_anterior, t.propietario_nuevo));
 
     return (
         <>
-            <Encabezado titulo="Residentes"
-                descripcion="Propietarios, inquilinos y familiares de cada departamento, con el historial de traspasos."
-                textoBoton="Asignar residente" onAdicionar={adicionar}>
+            <Encabezado titulo="Propietarios"
+                descripcion="Dueño de cada departamento: es el responsable de sus expensas. Incluye el historial de traspasos."
+                textoBoton="Asignar propietario" onAdicionar={adicionar}>
                 <button className="btn btn-outline-primary" data-guia="traspaso" onClick={() => setTraspasando(true)} disabled={historial.cargando}>
                     <Icono nombre="traspaso" tamano={16} /> Traspaso de propiedad
                 </button>
@@ -104,56 +109,57 @@ export default function Residentes() {
             <Alerta mensaje={crud.mensaje} onCerrar={crud.cerrarMensaje} />
 
             <Resumen items={[
-                { etiqueta: 'Residentes activos', valor: activos.length },
-                { etiqueta: 'Propietarios', valor: activos.filter((r) => r.tipo_relacion === 'propietario').length },
-                { etiqueta: 'Inquilinos', valor: activos.filter((r) => r.tipo_relacion === 'inquilino').length },
+                { etiqueta: 'Propietarios vigentes', valor: vigentes.length },
+                {
+                    etiqueta: 'Departamentos sin propietario', valor: sinDueno.length,
+                    detalle: sinDueno.length === 0 ? 'Todos tienen dueño' : sinDueno.map((d) => d.numero).slice(0, 4).join(', ')
+                        + (sinDueno.length > 4 ? '…' : ''),
+                    tono: sinDueno.length > 0 ? 'aviso' : undefined
+                },
+                { etiqueta: 'Propietarios anteriores', valor: propietarios.length - vigentes.length },
                 { etiqueta: 'Traspasos registrados', valor: traspasos.length }
             ]} />
 
             <Pestanas activa={pestana} onCambiar={setPestana} pestanas={[
-                { clave: 'residentes', texto: 'Residentes', contador: residentes.length },
+                { clave: 'propietarios', texto: 'Propietarios', contador: propietarios.length },
                 { clave: 'traspasos', texto: 'Historial de traspasos', contador: traspasos.length }
             ]} />
 
-            {pestana === 'residentes' && (
-                <PanelTabla mostrados={filtrados.length} total={residentes.length} herramientas={<>
+            {pestana === 'propietarios' && (
+                <PanelTabla mostrados={filtrados.length} total={propietarios.length} herramientas={<>
                     <Buscador valor={busqueda} onCambiar={setBusqueda} placeholder="Buscar por persona o departamento" />
-                    <Filtro etiqueta="Filtrar por relación" todos="Todas las relaciones" opciones={RELACIONES}
-                        valor={filtroRelacion} onCambiar={setFiltroRelacion} />
-                    <Filtro etiqueta="Filtrar por estado" todos="Activos e inactivos" opciones={ESTADOS_REGISTRO}
+                    <Filtro etiqueta="Filtrar por estado" todos="Vigentes y anteriores" opciones={ESTADOS_PROPIEDAD}
                         valor={filtroEstado} onCambiar={setFiltroEstado} />
                 </>}>
                     <thead>
                         <tr>
-                            <th>Residente</th>
+                            <th>Propietario</th>
                             <th>Departamento</th>
-                            <th>Relación</th>
                             <th>Vigencia</th>
                             <th>Estado</th>
                             <th className="text-end columna-acciones">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {filtrados.length === 0 && <SinDatos columnas={6} cargando={crud.cargando} filtrado={residentes.length > 0}
-                            titulo="Todavía no hay residentes"
-                            texto="Asigne a cada departamento su propietario y, si los hay, inquilinos o familiares."
-                            accion={{ texto: 'Asignar el primer residente', onClick: adicionar }} />}
-                        {filtrados.map((residente) => (
-                            <tr key={residente.id_residente}>
+                        {filtrados.length === 0 && <SinDatos columnas={5} cargando={crud.cargando} filtrado={propietarios.length > 0}
+                            titulo="Todavía no hay propietarios"
+                            texto="Asigne a cada departamento su dueño: es a su nombre que se emiten las expensas."
+                            accion={{ texto: 'Asignar el primer propietario', onClick: adicionar }} />}
+                        {filtrados.map((propietario) => (
+                            <tr key={propietario.id_residente}>
                                 <td>
                                     <div className="celda-persona">
-                                        <span className="avatar">{iniciales(residente.persona)}</span>
-                                        <strong>{residente.persona}</strong>
+                                        <span className="avatar">{iniciales(propietario.persona)}</span>
+                                        <strong>{propietario.persona}</strong>
                                     </div>
                                 </td>
-                                <td><a className="etiqueta enlace-etiqueta" href={enlaceFicha(residente.id_departamento)}>{residente.departamento}</a></td>
-                                <td>{capitalizar(residente.tipo_relacion)}</td>
+                                <td><a className="etiqueta enlace-etiqueta" href={enlaceFicha(propietario.id_departamento)}>{propietario.departamento}</a></td>
                                 <td className="text-nowrap">
-                                    Desde {formatoFecha(residente.fecha_inicio)}
-                                    <span className="secundario">{textoSalida(residente)}</span>
+                                    Desde {formatoFecha(propietario.fecha_inicio)}
+                                    <span className="secundario">{textoSalida(propietario)}</span>
                                 </td>
-                                <td><Estado valor={residente.estado} /></td>
-                                <Acciones onEditar={() => crud.abrirFormulario(residente)} onEliminar={() => crud.confirmarEliminar(residente)} />
+                                <td><Estado valor={propietario.estado} texto={textoEstadoPropiedad(propietario.estado)} /></td>
+                                <Acciones onEditar={() => crud.abrirFormulario(propietario)} onEliminar={() => crud.confirmarEliminar(propietario)} />
                             </tr>
                         ))}
                     </tbody>
@@ -192,7 +198,7 @@ export default function Residentes() {
             )}
 
             {formulario && (
-                <Modal titulo={formulario.id_residente == 0 ? 'Asignar residente' : 'Editar residente'}
+                <Modal titulo={formulario.id_residente == 0 ? 'Asignar propietario' : 'Editar propietario'}
                     descripcion="Para cambiar al dueño de un departamento use «Traspaso de propiedad»: así queda el historial."
                     deshabilitado={coPropietarios.length > 0 && !formulario.confirmar_copropiedad}
                     error={crud.error} onCerrar={crud.cerrarFormulario} onAceptar={crud.guardar}>
@@ -207,29 +213,19 @@ export default function Residentes() {
                                 <Opciones lista={personas} valor="id_persona" texto="nombre" />
                             </select>
                         </Campo>
-                        <Campo etiqueta="Relación" requerido ancho="col-md-6">
-                            <select name="tipo_relacion" className="form-select" value={formulario.tipo_relacion} onChange={cambiar}>
-                                <Opciones lista={RELACIONES} />
-                            </select>
-                        </Campo>
-                        <Campo etiqueta="Estado" requerido ancho="col-md-6">
-                            <select name="estado" className="form-select" value={formulario.estado} onChange={cambiar}>
-                                <Opciones lista={ESTADOS_REGISTRO} />
-                            </select>
-                        </Campo>
-                        <Campo etiqueta={formulario.tipo_relacion === 'propietario' ? 'Propietario desde' : 'Fecha de ingreso'}
-                            requerido ancho="col-md-6">
+                        <Campo etiqueta="Propietario desde" requerido ancho="col-md-6">
                             <input name="fecha_inicio" type="date" className="form-control" value={formulario.fecha_inicio} onChange={cambiar} />
                         </Campo>
-                        {puedeTenerSalida(formulario) ? (
-                            <Campo etiqueta="Fecha de salida" ancho="col-md-6" ayuda="Opcional. Déjela vacía si no hay una fecha definida.">
+                        <Campo etiqueta="Estado" requerido ancho="col-md-6"
+                            ayuda="Anterior: ya no es dueño (lo normal es registrarlo con un traspaso).">
+                            <select name="estado" className="form-select" value={formulario.estado} onChange={cambiar}>
+                                <Opciones lista={ESTADOS_PROPIEDAD} />
+                            </select>
+                        </Campo>
+                        {puedeTenerSalida(formulario) && (
+                            <Campo etiqueta="Propietario hasta" ancho="col-md-6" ayuda="Opcional. Fecha en que dejó de ser dueño.">
                                 <input name="fecha_fin" type="date" className="form-control" value={formulario.fecha_fin} onChange={cambiar} />
                             </Campo>
-                        ) : (
-                            <div className="col-md-6">
-                                <span className="form-label d-block">Fecha de salida</span>
-                                <div className="campo-fijo">Sin fecha límite</div>
-                            </div>
                         )}
                         {coPropietarios.length > 0 ? (
                             <div className="col-12">
@@ -251,7 +247,7 @@ export default function Residentes() {
                         ) : !puedeTenerSalida(formulario) && (
                             <div className="col-12">
                                 <Nota tono="info">
-                                    Un propietario no tiene fecha de salida: deja de serlo solo cuando se registra
+                                    Un propietario vigente no tiene fecha de salida: deja de serlo solo cuando se registra
                                     un <b>Traspaso de propiedad</b>, que guarda la fecha y el historial.
                                 </Nota>
                             </div>
@@ -261,9 +257,9 @@ export default function Residentes() {
             )}
 
             {crud.aEliminar && (
-                <ConfirmarEliminar titulo="Eliminar residente" onCerrar={crud.cancelarEliminar} onAceptar={crud.eliminar}>
-                    ¿Está seguro que desea quitar a <b>{crud.aEliminar.persona}</b> del departamento <b>{crud.aEliminar.departamento}</b>?
-                    Si la persona se fue, es mejor editarla y marcarla como inactiva con su fecha de salida.
+                <ConfirmarEliminar titulo="Quitar propietario" onCerrar={crud.cancelarEliminar} onAceptar={crud.eliminar}>
+                    ¿Está seguro que desea quitar a <b>{crud.aEliminar.persona}</b> como propietario del departamento <b>{crud.aEliminar.departamento}</b>?
+                    Úselo solo para corregir un error de carga. Si vendió el departamento, registre un traspaso: así queda el historial.
                 </ConfirmarEliminar>
             )}
 

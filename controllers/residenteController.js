@@ -2,7 +2,7 @@ const residenteModel = require('../models/residenteModel');
 const { responder, leerCampos } = require('./respuesta');
 const objResidenteModel = new residenteModel();
 
-const CAMPOS = ['id_departamento', 'id_persona', 'tipo_relacion', 'fecha_inicio', 'fecha_fin', 'estado'];
+const CAMPOS = ['id_departamento', 'id_persona', 'fecha_inicio', 'fecha_fin', 'estado'];
 
 module.exports = {
     obtenerResidentes: (req, res) => {

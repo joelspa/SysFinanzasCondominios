@@ -10,7 +10,7 @@ import Condominios from './pages/Condominios';
 import Personas from './pages/Personas';
 import Departamentos from './pages/Departamentos';
 import FichaDepartamento from './pages/FichaDepartamento';
-import Residentes from './pages/Residentes';
+import Propietarios from './pages/Propietarios';
 import Cargos from './pages/Cargos';
 import Ingresos from './pages/Ingresos';
 import Comprobante from './pages/Comprobante';
@@ -30,7 +30,7 @@ const paginas = {
     '/persona': Personas,
     '/departamento': Departamentos,
     '/departamento/ficha': FichaDepartamento,
-    '/residente': Residentes,
+    '/propietario': Propietarios,
     '/cargo': Cargos,
     '/cargo/avisos': AvisosCobranza,
     '/reporte': ReporteMensual,

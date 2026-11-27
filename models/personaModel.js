@@ -1,7 +1,7 @@
 const dao = require('./dao');
 const objDao = new dao();
 
-// Dónde aparece cada persona en el historial del condominio (residencias, traspasos y cargos a su nombre)
+// Dónde aparece cada persona en el historial del condominio (propiedades, traspasos y cargos a su nombre)
 const SQL_HISTORIAL = '(SELECT COUNT(*) FROM residente r WHERE r.id_persona = p.id_persona)::int AS residencias, '
     + '(SELECT COUNT(*) FROM traspaso tr WHERE p.id_persona IN (tr.id_propietario_anterior, tr.id_propietario_nuevo))::int AS traspasos, '
     + '(SELECT COUNT(*) FROM cargo c WHERE c.id_responsable = p.id_persona)::int AS cargos';
@@ -10,7 +10,7 @@ class personaModel {
     constructor() { }
 
     // Devuelve las personas (son comunes a todos los condominios) con los departamentos del condominio
-    // activo donde viven hoy y si tienen historial
+    // activo de los que son propietarias hoy y si tienen historial
     ObtenerPersonas(idCondominio) {
         let sql = 'SELECT p.*, ' + SQL_HISTORIAL + ', '
             + "(SELECT STRING_AGG(d.numero, ', ' ORDER BY d.numero) FROM residente r JOIN departamento d ON d.id_departamento = r.id_departamento "
@@ -35,7 +35,7 @@ class personaModel {
     async EliminarPersona(data) {
         let uso = await objDao.obtenerUno('SELECT ' + SQL_HISTORIAL + ' FROM persona p WHERE p.id_persona = $1', [data.id_persona]);
         if (uso && (uso.residencias > 0 || uso.traspasos > 0 || uso.cargos > 0)) {
-            throw new Error('No se puede eliminar: la persona tiene historial en el condominio (residencias, traspasos o cargos a su nombre)');
+            throw new Error('No se puede eliminar: la persona tiene historial en el condominio (propiedades, traspasos o cargos a su nombre)');
         }
         let sql = 'DELETE FROM persona WHERE id_persona = $1';
         return objDao.ejecutar(sql, [data.id_persona]);

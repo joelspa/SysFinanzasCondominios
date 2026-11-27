@@ -4,14 +4,14 @@ const { validarTipoDepartamento } = require('../services/condominio');
 const objDao = new dao();
 const objTraspasoModel = new traspasoModel();
 
-// con_historial: tiene residentes, cargos, pagos o traspasos registrados (no se puede eliminar)
+// con_historial: tiene propietarios, cargos, pagos o traspasos registrados (no se puede eliminar)
 const SQL_HISTORIAL = 'EXISTS (SELECT 1 FROM residente r WHERE r.id_departamento = v.id_departamento) '
     + 'OR EXISTS (SELECT 1 FROM cargo c WHERE c.id_departamento = v.id_departamento) '
     + 'OR EXISTS (SELECT 1 FROM ingreso i WHERE i.id_departamento = v.id_departamento) '
     + 'OR EXISTS (SELECT 1 FROM traspaso tr WHERE tr.id_departamento = v.id_departamento)';
 
 const SQL_DEPARTAMENTOS = 'SELECT id_departamento, numero, piso, estado, id_tipo_departamento, metros_cuadrados, '
-    + 'tipo_departamento, cuota_mensual, id_propietario, propietario, residentes_activos, deuda, saldo_favor, '
+    + 'tipo_departamento, cuota_mensual, id_propietario, propietario, propietarios_activos, deuda, saldo_favor, '
     + '(' + SQL_HISTORIAL + ') AS con_historial FROM v_departamento v ';
 
 // Un departamento del condominio activo, o null si no existe o es de otro condominio
@@ -21,7 +21,7 @@ const SQL_UNO = SQL_DEPARTAMENTOS + 'WHERE id_departamento = $1 AND id_condomini
 class departamentoModel {
     constructor() { }
 
-    // Devuelve los departamentos (con ocupación, propietario y deuda) y los tipos del condominio para llenar el combo
+    // Devuelve los departamentos (con su propietario y su deuda) y los tipos del condominio para llenar el combo
     ObtenerDepartamentos(idCondominio) {
         let sqlTipos = 'SELECT * FROM tipo_departamento WHERE id_condominio = $1 ORDER BY id_tipo_departamento';
         return Promise.all([
@@ -32,7 +32,7 @@ class departamentoModel {
         });
     }
 
-    // Ficha del departamento: estado de cuenta, pagos, residentes e historial de propietarios
+    // Ficha del departamento: estado de cuenta, pagos, propietarios (vigentes y anteriores) y traspasos
     async ObtenerFicha(idCondominio, idDepartamento) {
         let departamento = await objDao.obtenerUno(SQL_UNO, [idDepartamento, idCondominio]);
         if (!departamento) {
@@ -46,7 +46,7 @@ class departamentoModel {
             + 'i.metodo_pago, i.estado, i.aplica_deuda, t.nombre AS tipo_ingreso FROM v_ingreso i '
             + 'JOIN tipo_ingreso t ON t.id_tipo_ingreso = i.id_tipo_ingreso WHERE i.id_departamento = $1 '
             + 'ORDER BY i.fecha DESC, i.id_ingreso DESC';
-        let sqlResidentes = "SELECT r.id_residente, r.tipo_relacion, TO_CHAR(r.fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio, "
+        let sqlResidentes = "SELECT r.id_residente, TO_CHAR(r.fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio, "
             + "TO_CHAR(r.fecha_fin, 'YYYY-MM-DD') AS fecha_fin, r.estado, p.nombre AS persona FROM residente r "
             + 'JOIN persona p ON p.id_persona = r.id_persona WHERE r.id_departamento = $1 ORDER BY r.estado, r.fecha_inicio DESC';
 

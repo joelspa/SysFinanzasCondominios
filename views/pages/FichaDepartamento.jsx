@@ -3,8 +3,8 @@ import useDatos from '../hooks/useDatos';
 import { enviar } from '../api';
 import { parametro } from '../ruta';
 import { dinero, decimal, formatoFecha, capitalizar, mesLargo, sumar, cantidad } from '../formato';
-import { ocupacion, enlaceCobro } from '../logica/departamentos';
-import { textoSalida } from '../logica/residentes';
+import { enlaceCobro } from '../logica/departamentos';
+import { textoSalida, textoEstadoPropiedad } from '../logica/propietarios';
 import Resumen from '../components/Resumen';
 import Pestanas from '../components/Pestanas';
 import Estado from '../components/Estado';
@@ -56,7 +56,6 @@ export default function FichaDepartamento() {
     const pagosRegistrados = pagos.filter((p) => p.estado === 'registrado');
     const vencidos = cargos.filter((c) => c.estado === 'vencido');
     const deudores = deudaPorResponsable(cargos);
-    const estadoOcupacion = ocupacion(departamento);
 
     return (
         <>
@@ -69,7 +68,6 @@ export default function FichaDepartamento() {
                     <div className="d-flex flex-wrap align-items-center gap-2">
                         <h1>Departamento {departamento.numero}</h1>
                         <Estado valor={departamento.estado} />
-                        {estadoOcupacion && <Estado valor={estadoOcupacion} />}
                     </div>
                     <p>
                         {departamento.tipo_departamento} · Piso {departamento.piso} · {decimal(departamento.metros_cuadrados)} m²
@@ -107,8 +105,8 @@ export default function FichaDepartamento() {
                 <Pestanas activa={pestana} onCambiar={setPestana} pestanas={[
                     { clave: 'cuenta', texto: 'Estado de cuenta', contador: cargos.length },
                     { clave: 'pagos', texto: 'Pagos', contador: pagos.length },
-                    { clave: 'residentes', texto: 'Residentes', contador: residentes.length },
-                    { clave: 'propietarios', texto: 'Historial de propietarios', contador: traspasos.length }
+                    { clave: 'residentes', texto: 'Propietarios', contador: residentes.length },
+                    { clave: 'propietarios', texto: 'Traspasos', contador: traspasos.length }
                 ]} />
             </div>
 
@@ -203,23 +201,21 @@ export default function FichaDepartamento() {
                         <table className="table tabla">
                             <thead>
                                 <tr>
-                                    <th>Persona</th>
-                                    <th>Relación</th>
+                                    <th>Propietario</th>
                                     <th>Vigencia</th>
                                     <th>Estado</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {residentes.length === 0 && <SinDatos columnas={4} />}
+                                {residentes.length === 0 && <SinDatos columnas={3} />}
                                 {residentes.map((residente) => (
                                     <tr key={residente.id_residente}>
                                         <td><strong>{residente.persona}</strong></td>
-                                        <td>{capitalizar(residente.tipo_relacion)}</td>
                                         <td className="text-nowrap">
                                             Desde {formatoFecha(residente.fecha_inicio)}
                                             <span className="secundario">{textoSalida(residente)}</span>
                                         </td>
-                                        <td><Estado valor={residente.estado} /></td>
+                                        <td><Estado valor={residente.estado} texto={textoEstadoPropiedad(residente.estado)} /></td>
                                     </tr>
                                 ))}
                             </tbody>

@@ -36,7 +36,7 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
 
     // Sin departamento es un ingreso del condominio: no paga deudas. Al volver a elegir un
     // departamento se vuelve a proponer aplicarlo a su deuda.
-    // Como quien paga se propone al propietario del departamento elegido (se puede cambiar: a veces paga el inquilino).
+    // Como quien paga se propone al propietario del departamento elegido (se puede cambiar: a veces paga otra persona).
     // Al pasar de un departamento a «Sin departamento» (o al revés) también cambian el tipo y el concepto
     // propuestos: un ingreso del condominio no es una expensa.
     function elegirDepartamento(valor) {
@@ -140,7 +140,7 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
                                 value={formulario.referencia} onChange={cambiar} />
                         </Campo>
                     )}
-                    <Campo etiqueta="Recibí de" ancho="col-sm-7" ayuda="Quien entrega el dinero. Puede ser el inquilino.">
+                    <Campo etiqueta="Recibí de" ancho="col-sm-7" ayuda="Quien entrega el dinero. Puede ser otra persona.">
                         <input name="pagador" className="form-control" maxLength="120" placeholder="Nombre de quien paga"
                             value={formulario.pagador} onChange={cambiar} />
                     </Campo>

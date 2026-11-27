@@ -11,7 +11,7 @@ Sistema web para administrar el dinero de uno o varios condominios: expensas y o
 | Rol | Correo | Contraseña | Qué puede hacer |
 |---|---|---|---|
 | Administrador | `admin@condominio.com` | `Admin2026` | Todo, en todos los condominios |
-| Tesorero | `tesorero@condominio.com` | `Tesorero2026` | Cobrar, registrar gastos, cargos y residentes, solo en su condominio |
+| Tesorero | `tesorero@condominio.com` | `Tesorero2026` | Cobrar, registrar gastos, cargos y propietarios, solo en su condominio |
 
 Se crean con `npm run demo` (ver la instalación). Son solo para probar: en un uso real se crean desde la pantalla **Usuarios** y cada uno cambia su contraseña con el ícono de llave del menú.
 
@@ -40,7 +40,7 @@ Requisitos: **Node.js 22.9 o superior** y **PostgreSQL**.
    ```
    y abrir <http://localhost:3000>.
 
-> **¿Ya tenía una base de una versión anterior?** No ejecute `schema.sql`: aplique en orden las migraciones que le falten, por ejemplo `npm run migrar -- database/migracion_fase5.sql`, hasta la fase 8.
+> **¿Ya tenía una base de una versión anterior?** No ejecute `schema.sql`: aplique en orden las migraciones que le falten, por ejemplo `npm run migrar -- database/migracion_fase5.sql`, hasta la fase 9.
 
 ---
 
@@ -88,16 +88,16 @@ El sistema está pensado para alguien que nunca llevó las cuentas de un condomi
 Este recorrido muestra todo el sistema en unos 15 minutos. Siga los pasos en orden, ingresando como **administrador**. Si quiere, deje que la guía de cada pantalla se abra sola la primera vez.
 
 ### 1. Panel principal
-Muestra el dinero disponible (separado en caja y banco), el resultado del mes, lo que falta cobrar, la ocupación y los departamentos con deuda. Si falta emitir las expensas del mes, aparece un aviso con el botón **Generar expensas**. En el condominio de ejemplo también aparece **Primeros pasos**, porque B-301 todavía no tiene propietario y aún no se registró ningún pago.
+Muestra el dinero disponible (separado en caja y banco), el resultado del mes, lo que falta cobrar, cuántos departamentos tienen propietario y los departamentos con deuda. Si falta emitir las expensas del mes, aparece un aviso con el botón **Generar expensas**. En el condominio de ejemplo también aparece **Primeros pasos**, porque B-301 todavía no tiene propietario y aún no se registró ningún pago.
 
 ### 2. Preparar el condominio (Configuración)
 - **Datos del condominio**: nombre, NIT, teléfono y el día del mes en que vencen las expensas. Salen en los recibos.
 - **Tipos de departamento**: cada tipo define la cuota mensual. También se configuran los tipos de ingreso y de gasto.
 
-### 3. Personas, departamentos y residentes
+### 3. Personas, departamentos y propietarios
 - **Personas**: registre a una persona nueva, con su CI o NIT (sale en los recibos).
-- **Departamentos**: cada uno tiene un tipo (y con él su cuota). Haga clic en el número de un departamento para abrir su **ficha**: estado de cuenta, pagos, residentes e historial de propietarios.
-- **Residentes**: une personas con departamentos como propietario, inquilino o familiar.
+- **Departamentos**: cada uno tiene un tipo (y con él su cuota). Haga clic en el número de un departamento para abrir su **ficha**: estado de cuenta, pagos, propietarios y traspasos.
+- **Propietarios**: une a cada departamento con su dueño (o sus copropietarios). Solo se registran propietarios, no inquilinos: el responsable de las expensas es siempre el dueño. Cuando se vende, **Traspaso de propiedad** deja al anterior en el historial y pasa la deuda pendiente al nuevo.
 
 ### 4. Emitir lo que se cobra (Cuentas por cobrar)
 - **Generar expensas**: elija un mes y el sistema crea la expensa de cada departamento activo con la cuota de su tipo. No duplica las que ya existen.
@@ -108,7 +108,7 @@ Muestra el dinero disponible (separado en caja y banco), el resultado del mes, l
 1. En Cuentas por cobrar, pulse el ícono **Cobrar** de la fila de A-101 (o vaya a Ingresos → Registrar pago).
 2. Antes de guardar, la parte derecha muestra **cómo se aplicará el pago**: cubre primero la deuda más antigua.
 3. Pruebe pagar de más (lo que sobra queda como saldo a favor) o usar **Meses por adelantado**.
-4. Con QR o transferencia se pide el número de referencia. «Recibí de» se propone con el propietario, pero puede ser otra persona (por ejemplo, el inquilino).
+4. Con QR o transferencia se pide el número de referencia. «Recibí de» se propone con el propietario, pero puede ser otra persona (por ejemplo, quien alquila el departamento).
 5. Pulse el ícono de recibo de la fila: verá el **recibo numerado**, con el monto en letras, listo para imprimir.
 
 También se registran **ingresos sin departamento** (alquiler del salón a un tercero, intereses del banco) eligiendo «Sin departamento».

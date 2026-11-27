@@ -35,7 +35,7 @@ export default function Personas() {
 
     return (
         <>
-            <Encabezado titulo="Personas" descripcion="Propietarios, inquilinos y familiares registrados en el condominio."
+            <Encabezado titulo="Personas" descripcion="Propietarios registrados, con su CI o NIT para los recibos."
                 textoBoton="Nueva persona" onAdicionar={() => crud.abrirFormulario(personaNueva)} />
             <Alerta mensaje={crud.mensaje} onCerrar={crud.cerrarMensaje} />
 
@@ -59,7 +59,7 @@ export default function Personas() {
                 <tbody>
                     {filtradas.length === 0 && <SinDatos columnas={5} cargando={crud.cargando} filtrado={personas.length > 0}
                         titulo="Todavía no hay personas registradas"
-                        texto="Registre a los propietarios e inquilinos con su CI o NIT; después se asignan a su departamento en Residentes."
+                        texto="Registre a los propietarios con su CI o NIT; después se asignan a su departamento en Propietarios."
                         accion={{ texto: 'Registrar una persona', onClick: () => crud.abrirFormulario(personaNueva) }} />}
                     {filtradas.map((persona) => (
                         <tr key={persona.id_persona}>
@@ -87,7 +87,7 @@ export default function Personas() {
                                     ? persona.departamentos.split(', ').map((numero) => <span key={numero} className="etiqueta me-1">{numero}</span>)
                                     : <span className="text-body-tertiary">—</span>}
                             </td>
-                            {/* Con historial (residencias, traspasos o cargos) no se elimina: solo se edita */}
+                            {/* Con historial (propiedades, traspasos o cargos) no se elimina: solo se edita */}
                             <Acciones onEditar={() => crud.abrirFormulario(persona)}
                                 onEliminar={tieneHistorial(persona) ? undefined : () => crud.confirmarEliminar(persona)} />
                         </tr>
@@ -97,7 +97,7 @@ export default function Personas() {
 
             {formulario && (
                 <Modal titulo={formulario.id_persona == 0 ? 'Nueva persona' : 'Editar persona'}
-                    descripcion="Datos del propietario, inquilino o familiar."
+                    descripcion="Datos del propietario."
                     error={crud.error} onCerrar={crud.cerrarFormulario} onAceptar={crud.guardar}>
                     <div className="row g-3">
                         <Campo etiqueta="Nombre completo" requerido>

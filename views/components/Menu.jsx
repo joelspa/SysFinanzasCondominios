@@ -30,7 +30,7 @@ const grupos = [
     {
         titulo: 'Administración', opciones: [
             { ruta: '/departamento', texto: 'Departamentos', icono: 'departamentos' },
-            { ruta: '/residente', texto: 'Residentes', icono: 'residentes' },
+            { ruta: '/propietario', texto: 'Propietarios', icono: 'residentes' },
             { ruta: '/persona', texto: 'Personas', icono: 'personas' }
         ]
     },

@@ -8,7 +8,7 @@ import CifraAnimada from '../components/CifraAnimada';
 import PrimerosPasos from '../secciones/PrimerosPasos';
 import { GraficoColumnas, BarraEstados, BarrasHorizontales } from '../components/Graficos';
 import { dinero, dineroConSigno, formatoFecha, hoy, mesActual, desplazarMes, mesCorto, mesLargo, capitalizar, sumar, cantidad } from '../formato';
-import { estaDesocupado, enlaceFicha } from '../logica/departamentos';
+import { sinPropietario, enlaceFicha } from '../logica/departamentos';
 import { CONCEPTO_EXPENSAS } from '../opciones';
 
 const SERIES = [
@@ -24,15 +24,15 @@ function saludo() {
     return hora < 19 ? 'Buenas tardes' : 'Buenas noches';
 }
 
-// Cifra y detalle del indicador de ocupación (un condominio recién creado todavía no tiene departamentos)
-function textoOcupacion(activos, desocupados, ocupacion) {
+// Cifra y detalle del indicador de propietarios (un condominio recién creado todavía no tiene departamentos)
+function textoPropiedad(activos, sinDueno, porcentaje) {
     if (activos === 0) {
         return { valor: '—', detalle: 'Todavía no hay departamentos registrados' };
     }
     return {
-        valor: ocupacion.toFixed(0) + '%',
-        detalle: (activos - desocupados) + ' de ' + activos + ' con residentes'
-            + (desocupados > 0 ? ' · ' + cantidad(desocupados, 'desocupado', 'desocupados') : '')
+        valor: porcentaje.toFixed(0) + '%',
+        detalle: (activos - sinDueno) + ' de ' + activos + ' con propietario'
+            + (sinDueno > 0 ? ' · ' + cantidad(sinDueno, 'sin registrar', 'sin registrar') : '')
     };
 }
 
@@ -101,11 +101,11 @@ export default function Inicio({ usuario }) {
     const departamentosEnMora = new Set(vencidos.map((c) => c.id_departamento));
     const deudaTotal = sumar(porCobrar, 'saldo') + sumar(vencidos, 'saldo');
 
-    // Ocupación
+    // Departamentos con propietario registrado (a su nombre se emiten las expensas)
     const activos = listaDepartamentos.filter((d) => d.estado === 'activo');
-    const desocupados = activos.filter(estaDesocupado);
-    const ocupacion = activos.length > 0 ? (activos.length - desocupados.length) / activos.length * 100 : 0;
-    const textoOcupado = textoOcupacion(activos.length, desocupados.length, ocupacion);
+    const sinDueno = activos.filter(sinPropietario);
+    const conDueno = activos.length > 0 ? (activos.length - sinDueno.length) / activos.length * 100 : 0;
+    const textoDueno = textoPropiedad(activos.length, sinDueno.length, conDueno);
 
     // Departamentos activos que todavía no tienen la expensa de este mes (falta emitirla)
     const conExpensa = new Set(listaCargos.filter((c) => c.concepto === CONCEPTO_EXPENSAS && c.periodo === esteMes)
@@ -175,9 +175,9 @@ export default function Inicio({ usuario }) {
                     </Indicador>
                 </div>
                 <div className="col-sm-6 col-xl-3">
-                    <Indicador etiqueta="Ocupación" icono="departamentos" valor={textoOcupado.valor}>
-                        <span className="indicador-detalle">{textoOcupado.detalle}</span>
-                        <div className="medidor"><span style={{ width: ocupacion + '%' }}></span></div>
+                    <Indicador etiqueta="Con propietario" icono="departamentos" valor={textoDueno.valor}>
+                        <span className="indicador-detalle">{textoDueno.detalle}</span>
+                        <div className="medidor"><span style={{ width: conDueno + '%' }}></span></div>
                     </Indicador>
                 </div>
             </div>

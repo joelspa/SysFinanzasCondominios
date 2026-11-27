@@ -138,12 +138,12 @@ const GUIAS = {
         {
             objetivo: '.panel-tabla',
             titulo: 'La ficha de cada departamento',
-            texto: 'Haga clic en el número para ver su estado de cuenta, sus pagos, quién vive y el historial de dueños.'
+            texto: 'Haga clic en el número para ver su estado de cuenta, sus pagos, su propietario y el historial de dueños.'
         },
         {
             objetivo: '.resumen',
             titulo: 'El conjunto',
-            texto: 'Cuántos departamentos hay, cuántos están desocupados, cuánto suman las expensas y la deuda total.'
+            texto: 'Cuántos departamentos hay, cuántos no tienen propietario registrado, cuánto suman las expensas y la deuda total.'
         }
     ],
     '/departamento/ficha': () => [
@@ -160,14 +160,14 @@ const GUIAS = {
         {
             objetivo: '.pestanas',
             titulo: 'Su historia completa',
-            texto: 'Estado de cuenta, pagos, residentes e historial de propietarios.'
+            texto: 'Estado de cuenta, pagos, propietarios y traspasos.'
         }
     ],
-    '/residente': () => [
+    '/propietario': () => [
         {
             objetivo: '[data-guia="accion-principal"]',
-            titulo: 'Quién vive en cada departamento',
-            texto: 'Asigne a cada departamento su propietario y, si los hay, inquilinos o familiares.'
+            titulo: 'El dueño de cada departamento',
+            texto: 'Asigne a cada departamento su propietario: las expensas se emiten a su nombre. Si son dos dueños, se registran como copropietarios.'
         },
         {
             objetivo: '[data-guia="traspaso"]',
@@ -178,8 +178,8 @@ const GUIAS = {
     '/persona': () => [
         {
             objetivo: '[data-guia="accion-principal"]',
-            titulo: 'Propietarios, inquilinos y familiares',
-            texto: 'Regístrelos con su CI o NIT: sale en los recibos. Después se asignan a su departamento en Residentes.'
+            titulo: 'Los propietarios',
+            texto: 'Regístrelos con su CI o NIT: sale en los recibos. Después se asignan a su departamento en Propietarios.'
         },
         {
             objetivo: '.tabla-herramientas',

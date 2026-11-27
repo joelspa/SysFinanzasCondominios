@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import useCrud from '../hooks/useCrud';
 import { coincide, dinero, decimal, sumar } from '../formato';
-import { ESTADOS_REGISTRO, OCUPACION } from '../opciones';
-import { ocupacion, enlaceFicha, enlaceCobro } from '../logica/departamentos';
+import { ESTADOS_REGISTRO, PROPIEDAD } from '../opciones';
+import { propiedad, enlaceFicha, enlaceCobro } from '../logica/departamentos';
 import Encabezado from '../components/Encabezado';
 import Alerta from '../components/Alerta';
 import Resumen from '../components/Resumen';
@@ -30,7 +30,7 @@ export default function Departamentos() {
     });
     const [busqueda, setBusqueda] = useState('');
     const [filtroEstado, setFiltroEstado] = useState('');
-    const [filtroOcupacion, setFiltroOcupacion] = useState('');
+    const [filtroPropiedad, setFiltroPropiedad] = useState('');
 
     const { Departamentos: departamentos, Tipos: tipos } = crud.datos;
     const formulario = crud.formulario;
@@ -50,15 +50,15 @@ export default function Departamentos() {
     }
 
     const activos = departamentos.filter((d) => d.estado === 'activo');
-    const desocupados = activos.filter((d) => ocupacion(d) === 'desocupado');
+    const sinDueno = activos.filter((d) => propiedad(d) === 'sin_propietario');
     const conDeuda = departamentos.filter((d) => Number(d.deuda) > 0);
     const filtrados = departamentos.filter((d) => (filtroEstado === '' || d.estado === filtroEstado)
-        && (filtroOcupacion === '' || ocupacion(d) === filtroOcupacion)
+        && (filtroPropiedad === '' || propiedad(d) === filtroPropiedad)
         && coincide(busqueda, d.numero, d.tipo_departamento, d.propietario, d.piso));
 
     return (
         <>
-            <Encabezado titulo="Departamentos" descripcion="Unidades del condominio con su ocupación, propietario y estado de cuenta."
+            <Encabezado titulo="Departamentos" descripcion="Unidades del condominio con su propietario y estado de cuenta."
                 textoBoton="Nuevo departamento" onAdicionar={adicionar} />
             <Alerta mensaje={crud.mensaje} onCerrar={crud.cerrarMensaje} />
 
@@ -74,8 +74,9 @@ export default function Departamentos() {
             <Resumen items={[
                 { etiqueta: 'Departamentos activos', valor: activos.length, detalle: decimal(sumar(activos, 'metros_cuadrados')) + ' m² en total' },
                 {
-                    etiqueta: 'Desocupados', valor: desocupados.length,
-                    detalle: desocupados.length === 0 ? 'Todos tienen residentes' : (activos.length - desocupados.length) + ' ocupados · igual pagan expensas'
+                    etiqueta: 'Sin propietario', valor: sinDueno.length,
+                    detalle: sinDueno.length === 0 ? 'Todos tienen propietario' : 'Asígnelo en Propietarios: sus expensas quedan sin responsable',
+                    tono: sinDueno.length > 0 ? 'aviso' : undefined
                 },
                 { etiqueta: 'Expensas mensuales', valor: dinero(sumar(activos, 'cuota_mensual')) },
                 {
@@ -87,8 +88,8 @@ export default function Departamentos() {
 
             <PanelTabla mostrados={filtrados.length} total={departamentos.length} herramientas={<>
                 <Buscador valor={busqueda} onCambiar={setBusqueda} placeholder="Buscar por número, tipo o propietario" />
-                <Filtro etiqueta="Filtrar por ocupación" todos="Toda ocupación" opciones={OCUPACION}
-                    valor={filtroOcupacion} onCambiar={setFiltroOcupacion} />
+                <Filtro etiqueta="Filtrar por propietario" todos="Con y sin propietario" opciones={PROPIEDAD}
+                    valor={filtroPropiedad} onCambiar={setFiltroPropiedad} />
                 <Filtro etiqueta="Filtrar por estado" todos="Todos los estados" opciones={ESTADOS_REGISTRO}
                     valor={filtroEstado} onCambiar={setFiltroEstado} />
             </>}>
@@ -97,14 +98,13 @@ export default function Departamentos() {
                         <th>Departamento</th>
                         <th>Tipo</th>
                         <th>Propietario</th>
-                        <th>Ocupación</th>
                         <th className="text-end">Deuda</th>
                         <th>Estado</th>
                         <th className="text-end columna-acciones">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {filtrados.length === 0 && <SinDatos columnas={7} cargando={crud.cargando} filtrado={departamentos.length > 0}
+                    {filtrados.length === 0 && <SinDatos columnas={6} cargando={crud.cargando} filtrado={departamentos.length > 0}
                         titulo="Todavía no hay departamentos"
                         texto="Registre cada departamento con su tipo: el tipo define la cuota mensual que paga."
                         accion={{ texto: 'Registrar el primer departamento', onClick: adicionar }} />}
@@ -118,13 +118,10 @@ export default function Departamentos() {
                                 {departamento.tipo_departamento}
                                 <span className="secundario">Cuota {dinero(departamento.cuota_mensual)}</span>
                             </td>
-                            <td>{departamento.propietario || <span className="text-body-tertiary">Sin propietario</span>}</td>
                             <td>
-                                {ocupacion(departamento) ? <Estado valor={ocupacion(departamento)} /> : <span className="text-body-tertiary">—</span>}
-                                {departamento.residentes_activos > 0 && (
-                                    <span className="secundario">
-                                        {departamento.residentes_activos} {departamento.residentes_activos === 1 ? 'residente' : 'residentes'}
-                                    </span>
+                                {departamento.propietario || <span className="text-body-tertiary">Sin propietario</span>}
+                                {departamento.propietarios_activos > 1 && (
+                                    <span className="secundario">y {departamento.propietarios_activos - 1} copropietario{departamento.propietarios_activos > 2 ? 's' : ''} más</span>
                                 )}
                             </td>
                             <td className={'text-end numero fw-semibold' + (Number(departamento.deuda) > 0 ? ' texto-deuda' : '')}>

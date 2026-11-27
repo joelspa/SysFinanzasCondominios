@@ -30,16 +30,19 @@ class traspasoModel {
             [idDepartamento]);
     }
 
-    // Transacción: cierra a los propietarios actuales, registra al nuevo, le pasa la deuda pendiente
-    // y guarda el traspaso con el monto transferido.
+    // Transacción: cierra a los propietarios actuales (quedan en el historial con su fecha de salida),
+    // registra al nuevo como único propietario vigente, le pasa la deuda pendiente y guarda el traspaso
+    // con el monto transferido.
     // Regla del negocio: la deuda es del departamento, así que quien lo compra la asume. Los cargos
     // ya pagados quedan a nombre de quien era responsable (historial).
     async RealizarTraspaso(idCondominio, data) {
         await validarDepartamento(idCondominio, data.id_departamento);
         return objDao.transaccion(async function (t) {
+            // FOR UPDATE: si dos personas registran a la vez un traspaso del mismo departamento, la segunda
+            // espera a que termine la primera y ve al propietario ya cambiado
             let anteriores = await t.any("SELECT id_residente, id_persona, TO_CHAR(fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio "
-                + "FROM residente WHERE id_departamento = $1 AND tipo_relacion = 'propietario' AND estado = 'activo' "
-                + 'ORDER BY fecha_inicio DESC, id_residente DESC', [data.id_departamento]);
+                + "FROM residente WHERE id_departamento = $1 AND estado = 'activo' "
+                + 'ORDER BY fecha_inicio DESC, id_residente DESC FOR UPDATE', [data.id_departamento]);
 
             if (anteriores.some((a) => a.id_persona == data.id_propietario_nuevo)) {
                 throw new Error('Esa persona ya es propietaria del departamento');
@@ -58,8 +61,9 @@ class traspasoModel {
                 await t.none("UPDATE residente SET estado = 'inactivo', fecha_fin = $2 WHERE id_residente = ANY($1::int[])",
                     [anteriores.map((a) => a.id_residente), data.fecha]);
             }
-            await t.none("INSERT INTO residente (id_departamento, id_persona, tipo_relacion, fecha_inicio, estado) "
-                + "VALUES ($1, $2, 'propietario', $3, 'activo')", [data.id_departamento, data.id_propietario_nuevo, data.fecha]);
+            // tipo_relacion está en desuso (fase 9): se guarda 'propietario' porque la columna es NOT NULL
+            await t.none("INSERT INTO residente (id_departamento, id_persona, fecha_inicio, estado, tipo_relacion) "
+                + "VALUES ($1, $2, $3, 'activo', 'propietario')", [data.id_departamento, data.id_propietario_nuevo, data.fecha]);
 
             await t.none('UPDATE cargo SET id_responsable = $2 WHERE id_cargo IN '
                 + '(SELECT id_cargo FROM v_cargo WHERE id_departamento = $1 AND saldo > 0)',

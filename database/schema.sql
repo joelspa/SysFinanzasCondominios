@@ -46,19 +46,24 @@ CREATE TABLE persona (
     correo     VARCHAR(120)
 );
 
--- Residentes: tabla intermedia que resuelve la relación N:M entre departamento y persona
--- (propietarios, inquilinos, etc. de cada departamento)
+-- Propietarios: tabla intermedia que resuelve la relación N:M entre departamento y persona.
+-- Un departamento puede tener copropietarios y una persona puede ser dueña de varios departamentos.
+-- No se borran: al vender, el traspaso deja inactivo al anterior con su fecha de salida (historial).
+-- Solo se registran propietarios (no inquilinos ni familiares): quien paga puede ser cualquier persona.
 CREATE TABLE residente (
     id_residente    INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_departamento INT NOT NULL REFERENCES departamento(id_departamento),
     id_persona      INT NOT NULL REFERENCES persona(id_persona),
-    tipo_relacion   VARCHAR(50) NOT NULL,          -- propietario, inquilino, etc.
-    fecha_inicio    DATE NOT NULL,
-    fecha_fin       DATE,
+    tipo_relacion   VARCHAR(50) NOT NULL,          -- EN DESUSO (fase 9): siempre 'propietario'
+    fecha_inicio    DATE NOT NULL,                 -- propietario desde
+    fecha_fin       DATE,                          -- hasta (la registra el traspaso)
     estado          VARCHAR(15) NOT NULL DEFAULT 'activo'
                     CHECK (estado IN ('activo', 'inactivo')),
     CHECK (fecha_fin IS NULL OR fecha_fin >= fecha_inicio)
 );
+-- Una persona no puede figurar dos veces como propietaria vigente del mismo departamento
+CREATE UNIQUE INDEX residente_activo_unico ON residente (id_departamento, id_persona) WHERE estado = 'activo';
+COMMENT ON COLUMN residente.tipo_relacion IS 'En desuso desde la fase 9: solo se registran propietarios (siempre vale ''propietario'')';
 
 CREATE TABLE tipo_ingreso (
     id_tipo_ingreso INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -124,7 +129,7 @@ CREATE TABLE ingreso (
     estado           VARCHAR(15) NOT NULL DEFAULT 'registrado'
                      CHECK (estado IN ('registrado', 'anulado')),
     aplica_deuda     BOOLEAN NOT NULL DEFAULT TRUE,   -- false: no paga deudas (ej. alquiler del salón)
-    pagador           VARCHAR(120),                   -- «Recibí de» (puede ser el inquilino)
+    pagador           VARCHAR(120),                   -- «Recibí de» (puede ser otra persona)
     pagador_documento VARCHAR(20),                    -- CI o NIT de quien pagó
     referencia        VARCHAR(60),                    -- número de la transferencia o del QR
     fecha_registro    TIMESTAMP NOT NULL DEFAULT now(),   -- cuándo se cargó al sistema
@@ -227,14 +232,14 @@ SELECT i.*,
 FROM ingreso i
 LEFT JOIN (SELECT id_ingreso, SUM(monto) AS aplicado FROM ingreso_cargo GROUP BY id_ingreso) a ON a.id_ingreso = i.id_ingreso;
 
--- Departamento con su tipo, propietario actual, ocupación, deuda y saldo a favor
+-- Departamento con su tipo, propietario actual, cantidad de propietarios vigentes, deuda y saldo a favor
 CREATE VIEW v_departamento AS
 SELECT d.*,
        t.nombre AS tipo_departamento,
        t.cuota_mensual,
        prop.id_persona AS id_propietario,
        prop.nombre AS propietario,
-       (SELECT COUNT(*) FROM residente r WHERE r.id_departamento = d.id_departamento AND r.estado = 'activo')::int AS residentes_activos,
+       (SELECT COUNT(*) FROM residente r WHERE r.id_departamento = d.id_departamento AND r.estado = 'activo')::int AS propietarios_activos,
        (SELECT COALESCE(SUM(c.saldo), 0) FROM v_cargo c WHERE c.id_departamento = d.id_departamento) AS deuda,
        (SELECT COALESCE(SUM(i.a_favor), 0) FROM v_ingreso i WHERE i.id_departamento = d.id_departamento) AS saldo_favor
 FROM departamento d
@@ -243,7 +248,7 @@ LEFT JOIN LATERAL (
     SELECT r.id_persona, p.nombre
     FROM residente r
     JOIN persona p ON p.id_persona = r.id_persona
-    WHERE r.id_departamento = d.id_departamento AND r.tipo_relacion = 'propietario' AND r.estado = 'activo'
+    WHERE r.id_departamento = d.id_departamento AND r.estado = 'activo'
     ORDER BY r.fecha_inicio DESC, r.id_residente DESC
     LIMIT 1
 ) prop ON TRUE;
@@ -272,7 +277,7 @@ INSERT INTO tipo_egreso (nombre, descripcion) VALUES
     ('Reparaciones', 'Arreglos y daños'),
     ('Administrativos', 'Papelería, comisiones bancarias y otros');
 
--- Datos de ejemplo para los CRUD de persona, departamento y residente
+-- Datos de ejemplo para los CRUD de persona, departamento y propietario
 INSERT INTO persona (nombre, telefono, correo) VALUES
     ('Ana Pérez', '70000001', 'ana.perez@example.com'),
     ('Luis Gómez', '70000002', 'luis.gomez@example.com'),
@@ -285,8 +290,7 @@ INSERT INTO departamento (id_condominio, numero, piso, estado, id_tipo_departame
 
 INSERT INTO residente (id_departamento, id_persona, tipo_relacion, fecha_inicio) VALUES
     (1, 1, 'propietario', '2025-01-15'),
-    (2, 2, 'propietario', '2024-06-01'),
-    (2, 3, 'inquilino', '2026-03-01');
+    (2, 2, 'propietario', '2024-06-01');   -- B-301 queda sin propietario: así se ven los «Primeros pasos» del panel
 
 -- Administrador inicial. Todavía no puede ingresar: después de crear la base ejecute
 --   npm run demo      (usuarios de prueba del README, con contraseñas conocidas)
