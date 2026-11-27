@@ -155,15 +155,19 @@ class ingresoModel {
     // misma transacción; si alguno ya usó su crédito, no se puede anular.
     AnularIngreso(idCondominio, data) {
         let sql = "UPDATE ingreso SET estado = 'anulado', motivo_anulacion = $2, anulado_por = $3, fecha_anulacion = now() "
-            + "WHERE id_ingreso = $1 AND id_condominio = $4 AND estado = 'registrado' RETURNING id_departamento";
+            + 'WHERE id_ingreso = $1';
         return objDao.transaccion(async function (t) {
-            await validarAporteSinUsar(t, data.id_ingreso);
-            // Si este pago devolvió parte de un préstamo, se anulan esos repartos y sus créditos (o se impide)
-            await revertirDevoluciones(t, data.id_ingreso);
-            let ingreso = await t.oneOrNone(sql, [data.id_ingreso, data.motivo, data.id_usuario, idCondominio]);
+            // Primero se bloquea el pago y se comprueba que sea de este condominio y siga registrado:
+            // las validaciones de abajo muestran datos del pago y no deben llegar a pagos de otro condominio
+            let ingreso = await t.oneOrNone("SELECT id_departamento FROM ingreso WHERE id_ingreso = $1 AND id_condominio = $2 "
+                + "AND estado = 'registrado' FOR UPDATE", [data.id_ingreso, idCondominio]);
             if (!ingreso) {
                 throw new Error('El pago no existe o ya estaba anulado');
             }
+            await validarAporteSinUsar(t, data.id_ingreso);
+            // Si este pago devolvió parte de un préstamo, se anulan esos repartos y sus créditos (o se impide)
+            await revertirDevoluciones(t, data.id_ingreso);
+            await t.none(sql, [data.id_ingreso, data.motivo, data.id_usuario]);
             await t.none('DELETE FROM ingreso_cargo WHERE id_ingreso = $1', [data.id_ingreso]);
             if (ingreso.id_departamento) {
                 await aplicar(t, ingreso.id_departamento);

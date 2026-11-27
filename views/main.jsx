@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { obtener } from './api';
+import { obtener, fijarCondominio } from './api';
 import { RUTAS_ADMIN } from './opciones';
 import { limpiarRuta, navegar, alNavegar } from './ruta';
 import Menu from './components/Menu';
@@ -129,6 +129,8 @@ async function iniciar() {
         window.location.replace('/');
         return;
     }
+    // Las escrituras de esta pestaña van con este condominio (cambiarlo recarga la página)
+    fijarCondominio(sesion.Data.id_condominio);
     raiz.render(<Aplicacion usuario={sesion.Data} />);
 }
 

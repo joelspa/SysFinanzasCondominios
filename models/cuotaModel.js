@@ -36,8 +36,9 @@ const conceptoDe = (id, motivo) => ('Cuota extraordinaria N.º ' + id + ': ' + m
 
 // Departamentos elegidos, con sus datos, en el orden de la lista (por número). Comprueba que todos sean
 // del condominio, estén activos y tengan propietario.
-async function departamentosElegidos(idCondominio, ids) {
-    let disponibles = await objDao.consultar(SQL_DEPARTAMENTOS, [idCondominio]);
+//   t: la transacción (la de la emisión, para que lo comprobado no cambie hasta insertar los cargos)
+async function departamentosElegidos(t, idCondominio, ids) {
+    let disponibles = await t.any(SQL_DEPARTAMENTOS, [idCondominio]);
     let elegidos = disponibles.filter((d) => ids.some((id) => id == d.id_departamento));
     if (elegidos.length !== ids.length) {
         throw new Error('Alguno de los departamentos elegidos no existe o está inactivo');
@@ -98,7 +99,7 @@ class cuotaModel {
     // Vista previa del reparto: cuánto le toca a cada departamento elegido.
     //   data: { forma_reparto, monto (total, o por departamento si es fijo), departamentos: [id] }
     async Previsualizar(idCondominio, data) {
-        let elegidos = await departamentosElegidos(idCondominio, data.departamentos);
+        let elegidos = await objDao.transaccion((t) => departamentosElegidos(t, idCondominio, data.departamentos));
         let montos = data.forma_reparto === 'fijo'
             ? elegidos.map(() => centavos(data.monto) / 100)
             : repartir(data.monto, pesosDe(data.forma_reparto, elegidos));
@@ -121,19 +122,30 @@ class cuotaModel {
             throw new Error('La suma de los cargos (Bs ' + (suma / 100).toFixed(2) + ') no coincide con el total de la cuota (Bs '
                 + Number(data.monto_total).toFixed(2) + ')');
         }
-        await departamentosElegidos(idCondominio, data.cargos.map((c) => c.id_departamento));
+        let ids = data.cargos.map((c) => c.id_departamento);
 
         let sqlCuota = 'INSERT INTO cuota_extraordinaria (id_condominio, motivo, descripcion, monto_total, forma_reparto, '
             + 'fecha_emision, fecha_limite, id_usuario) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id_cuota_extraordinaria';
         let sqlCargo = 'INSERT INTO cargo (id_departamento, id_responsable, concepto, periodo, monto, vencimiento, tipo, id_cuota_extraordinaria) '
             + "SELECT $1, v.id_propietario, $2, DATE_TRUNC('month', $3::date), $4, $5, 'cuota_extraordinaria', $6 "
-            + 'FROM v_departamento v WHERE v.id_departamento = $1';
+            + 'FROM v_departamento v WHERE v.id_departamento = $1 AND v.id_propietario IS NOT NULL';
         return objDao.transaccion(async function (t) {
+            // Bloqueos hasta el final de la emisión: nadie desactiva ni borra estos departamentos (FOR NO KEY UPDATE
+            // no frena los pagos que se registran a la vez) ni cambia o quita a sus propietarios actuales
+            await t.any('SELECT 1 FROM departamento WHERE id_condominio = $1 AND id_departamento = ANY($2::int[]) FOR NO KEY UPDATE', [idCondominio, ids]);
+            await t.any("SELECT 1 FROM residente WHERE id_departamento = ANY($1::int[]) AND estado = 'activo' FOR UPDATE", [ids]);
+            await departamentosElegidos(t, idCondominio, ids);
+
             let { id_cuota_extraordinaria: id } = await t.one(sqlCuota, [idCondominio, data.motivo, data.descripcion,
                 data.monto_total, data.forma_reparto, data.fecha_emision, data.fecha_limite, data.id_usuario]);
             let concepto = conceptoDe(id, data.motivo);
             for (let cargo of data.cargos) {
-                await t.none(sqlCargo, [cargo.id_departamento, concepto, data.fecha_emision, cargo.monto, data.fecha_limite, id]);
+                let insertado = await t.result(sqlCargo, [cargo.id_departamento, concepto, data.fecha_emision, cargo.monto, data.fecha_limite, id]);
+                // Exactamente un cargo por departamento: si no, se deshace toda la emisión
+                if (insertado.rowCount !== 1) {
+                    throw new Error('No se pudo crear el cargo de uno de los departamentos (ya no está disponible o no tiene propietario). '
+                        + 'No se emitió la cuota: vuelva a revisar la vista previa');
+                }
                 await aplicar(t, cargo.id_departamento);
             }
             return { id_cuota_extraordinaria: id, cargos: data.cargos.length };

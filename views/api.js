@@ -2,6 +2,14 @@
 
 const RUTA_INGRESO = '/login';
 
+// Condominio con el que se cargó esta pestaña. Va en cada escritura para que el servidor la rechace
+// si mientras tanto se cambió de condominio en otra pestaña (middlewares/sesion.js).
+let condominioDeLaPestana = null;
+
+export function fijarCondominio(idCondominio) {
+    condominioDeLaPestana = idCondominio;
+}
+
 // Hace la petición y devuelve la respuesta estándar { Success, Data, Mensaje }
 async function pedir(url, opciones) {
     let resultado;
@@ -25,9 +33,13 @@ export function obtener(url) {
 }
 
 export function enviar(url, datos) {
+    let cabeceras = { 'Content-Type': 'application/json' };
+    if (condominioDeLaPestana !== null) {
+        cabeceras['X-Id-Condominio'] = String(condominioDeLaPestana);
+    }
     return pedir(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: cabeceras,
         body: JSON.stringify(datos)
     });
 }

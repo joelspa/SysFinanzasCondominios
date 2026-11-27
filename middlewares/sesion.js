@@ -20,6 +20,11 @@ function condominioActivo(sesion, condominios) {
     return sesion.id_condominio;
 }
 
+// Cada pestaña envía en sus escrituras el condominio con el que se cargó (cabecera X-Id-Condominio, la agrega
+// views/api.js). Si en otra pestaña se cambió de condominio, no coincide con el de la sesión y no se guarda nada:
+// así un formulario abierto no termina guardando sus datos en otro condominio.
+const CAMBIO_EN_OTRA_PESTANA = 'Cambió de condominio en otra pestaña. Recargue la página para continuar.';
+
 // Deja pasar solo a quien ingresó, sigue activo y tiene al menos un condominio. Deja en la petición:
 //   req.usuario       datos del usuario
 //   req.condominios   condominios que puede usar [{ id_condominio, nombre }]
@@ -38,6 +43,9 @@ async function requiereSesion(req, res, next) {
     req.usuario = usuario;
     req.condominios = condominios;
     req.idCondominio = condominioActivo(req.session, condominios);
+    if (req.method === 'POST' && Number(req.get('X-Id-Condominio')) !== req.idCondominio) {
+        return rechazar(res, CAMBIO_EN_OTRA_PESTANA);
+    }
     next();
 }
 
