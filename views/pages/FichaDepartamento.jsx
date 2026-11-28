@@ -3,7 +3,7 @@ import useDatos from '../hooks/useDatos';
 import { enviar } from '../api';
 import { parametro } from '../ruta';
 import { dinero, decimal, formatoFecha, capitalizar, mesLargo, sumar, cantidad } from '../formato';
-import { enlaceCobro, saldoFavorTotal } from '../logica/departamentos';
+import { enlaceCobro } from '../logica/departamentos';
 import { textoSalida, textoEstadoPropiedad } from '../logica/propietarios';
 import Resumen from '../components/Resumen';
 import Pestanas from '../components/Pestanas';
@@ -16,7 +16,7 @@ import SinDatos from '../components/SinDatos';
 import Cargando from '../components/Cargando';
 import Alerta from '../components/Alerta';
 import ModalTraspaso from '../secciones/ModalTraspaso';
-import CuentaComunidad from '../secciones/CuentaComunidad';
+import PlanesDepartamento from '../secciones/PlanesDepartamento';
 
 // Deuda pendiente agrupada por el responsable de cada cargo (normalmente el propietario actual)
 function deudaPorResponsable(cargos) {
@@ -93,10 +93,7 @@ export default function FichaDepartamento() {
                     detalle: vencidos.length > 0 ? cantidad(vencidos.length, 'cargo vencido', 'cargos vencidos') : 'Sin cargos vencidos',
                     tono: Number(departamento.deuda) > 0 ? 'critico' : 'bueno'
                 },
-                {
-                    etiqueta: 'Saldo a favor', valor: dinero(saldoFavorTotal(departamento)), tono: saldoFavorTotal(departamento) > 0 ? 'bueno' : undefined,
-                    detalle: Number(departamento.credito_favor) > 0 ? dinero(departamento.credito_favor) + ' por devolución de préstamos' : undefined
-                },
+                { etiqueta: 'Saldo a favor', valor: dinero(departamento.saldo_favor), tono: Number(departamento.saldo_favor) > 0 ? 'bueno' : undefined },
                 { etiqueta: 'Cuota mensual', valor: dinero(departamento.cuota_mensual) },
                 {
                     etiqueta: 'Total pagado', valor: dinero(sumar(pagosRegistrados)),
@@ -104,7 +101,7 @@ export default function FichaDepartamento() {
                 }
             ]} />
 
-            <CuentaComunidad comunidad={ficha.datos.Comunidad} />
+            <PlanesDepartamento planes={ficha.datos.Planes} />
 
             <div className="no-imprimir">
                 <Pestanas activa={pestana} onCambiar={setPestana} pestanas={[

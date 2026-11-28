@@ -84,8 +84,7 @@ export default function Ingresos() {
                 { etiqueta: 'Recaudado este mes', valor: dinero(sumar(registrados.filter((i) => i.fecha.startsWith(mesActual())))) },
                 { etiqueta: 'Total recaudado', valor: dinero(sumar(registrados)), detalle: registrados.length + (registrados.length === 1 ? ' pago registrado' : ' pagos registrados') },
                 { etiqueta: 'Deuda pendiente', valor: dinero(sumar(pendientes, 'saldo')), tono: pendientes.length > 0 ? 'critico' : undefined, ayuda: 'deudaTotal' },
-                { etiqueta: 'Saldos a favor', valor: dinero(sumar(departamentos, 'saldo_favor') + sumar(departamentos, 'credito_favor')),
-                    detalle: 'Pagos adelantados y devoluciones sin aplicar', ayuda: 'saldoFavor' }
+                { etiqueta: 'Saldos a favor', valor: dinero(sumar(departamentos, 'saldo_favor')), detalle: 'Pagos adelantados sin aplicar', ayuda: 'saldoFavor' }
             ]} />
 
             <PanelTabla mostrados={filtrados.length} total={ingresos.length} herramientas={<>

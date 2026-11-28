@@ -13,7 +13,7 @@ class traspasoModel {
 
     // Devuelve el historial de traspasos del condominio y los departamentos y personas para el formulario
     ObtenerTraspasos(idCondominio) {
-        let sqlDepartamentos = 'SELECT id_departamento, numero, id_propietario, propietario, deuda, saldo_favor, credito_favor '
+        let sqlDepartamentos = 'SELECT id_departamento, numero, id_propietario, propietario, deuda, saldo_favor '
             + 'FROM v_departamento WHERE id_condominio = $1 ORDER BY numero';
         return Promise.all([
             objDao.consultar(SQL_TRASPASOS + 'WHERE d.id_condominio = $1 ORDER BY tr.fecha DESC, tr.id_traspaso DESC', [idCondominio]),
@@ -35,9 +35,8 @@ class traspasoModel {
     // con el monto transferido.
     // Regla del negocio: la deuda es del departamento, así que quien lo compra la asume. Los cargos
     // ya pagados quedan a nombre de quien era responsable (historial).
-    // PENDIENTE (fuera de alcance por ahora): qué pasa con un préstamo de la comunidad o con el saldo a favor
-    // por devolución si se vende el departamento. Hoy las cuotas de devolución pendientes pasan al nuevo
-    // dueño como cualquier cargo, y el saldo a favor queda en el departamento.
+    // Las cuotas pendientes de un plan de pagos también son deuda del departamento: pasan al nuevo
+    // propietario como cualquier cargo.
     async RealizarTraspaso(idCondominio, data) {
         await validarDepartamento(idCondominio, data.id_departamento);
         return objDao.transaccion(async function (t) {

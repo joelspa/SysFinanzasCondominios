@@ -6,7 +6,7 @@ const objDao = new dao();
 
 const SQL_CARGOS = "SELECT c.id_cargo, c.id_departamento, d.numero AS departamento, c.concepto, "
     + "TO_CHAR(c.periodo, 'YYYY-MM') AS periodo, TO_CHAR(c.vencimiento, 'YYYY-MM-DD') AS vencimiento, "
-    + 'c.monto, c.pagado, c.saldo, c.estado, c.cubierto, c.tipo, c.id_cuota_extraordinaria, c.id_responsable, '
+    + 'c.monto, c.pagado, c.saldo, c.estado, c.en_plan, c.tipo, c.id_cuota_extraordinaria, c.id_responsable, '
     + 'p.nombre AS responsable FROM v_cargo c '
     + 'JOIN departamento d ON d.id_departamento = c.id_departamento '
     + 'LEFT JOIN persona p ON p.id_persona = c.id_responsable ';
@@ -14,7 +14,7 @@ const SQL_CARGOS = "SELECT c.id_cargo, c.id_departamento, d.numero AS departamen
 // Condición para que una consulta por id_cargo solo alcance los cargos del condominio ($N = id_condominio)
 const delCondominio = (parametro) => 'id_departamento IN (SELECT id_departamento FROM departamento WHERE id_condominio = ' + parametro + ')';
 
-// Los cargos de una cuota extraordinaria (y de sus préstamos) no se editan ni se eliminan uno por uno
+// Los cargos de una cuota extraordinaria (y de sus planes de pago) no se editan ni se eliminan uno por uno
 const SOLO_CUOTA = 'Este cargo es de una cuota extraordinaria: no se edita ni se elimina. '
     + 'Si hubo un error, anule la cuota en Cuotas extraordinarias';
 

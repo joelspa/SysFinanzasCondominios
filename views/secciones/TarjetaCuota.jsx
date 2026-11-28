@@ -4,17 +4,17 @@ import Estado from '../components/Estado';
 import Icono from '../components/Icono';
 import BotonIcono from '../components/BotonIcono';
 
-// Barra del avance de una cuota con tres colores: cobrado, cubierto por préstamo y lo que falta.
-//   cuota: { emitido, cobrado, cubierto_prestamo, faltante }
+// Barra del avance de una cuota con tres colores: cobrado, en planes de pago y lo que falta.
+//   cuota: { emitido, cobrado, en_plan, faltante }
 export function BarraCuota({ cuota }) {
     let base = Number(cuota.emitido);
     let partes = [
         { clave: 'cobrado', clase: 'cuota-cobrado', valor: Number(cuota.cobrado) },
-        { clave: 'cubierto', clase: 'cuota-cubierto', valor: Number(cuota.cubierto_prestamo) }
+        { clave: 'en_plan', clase: 'cuota-en-plan', valor: Number(cuota.en_plan) }
     ].filter((p) => p.valor > 0);
     return (
         <div className="cuota-barra" role="img"
-            aria-label={'Cobrado ' + porcentaje(cuota.cobrado, base) + '%, cubierto por préstamo ' + porcentaje(cuota.cubierto_prestamo, base) + '%'}>
+            aria-label={'Cobrado ' + porcentaje(cuota.cobrado, base) + '%, en planes de pago ' + porcentaje(cuota.en_plan, base) + '%'}>
             {base > 0 && partes.map((p) => (
                 <span key={p.clave} className={p.clase} style={{ width: (p.valor / base * 100) + '%' }}></span>
             ))}
@@ -26,13 +26,13 @@ export function BarraCuota({ cuota }) {
 export function LeyendaCuota({ cuota }) {
     let partes = [
         { clase: 'cuota-cobrado', texto: 'Cobrado', valor: cuota.cobrado },
-        { clase: 'cuota-cubierto', texto: 'Cubierto por préstamo', valor: cuota.cubierto_prestamo },
+        { clase: 'cuota-en-plan', texto: 'En planes de pago', valor: cuota.en_plan },
         { clase: 'cuota-falta', texto: 'Falta cobrar', valor: cuota.faltante }
     ];
     return (
         <ul className="cuota-leyenda">
             {partes.map((p) => (
-                <li key={p.texto} className={Number(p.valor) === 0 && p.clase === 'cuota-cubierto' ? 'cero' : ''}>
+                <li key={p.texto} className={Number(p.valor) === 0 && p.clase === 'cuota-en-plan' ? 'cero' : ''}>
                     <span className={'punto ' + p.clase}></span>
                     <span className="flex-grow-1">{p.texto}</span>
                     <span className="numero">{dinero(p.valor)}</span>

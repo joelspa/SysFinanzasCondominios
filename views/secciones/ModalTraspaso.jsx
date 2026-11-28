@@ -5,7 +5,6 @@ import Opciones from '../components/Opciones';
 import Nota from '../components/Nota';
 import Casilla from '../components/Casilla';
 import { dinero, hoy } from '../formato';
-import { saldoFavorTotal } from '../logica/departamentos';
 
 // Traspaso de propiedad: cierra al propietario actual y registra al nuevo.
 // La deuda es del departamento: si tiene, pasa al nuevo propietario y hay que confirmarlo.
@@ -19,7 +18,7 @@ export default function ModalTraspaso({ departamentos, personas, idDepartamento,
 
     const departamento = departamentos.find((d) => d.id_departamento == datos.id_departamento);
     const deuda = Number(departamento ? departamento.deuda : 0);
-    const saldoFavor = departamento ? saldoFavorTotal(departamento) : 0;
+    const saldoFavor = Number(departamento ? departamento.saldo_favor : 0);
     const candidatos = personas.filter((p) => !departamento || p.id_persona != departamento.id_propietario);
 
     function cambiar(e) {

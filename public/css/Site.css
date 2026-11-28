@@ -3032,7 +3032,7 @@ a.enlace-etiqueta:hover {
     color: var(--sube);
 }
 
-/* Barra de tres colores: cobrado (verde), cubierto por préstamo (azul) y lo que falta (el fondo gris) */
+/* Barra de tres colores: cobrado (verde), en planes de pago (azul) y lo que falta (el fondo gris) */
 .cuota-barra {
     display: flex;
     gap: 2px;
@@ -3053,7 +3053,7 @@ a.enlace-etiqueta:hover {
     background: var(--bueno);
 }
 
-.cuota-cubierto {
+.cuota-en-plan {
     background: var(--serie);
 }
 
@@ -3515,8 +3515,8 @@ a.enlace-etiqueta:hover {
     color: #6d3fc0;
 }
 
-/* ===== Préstamos de la comunidad ===== */
-.flujo-prestamo {
+/* ===== Planes de pago ===== */
+.flujo-plan {
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem 1.25rem;
@@ -3528,13 +3528,13 @@ a.enlace-etiqueta:hover {
     color: var(--texto-3);
 }
 
-.flujo-prestamo li {
+.flujo-plan li {
     display: flex;
     align-items: center;
     gap: 0.4rem;
 }
 
-.flujo-prestamo li span {
+.flujo-plan li span {
     width: 20px;
     height: 20px;
     display: grid;
@@ -3545,18 +3545,18 @@ a.enlace-etiqueta:hover {
     font-weight: 600;
 }
 
-.flujo-prestamo li.hecho span {
+.flujo-plan li.hecho span {
     border-color: var(--brand-suave);
     background: var(--brand-suave);
     color: var(--brand);
 }
 
-.flujo-prestamo li.actual {
+.flujo-plan li.actual {
     color: var(--texto);
     font-weight: 600;
 }
 
-.flujo-prestamo li.actual span {
+.flujo-plan li.actual span {
     border-color: var(--brand);
     background: var(--brand);
     color: #fff;
@@ -3584,13 +3584,13 @@ a.enlace-etiqueta:hover {
     font-size: 0.92rem;
 }
 
-.plan-prestamo {
+.plan-vista {
     margin-top: 1.25rem;
     padding-top: 1rem;
     border-top: 1px solid var(--borde-suave);
 }
 
-.plan-prestamo h6 {
+.plan-vista h6 {
     font-size: 0.9rem;
     font-weight: 600;
 }
@@ -3617,23 +3617,6 @@ a.enlace-etiqueta:hover {
     display: block;
     font-size: 0.78rem;
     color: var(--texto-3);
-}
-
-.plan-vence {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.82rem;
-    color: var(--texto-3);
-}
-
-.plan-vence input {
-    width: auto;
-}
-
-.tabla-compacta td {
-    padding-top: 0.4rem;
-    padding-bottom: 0.4rem;
 }
 
 .plan-cuotas {
@@ -3718,8 +3701,7 @@ a.enlace-etiqueta:hover {
     }
 }
 
-.cuota-avance-cifras span,
-.prestamo-detalle-cifras span {
+.cuota-avance-cifras span {
     display: block;
     font-size: 0.78rem;
     color: var(--texto-3);
@@ -3755,79 +3737,23 @@ a.enlace-etiqueta:hover {
     margin-bottom: 1rem;
 }
 
-.prestamo-detalle {
-    margin-bottom: 0.75rem;
-    padding: 1rem 1.25rem;
-}
-
-.prestamo-detalle-cabecera {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 0.75rem;
-}
-
-.prestamo-detalle-cifras {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem 2rem;
-    margin-top: 0.75rem;
-}
-
-.prestamo-detalle-cifras strong {
-    font-weight: 600;
-}
-
-.prestamo-detalle-cifras small {
-    font-size: 0.78rem;
-    color: var(--texto-3);
-}
-
-.aportantes {
-    list-style: none;
-    margin: 0.75rem 0 0;
-    padding: 0.5rem 0 0;
-    border-top: 1px solid var(--borde-suave);
-    font-size: 0.85rem;
-}
-
-.aportantes li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem 1rem;
-    padding: 0.3rem 0;
-}
-
-/* ===== Ficha del departamento: cuenta con la comunidad ===== */
-.cuenta-comunidad {
+/* ===== Ficha del departamento: planes de pago activos ===== */
+.planes-departamento {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
     gap: 1rem;
     margin-bottom: 1rem;
 }
 
-.comunidad-tarjeta {
+.plan-tarjeta {
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
     padding: 1rem 1.25rem;
-    border-left: 4px solid var(--borde);
+    border-left: 4px solid var(--critico);
 }
 
-.comunidad-tarjeta.deudor {
-    border-left-color: var(--critico);
-}
-
-.comunidad-tarjeta.aportante {
-    border-left-color: var(--serie);
-}
-
-.comunidad-tarjeta.favor {
-    border-left-color: var(--bueno);
-}
-
-.comunidad-titulo {
+.plan-titulo {
     display: flex;
     align-items: center;
     gap: 0.4rem;
@@ -3836,19 +3762,12 @@ a.enlace-etiqueta:hover {
     color: var(--texto-2);
 }
 
-.comunidad-tarjeta strong {
+.plan-tarjeta strong {
     font-size: 1.25rem;
     font-weight: 650;
 }
 
-.comunidad-detalle {
+.plan-detalle {
     font-size: 0.8rem;
     color: var(--texto-3);
-}
-
-.comunidad-tarjeta ul {
-    margin: 0.25rem 0 0;
-    padding-left: 1.1rem;
-    font-size: 0.82rem;
-    color: var(--texto-2);
 }

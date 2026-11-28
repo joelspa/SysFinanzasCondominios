@@ -9,8 +9,7 @@ const objDao = new dao();
 
 const SQL_CUOTAS = "SELECT q.id_cuota_extraordinaria, q.motivo, q.descripcion, q.monto_total, q.forma_reparto, q.estado, "
     + "TO_CHAR(q.fecha_emision, 'YYYY-MM-DD') AS fecha_emision, TO_CHAR(q.fecha_limite, 'YYYY-MM-DD') AS fecha_limite, "
-    + 'q.cargos, q.emitido, q.cobrado, q.cubierto_prestamo, q.faltante, q.cargos_pendientes, '
-    + 'q.aportes_voluntarios, q.aportes_disponibles, q.motivo_anulacion, '
+    + 'q.cargos, q.emitido, q.cobrado, q.en_plan, q.faltante, q.cargos_pendientes, q.aportes_voluntarios, q.motivo_anulacion, '
     + "TO_CHAR(q.fecha_anulacion, 'YYYY-MM-DD') AS fecha_anulacion, TO_CHAR(q.fecha_cierre, 'YYYY-MM-DD') AS fecha_cierre, "
     + 'ue.nombre AS emitida_por, ua.nombre AS anulada_por, uc.nombre AS cerrada_por FROM v_cuota_extraordinaria q '
     + 'JOIN usuario ue ON ue.id_usuario = q.id_usuario '
@@ -65,35 +64,28 @@ class cuotaModel {
         });
     }
 
-    // Detalle de una cuota: sus cargos por departamento (de la cuota, de redistribución y de devolución),
-    // sus préstamos con los aportantes y los aportes voluntarios que recibió
+    // Detalle de una cuota: sus cargos por departamento (de la cuota y de las cuotas de sus planes de pago),
+    // sus planes de pago y los aportes voluntarios que recibió
     async ObtenerDetalle(idCondominio, idCuota) {
         let cuota = await objDao.obtenerUno(SQL_CUOTAS + 'WHERE q.id_cuota_extraordinaria = $1 AND q.id_condominio = $2', [idCuota, idCondominio]);
         if (!cuota) {
             throw new Error('La cuota no existe');
         }
-        let sqlCargos = "SELECT c.id_cargo, c.id_departamento, d.numero AS departamento, c.concepto, c.tipo, c.id_prestamo, c.monto, c.pagado, "
-            + "c.cubierto, c.saldo, c.estado, TO_CHAR(c.vencimiento, 'YYYY-MM-DD') AS vencimiento, p.nombre AS responsable FROM v_cargo c "
+        let sqlCargos = "SELECT c.id_cargo, c.id_departamento, d.numero AS departamento, c.concepto, c.tipo, c.id_plan_pago, c.monto, c.pagado, "
+            + "c.en_plan, c.saldo, c.estado, TO_CHAR(c.vencimiento, 'YYYY-MM-DD') AS vencimiento, p.nombre AS responsable FROM v_cargo c "
             + 'JOIN departamento d ON d.id_departamento = c.id_departamento LEFT JOIN persona p ON p.id_persona = c.id_responsable '
             + 'WHERE c.id_cuota_extraordinaria = $1 ORDER BY d.numero, c.vencimiento, c.id_cargo';
-        let sqlPrestamos = "SELECT v.id_prestamo, TO_CHAR(v.fecha_registro, 'YYYY-MM-DD') AS fecha, v.monto, v.monto_aportes, v.monto_redistribuido, "
-            + 'v.devuelto, v.saldo, v.estado, v.cuotas_devolucion, v.cuotas_pagadas, v.numero_acta, d.numero AS departamento, p.nombre AS deudor '
-            + 'FROM v_prestamo v JOIN departamento d ON d.id_departamento = v.id_departamento JOIN persona p ON p.id_persona = v.id_persona '
-            + 'WHERE v.id_cuota_extraordinaria = $1 ORDER BY v.id_prestamo';
-        // Lo aportado incluye lo que a su vez le cubrió otro préstamo (también lo devuelve: services/devoluciones.js)
-        let sqlAportantes = 'SELECT a.id_prestamo, d.numero AS departamento, p.nombre AS propietario, a.monto_aportado, '
-            + 'c.pagado + c.cubierto AS aportado, a.monto_devuelto, c.pagado + c.cubierto - a.monto_devuelto AS por_recuperar '
-            + 'FROM v_prestamo_aportante a JOIN v_cargo c ON c.id_cargo = a.id_cargo JOIN departamento d ON d.id_departamento = a.id_departamento '
-            + 'LEFT JOIN persona p ON p.id_persona = a.id_persona JOIN prestamo_comunitario pr ON pr.id_prestamo = a.id_prestamo '
-            + 'WHERE pr.id_cuota_extraordinaria = $1 ORDER BY a.id_prestamo, d.numero';
+        let sqlPlanes = "SELECT v.id_plan_pago, TO_CHAR(v.fecha_registro, 'YYYY-MM-DD') AS fecha, v.monto, v.pagado, v.saldo, v.estado, "
+            + 'v.cuotas, v.cuotas_pagadas, v.numero_acta, d.numero AS departamento, p.nombre AS propietario '
+            + 'FROM v_plan_pago v JOIN departamento d ON d.id_departamento = v.id_departamento JOIN persona p ON p.id_persona = v.id_persona '
+            + 'WHERE v.id_cuota_extraordinaria = $1 ORDER BY v.id_plan_pago';
         let sqlAportes = "SELECT a.id_aporte, d.numero AS departamento, i.numero AS recibo, i.id_ingreso, TO_CHAR(i.fecha, 'YYYY-MM-DD') AS fecha, a.monto "
             + 'FROM aporte_voluntario a JOIN ingreso i ON i.id_ingreso = a.id_ingreso JOIN departamento d ON d.id_departamento = a.id_departamento '
             + "WHERE a.id_cuota_extraordinaria = $1 AND i.estado = 'registrado' ORDER BY i.fecha, a.id_aporte";
-        let [cargos, prestamos, aportantes, aportes] = await Promise.all([
-            objDao.consultar(sqlCargos, [idCuota]), objDao.consultar(sqlPrestamos, [idCuota]),
-            objDao.consultar(sqlAportantes, [idCuota]), objDao.consultar(sqlAportes, [idCuota])
+        let [cargos, planes, aportes] = await Promise.all([
+            objDao.consultar(sqlCargos, [idCuota]), objDao.consultar(sqlPlanes, [idCuota]), objDao.consultar(sqlAportes, [idCuota])
         ]);
-        return { Cuota: cuota, Cargos: cargos, Prestamos: prestamos, Aportantes: aportantes, Aportes: aportes };
+        return { Cuota: cuota, Cargos: cargos, Planes: planes, Aportes: aportes };
     }
 
     // Vista previa del reparto: cuánto le toca a cada departamento elegido.
@@ -154,7 +146,7 @@ class cuotaModel {
 
     // Transacción: anula una cuota en curso. Sus cargos quedan como 'anulado' (no se borran) y la cuota guarda
     // el motivo, quién y cuándo. No se puede si algún departamento ya pagó (después de emitirla), si recibió
-    // aportes voluntarios o si tiene solicitudes de préstamo. El saldo a favor que se había aplicado solo
+    // aportes voluntarios o si tiene solicitudes de plan de pagos. El saldo a favor que se había aplicado solo
     // a sus cargos vuelve al departamento.
     Anular(idCondominio, data) {
         return objDao.transaccion(async function (t) {
@@ -175,20 +167,19 @@ class cuotaModel {
             let otros = await t.one('SELECT '
                 + '(SELECT COUNT(*) FROM aporte_voluntario a JOIN ingreso i ON i.id_ingreso = a.id_ingreso '
                 + "WHERE a.id_cuota_extraordinaria = $1 AND i.estado = 'registrado')::int AS aportes, "
-                + "(SELECT COUNT(*) FROM solicitud_prestamo WHERE id_cuota_extraordinaria = $1 AND estado IN ('pendiente', 'aprobada'))::int AS solicitudes",
+                + "(SELECT COUNT(*) FROM solicitud_plan_pago WHERE id_cuota_extraordinaria = $1 AND estado IN ('pendiente', 'aprobada'))::int AS solicitudes",
                 [data.id_cuota_extraordinaria]);
             if (otros.aportes > 0) {
                 throw new Error('No se puede anular: la cuota recibió aportes voluntarios. Anule primero esos pagos en Ingresos');
             }
             if (otros.solicitudes > 0) {
-                throw new Error('No se puede anular: la cuota tiene solicitudes de préstamo pendientes o aprobadas');
+                throw new Error('No se puede anular: la cuota tiene solicitudes de plan de pagos pendientes o aprobadas');
             }
 
             let cargos = await t.any('SELECT id_cargo, id_departamento FROM cargo WHERE id_cuota_extraordinaria = $1', [data.id_cuota_extraordinaria]);
             let ids = cargos.map((c) => c.id_cargo);
             // El saldo a favor aplicado a estos cargos se libera (no es un pago de la cuota)
             await t.none('DELETE FROM ingreso_cargo WHERE id_cargo = ANY($1::int[])', [ids]);
-            await t.none('DELETE FROM saldo_favor_aplicacion WHERE id_cargo = ANY($1::int[])', [ids]);
             await t.none("UPDATE cargo SET estado_cierre = 'anulado', fecha_cierre = now() WHERE id_cargo = ANY($1::int[])", [ids]);
             await t.none("UPDATE cuota_extraordinaria SET estado = 'anulada', motivo_anulacion = $2, anulado_por = $3, fecha_anulacion = now() "
                 + 'WHERE id_cuota_extraordinaria = $1', [data.id_cuota_extraordinaria, data.motivo, data.id_usuario]);
@@ -199,8 +190,8 @@ class cuotaModel {
         });
     }
 
-    // Cierra una cuota en curso cuando ya no quedan cargos pendientes (de la cuota ni de redistribuciones).
-    // Los préstamos activos no lo impiden: siguen su curso por separado.
+    // Cierra una cuota en curso cuando ya no quedan cargos de la cuota pendientes.
+    // Los planes de pago activos no lo impiden: sus cuotas se siguen cobrando mes a mes.
     Cerrar(idCondominio, data) {
         return objDao.transaccion(async function (t) {
             let cuota = await t.oneOrNone('SELECT estado FROM cuota_extraordinaria WHERE id_cuota_extraordinaria = $1 '
@@ -215,7 +206,7 @@ class cuotaModel {
                 + 'WHERE id_cuota_extraordinaria = $1', [data.id_cuota_extraordinaria]);
             if (pendientes > 0) {
                 throw new Error('Todavía hay ' + pendientes + (pendientes === 1 ? ' cargo pendiente' : ' cargos pendientes')
-                    + ' en esta cuota. Se puede cerrar cuando todos estén pagados o cubiertos por un préstamo');
+                    + ' en esta cuota. Se puede cerrar cuando todos estén pagados o en un plan de pagos');
             }
             await t.none("UPDATE cuota_extraordinaria SET estado = 'cerrada', cerrada_por = $2, fecha_cierre = now() "
                 + 'WHERE id_cuota_extraordinaria = $1', [data.id_cuota_extraordinaria, data.id_usuario]);

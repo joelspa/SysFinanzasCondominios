@@ -1,32 +1,32 @@
-const prestamoModel = require('../models/prestamoModel');
+const planPagoModel = require('../models/planPagoModel');
 const { responder, rechazar, leerMotivo, esFechaFutura } = require('./respuesta');
 const { hoy } = require('../utils/fecha');
-const objPrestamoModel = new prestamoModel();
+const objPlanPagoModel = new planPagoModel();
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
-// Plan de devolución de la aprobación (también lo usa la vista previa). Devuelve el mensaje de error o null.
+// Cuotas acordadas en la aprobación (también lo usa la vista previa). Devuelve el mensaje de error o null.
 function validarPlan(b) {
-    let cuotas = Number(b.cuotas_devolucion);
+    let cuotas = Number(b.cuotas);
     if (!Number.isInteger(cuotas) || cuotas < 1 || cuotas > 60) {
-        return 'El plan de devolución debe tener entre 1 y 60 cuotas';
+        return 'El plan de pagos debe tener entre 1 y 60 cuotas';
     }
-    if (!FECHA.test(b.fecha_inicio_devolucion || '')) {
-        return 'Indique cuándo vence la primera cuota de devolución';
+    if (!FECHA.test(b.fecha_primera_cuota || '')) {
+        return 'Indique cuándo vence la primera cuota del plan';
     }
     return null;
 }
 
 module.exports = {
-    obtenerPrestamos: (req, res) => {
-        responder(res, objPrestamoModel.ObtenerPrestamos(req.idCondominio));
+    obtenerPlanes: (req, res) => {
+        responder(res, objPlanPagoModel.ObtenerPlanes(req.idCondominio));
     },
     // Administrador o tesorero
-    solicitarPrestamo: (req, res) => {
+    solicitarPlan: (req, res) => {
         let motivo = String(req.body.motivo || '').trim();
         let fecha = req.body.fecha_solicitud || hoy();
         if (!Number(req.body.id_cargo)) {
-            return rechazar(res, 'Elija el cargo que el propietario no puede pagar');
+            return rechazar(res, 'Elija el cargo que el propietario no puede pagar de una vez');
         }
         if (motivo === '') {
             return rechazar(res, 'Escriba el motivo de la solicitud');
@@ -34,7 +34,7 @@ module.exports = {
         if (!FECHA.test(fecha) || esFechaFutura(fecha)) {
             return rechazar(res, 'La fecha de la solicitud no puede ser posterior a hoy');
         }
-        responder(res, objPrestamoModel.Solicitar(req.idCondominio, {
+        responder(res, objPlanPagoModel.Solicitar(req.idCondominio, {
             id_cargo: Number(req.body.id_cargo), motivo: motivo.slice(0, 300), fecha_solicitud: fecha, id_usuario: req.usuario.id_usuario
         }).then((nueva) => nueva.id_solicitud));
     },
@@ -44,9 +44,8 @@ module.exports = {
         if (error) {
             return rechazar(res, error);
         }
-        responder(res, objPrestamoModel.VistaPrevia(req.idCondominio, {
-            id_solicitud: req.body.id_solicitud, cuotas_devolucion: Number(req.body.cuotas_devolucion),
-            fecha_inicio_devolucion: req.body.fecha_inicio_devolucion
+        responder(res, objPlanPagoModel.VistaPrevia(req.idCondominio, {
+            id_solicitud: req.body.id_solicitud, cuotas: Number(req.body.cuotas), fecha_primera_cuota: req.body.fecha_primera_cuota
         }));
     },
     aprobarSolicitud: (req, res) => {
@@ -55,13 +54,9 @@ module.exports = {
         if (error) {
             return rechazar(res, error);
         }
-        if (!FECHA.test(b.vencimiento_redistribucion || '') || b.vencimiento_redistribucion < hoy()) {
-            return rechazar(res, 'El vencimiento de los cargos de redistribución debe ser hoy o una fecha futura');
-        }
-        responder(res, objPrestamoModel.Aprobar(req.idCondominio, {
+        responder(res, objPlanPagoModel.Aprobar(req.idCondominio, {
             id_solicitud: b.id_solicitud, numero_acta: String(b.numero_acta || '').trim().slice(0, 50) || null,
-            cuotas_devolucion: Number(b.cuotas_devolucion), fecha_inicio_devolucion: b.fecha_inicio_devolucion,
-            vencimiento_redistribucion: b.vencimiento_redistribucion, id_usuario: req.usuario.id_usuario
+            cuotas: Number(b.cuotas), fecha_primera_cuota: b.fecha_primera_cuota, id_usuario: req.usuario.id_usuario
         }));
     },
     rechazarSolicitud: (req, res) => {
@@ -69,7 +64,7 @@ module.exports = {
         if (motivo === '') {
             return rechazar(res, 'Indique el motivo del rechazo');
         }
-        responder(res, objPrestamoModel.Rechazar(req.idCondominio, {
+        responder(res, objPlanPagoModel.Rechazar(req.idCondominio, {
             id_solicitud: req.body.id_solicitud, motivo: motivo.slice(0, 200), id_usuario: req.usuario.id_usuario
         }));
     }

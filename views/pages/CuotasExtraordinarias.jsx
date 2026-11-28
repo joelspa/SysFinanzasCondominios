@@ -123,13 +123,13 @@ export default function CuotasExtraordinarias({ usuario }) {
 
             {aCerrar && (
                 <Modal titulo="Cerrar cuota" textoAceptar="Cerrar cuota" onCerrar={() => setACerrar(null)} onAceptar={cerrar}
-                    descripcion="Todos sus cargos están pagados o cubiertos por un préstamo.">
+                    descripcion="Todos sus cargos están pagados o en un plan de pagos.">
                     <p>¿Cerrar la cuota <b>{aCerrar.motivo}</b>? Se recaudaron <b>{dinero(aCerrar.cobrado)}</b> de una meta
                         de {dinero(aCerrar.emitido)}.</p>
-                    {Number(aCerrar.cubierto_prestamo) > 0 && (
+                    {Number(aCerrar.en_plan) > 0 && (
                         <Nota tono="info">
-                            {dinero(aCerrar.cubierto_prestamo)} se cubrieron con préstamos de la comunidad: esos préstamos siguen
-                            su curso aunque la cuota esté cerrada.
+                            Falta cobrar {dinero(aCerrar.en_plan)} en planes de pago: sus cuotas se siguen cobrando
+                            aunque la cuota esté cerrada.
                         </Nota>
                     )}
                 </Modal>

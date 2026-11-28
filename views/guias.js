@@ -199,16 +199,16 @@ const GUIAS = {
             texto: 'Los cargos de cada departamento, quién debe todavía, los préstamos (con lo que falta recuperar y quiénes aportaron) y los aportes voluntarios.'
         }
     ],
-    '/prestamo': () => [
+    '/plan-pago': () => [
         {
             objetivo: '[data-guia="accion-principal"]',
-            titulo: 'Cuando alguien no puede pagar',
+            titulo: 'Cuando alguien no puede pagar de una vez',
             texto: 'Registre la solicitud del propietario: queda pendiente hasta que el administrador la revise.'
         },
         {
             objetivo: '.pestanas',
             titulo: 'Solicitud, verificación, aprobación y aplicación',
-            texto: 'Al aprobar, se ve antes exactamente qué pasará: cuánto cubren los aportes voluntarios, cuánto paga cada propietario y el plan de devolución, sin intereses.'
+            texto: 'Al aprobar, se ve antes exactamente qué pasará: cuántas cuotas tendrá, cuánto es cada una y cuándo vence, sin intereses.'
         }
     ],
     '/propietario': () => [

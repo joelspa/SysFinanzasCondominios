@@ -2,7 +2,7 @@ import { useState } from 'react';
 import useCrud from '../hooks/useCrud';
 import { coincide, dinero, decimal, sumar } from '../formato';
 import { ESTADOS_REGISTRO, PROPIEDAD } from '../opciones';
-import { propiedad, enlaceFicha, enlaceCobro, saldoFavorTotal } from '../logica/departamentos';
+import { propiedad, enlaceFicha, enlaceCobro } from '../logica/departamentos';
 import Encabezado from '../components/Encabezado';
 import Alerta from '../components/Alerta';
 import Resumen from '../components/Resumen';
@@ -126,7 +126,7 @@ export default function Departamentos() {
                             </td>
                             <td className={'text-end numero fw-semibold' + (Number(departamento.deuda) > 0 ? ' texto-deuda' : '')}>
                                 {dinero(departamento.deuda)}
-                                {saldoFavorTotal(departamento) > 0 && <span className="secundario sube">{dinero(saldoFavorTotal(departamento))} a favor</span>}
+                                {Number(departamento.saldo_favor) > 0 && <span className="secundario sube">{dinero(departamento.saldo_favor)} a favor</span>}
                             </td>
                             <td><Estado valor={departamento.estado} /></td>
                             {/* Con historial no se elimina: se marca como inactivo al editarlo */}

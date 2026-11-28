@@ -37,7 +37,7 @@ const ETAPAS = [
             { texto: 'Hay un error en un recibo o en un gasto: anularlo y registrarlo de nuevo', ruta: '/ingreso', pantalla: 'Ingresos o Gastos' },
             { texto: 'Hay que cobrar una multa: crear un cargo nuevo para ese departamento', ruta: '/cargo', pantalla: 'Cuentas por cobrar' },
             { texto: 'La comunidad necesita reunir dinero para una reparación o mejora: emitir una cuota extraordinaria', ruta: '/cuota', pantalla: 'Cuotas extraordinarias' },
-            { texto: 'Un propietario no puede pagar su parte de una cuota: registrar su solicitud de préstamo', ruta: '/prestamo', pantalla: 'Préstamos de la comunidad' },
+            { texto: 'Un propietario no puede pagar de una vez su parte de una cuota: registrar su solicitud de plan de pagos', ruta: '/plan-pago', pantalla: 'Planes de pago' },
             { texto: 'Entra dinero que no es de un departamento: registrarlo como ingreso sin departamento', ruta: '/ingreso', pantalla: 'Ingresos' },
             { texto: 'Se administra otro condominio: crearlo y elegirlo para trabajar en él', ruta: '/condominio', pantalla: 'Condominios' }
         ]

@@ -22,7 +22,7 @@ const grupos = [
         titulo: 'Finanzas', opciones: [
             { ruta: '/cargo', texto: 'Cuentas por cobrar', icono: 'cargos' },
             { ruta: '/cuota', texto: 'Cuotas extraordinarias', icono: 'cuota' },
-            { ruta: '/prestamo', texto: 'Préstamos de la comunidad', icono: 'prestamo' },
+            { ruta: '/plan-pago', texto: 'Planes de pago', icono: 'plan' },
             { ruta: '/ingreso', texto: 'Ingresos', icono: 'ingresos' },
             { ruta: '/egreso', texto: 'Gastos', icono: 'gastos' },
             { ruta: '/caja', texto: 'Caja y banco', icono: 'caja' },

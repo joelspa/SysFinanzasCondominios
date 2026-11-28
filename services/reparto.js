@@ -1,5 +1,5 @@
-// Reparto de un monto entre departamentos (cuota extraordinaria y, más adelante, la redistribución de un
-// préstamo). Se trabaja en centavos para que la suma sea EXACTAMENTE el total: cada parte se redondea hacia
+// Reparto de un monto en partes (cargos de una cuota extraordinaria y cuotas de un plan de pagos). Se trabaja
+// en centavos para que la suma sea EXACTAMENTE el total: cada parte se redondea hacia
 // abajo y la diferencia del redondeo se suma a la última parte.
 // La misma regla está en views/logica/cuotas.js para mostrar la estimación mientras se arma la cuota.
 

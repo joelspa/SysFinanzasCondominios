@@ -5,9 +5,9 @@ export const GLOSARIO = {
         termino: 'Expensa',
         texto: 'Cuota mensual que paga cada departamento para cubrir los gastos comunes del condominio. El monto depende del tipo de departamento.'
     },
-    prestamoComunitario: {
-        termino: 'Préstamo de la comunidad',
-        texto: 'Cuando un propietario no puede pagar su parte de una cuota, la comunidad la cubre (primero con los aportes voluntarios y el resto entre los demás propietarios, sin quienes ya tienen un préstamo activo en esa cuota) y él la devuelve en cuotas sin intereses. Lo que devuelve vuelve como saldo a favor a quienes aportaron.'
+    planPago: {
+        termino: 'Plan de pagos',
+        texto: 'Cuando un propietario no puede pagar de una vez su parte de una cuota, lo que le falta se divide en cuotas mensuales sin intereses, a su nombre. Nadie más paga su parte.'
     },
     aporteVoluntario: {
         termino: 'Aporte voluntario',

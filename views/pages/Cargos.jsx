@@ -155,8 +155,8 @@ export default function Cargos() {
                             <td className="celda-concepto">
                                 {cargo.concepto}
                                 <span className="secundario">
-                                    {cargo.tipo && <a className="etiqueta etiqueta-cuota" href={cargo.tipo === 'cuota_extraordinaria' ? '/cuota' : '/prestamo'}>
-                                        {{ cuota_extraordinaria: 'Cuota extraordinaria', redistribucion: 'Préstamo: aporte', devolucion_prestamo: 'Préstamo: devolución' }[cargo.tipo]}
+                                    {cargo.tipo && <a className="etiqueta etiqueta-cuota" href={cargo.tipo === 'cuota_extraordinaria' ? '/cuota' : '/plan-pago'}>
+                                        {{ cuota_extraordinaria: 'Cuota extraordinaria', cuota_plan_pago: 'Plan de pagos' }[cargo.tipo]}
                                     </a>}
                                     Vence {formatoFecha(cargo.vencimiento)}
                                 </span>
@@ -173,8 +173,8 @@ export default function Cargos() {
                             {/* Los cargos de una cuota extraordinaria no se editan ni se eliminan: se anula la cuota entera */}
                             <Acciones onEditar={cargo.tipo ? undefined : () => crud.abrirFormulario(cargo)}
                                 onEliminar={cargo.tipo ? undefined : () => crud.confirmarEliminar(cargo)}>
-                                {Number(cargo.saldo) > 0 && (cargo.tipo === 'cuota_extraordinaria' || cargo.tipo === 'redistribucion') && (
-                                    <BotonIcono icono="prestamo" titulo="No puede pagar: solicitar préstamo de la comunidad" href={'/prestamo?solicitar=' + cargo.id_cargo} />
+                                {Number(cargo.saldo) > 0 && cargo.tipo === 'cuota_extraordinaria' && (
+                                    <BotonIcono icono="plan" titulo="No puede pagar de una vez: solicitar plan de pagos" href={'/plan-pago?solicitar=' + cargo.id_cargo} />
                                 )}
                                 {Number(cargo.saldo) > 0
                                     ? <BotonIcono icono="ingresos" titulo="Cobrar a este departamento" href={enlaceCobro(cargo.id_departamento)} />

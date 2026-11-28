@@ -7,7 +7,6 @@ import VistaPreviaPago from './VistaPreviaPago';
 import { METODOS_PAGO, MAX_MESES_ADELANTO, CONCEPTO_EXPENSAS } from '../opciones';
 import { dinero, sumar, hoy } from '../formato';
 import { periodosAdelantados, simularPago, tipoSugerido } from '../logica/pagos';
-import { saldoFavorTotal } from '../logica/departamentos';
 
 // Campos del pago (izquierda) y cuenta del departamento con la vista previa (derecha)
 //   pendientes: cargos con saldo de todos los departamentos
@@ -18,8 +17,8 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
     const meses = Number(formulario.meses_adelantados) || 0;
     const departamento = departamentos.find((d) => d.id_departamento == formulario.id_departamento);
     const cuota = Number(departamento ? departamento.cuota_mensual : 0);
-    // Todo su saldo a favor: excedente de pagos anteriores y créditos por devolución de préstamos
-    const saldoFavor = departamento ? saldoFavorTotal(departamento) : 0;
+    // Su saldo a favor: excedente de pagos anteriores
+    const saldoFavor = Number(departamento ? departamento.saldo_favor : 0);
     const deudas = pendientes.filter((c) => c.id_departamento == formulario.id_departamento);
     const deuda = sumar(deudas, 'saldo');
 

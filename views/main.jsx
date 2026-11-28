@@ -18,7 +18,7 @@ import Cargos from './pages/Cargos';
 import CuotasExtraordinarias from './pages/CuotasExtraordinarias';
 import NuevaCuota from './pages/NuevaCuota';
 import CuotaDetalle from './pages/CuotaDetalle';
-import Prestamos from './pages/Prestamos';
+import PlanesPago from './pages/PlanesPago';
 import Ingresos from './pages/Ingresos';
 import Comprobante from './pages/Comprobante';
 import Egresos from './pages/Egresos';
@@ -43,7 +43,7 @@ const paginas = {
     '/cuota': CuotasExtraordinarias,
     '/cuota/nueva': NuevaCuota,
     '/cuota/detalle': CuotaDetalle,
-    '/prestamo': Prestamos,
+    '/plan-pago': PlanesPago,
     '/reporte': ReporteMensual,
     '/ingreso': Ingresos,
     '/ingreso/comprobante': Comprobante,

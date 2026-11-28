@@ -8,7 +8,7 @@ const tonos = {
     pendiente: 'aviso',
     parcial: 'info',
     vencido: 'critico',
-    cubierto_por_prestamo: 'info',
+    en_plan_pago: 'info',
     en_curso: 'info',
     cerrada: 'bueno',
     aprobada: 'bueno',
@@ -17,7 +17,7 @@ const tonos = {
 
 // Estados de varias palabras (los demás se muestran con mayúscula inicial)
 const textos = {
-    cubierto_por_prestamo: 'Cubierto por préstamo',
+    en_plan_pago: 'En plan de pagos',
     en_curso: 'En curso'
 };
 

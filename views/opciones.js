@@ -29,7 +29,7 @@ export const ESTADOS_CARGO = [
     { valor: 'parcial', texto: 'Parcial' },
     { valor: 'vencido', texto: 'Vencido' },
     { valor: 'pagado', texto: 'Pagado' },
-    { valor: 'cubierto_por_prestamo', texto: 'Cubierto por préstamo' }
+    { valor: 'en_plan_pago', texto: 'En plan de pagos' }
 ];
 
 export const METODOS_PAGO = [

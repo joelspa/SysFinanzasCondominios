@@ -12,11 +12,6 @@ export function propiedad(departamento) {
     return sinPropietario(departamento) ? 'sin_propietario' : 'con_propietario';
 }
 
-// Saldo a favor total del departamento: excedente de pagos + devolución de préstamos (v_departamento)
-export function saldoFavorTotal(departamento) {
-    return Number(departamento.saldo_favor || 0) + Number(departamento.credito_favor || 0);
-}
-
 export function enlaceFicha(idDepartamento) {
     return '/departamento/ficha?id=' + idDepartamento;
 }
