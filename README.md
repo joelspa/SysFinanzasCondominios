@@ -34,7 +34,11 @@ Requisitos: **Node.js 22.9 o superior** y **PostgreSQL**.
    ```
    npm run demo
    ```
-5. Iniciar el sistema:
+5. (Opcional) Cargar los datos de prueba, para ver el sistema con seis meses de movimientos:
+   ```
+   npm run datos
+   ```
+6. Iniciar el sistema:
    ```
    npm run dev
    ```
@@ -55,6 +59,17 @@ Al crear la base con `schema.sql` el sistema ya trae:
   - **B-301**: sin propietario.
 - La expensa de noviembre de 2026 de cada departamento, todavía sin pagar.
 - Tipos de ingreso (Expensas, Multa, Alquiler de área común…) y de gasto (Servicios, Sueldos, Mantenimiento…).
+
+### Datos de prueba (`npm run datos`)
+Para ver el sistema funcionando con registros. Se ejecuta **una sola vez**, sobre una base recién creada con `schema.sql` y después de `npm run demo`. Agrega tres condominios con seis meses de historia, hasta el mes actual:
+
+| Condominio | Departamentos | Qué tiene para mirar |
+|---|---|---|
+| **Torres del Sol** | 12 | Propietarios puntuales, atrasados, uno que paga la mitad, uno que pagó tres meses por adelantado y uno que dejó de pagar. Alquileres del salón de eventos. Una cuota extraordinaria en curso (cambio de la bomba de agua) con un aporte voluntario, un **plan de pagos** activo y una solicitud pendiente de aprobar. Un recibo anulado. |
+| **Residencial Los Pinos** | 8 | Alquileres de la churrasquera, una cuota extraordinaria por m² (pintura de la fachada) ya **cerrada** y un gasto anulado. |
+| **Edificio Mirador** | 6 | Un condominio chico, con un departamento todavía sin propietario. |
+
+Todos tienen expensas mensuales, pagos en efectivo, transferencia y QR, gastos fijos (sueldos, luz, agua, mantenimiento), alguna reparación y depósitos de la caja al banco. Los pagos se registran con las mismas reglas que en las pantallas, y los datos salen siempre iguales. El tesorero de prueba queda asignado a Torres del Sol y Los Pinos (además de Mi Condominio).
 
 ---
 
@@ -88,7 +103,9 @@ El sistema está pensado para alguien que nunca llevó las cuentas de un condomi
 Este recorrido muestra todo el sistema en unos 15 minutos. Siga los pasos en orden, ingresando como **administrador**. Si quiere, deje que la guía de cada pantalla se abra sola la primera vez.
 
 ### 1. Panel principal
-Muestra el dinero disponible (separado en caja y banco), el resultado del mes, lo que falta cobrar, cuántos departamentos tienen propietario y los departamentos con deuda. Si falta emitir las expensas del mes, aparece un aviso con el botón **Generar expensas**. En el condominio de ejemplo también aparece **Primeros pasos**, porque B-301 todavía no tiene propietario y aún no se registró ningún pago.
+Si el usuario tiene más de un condominio, arriba hay dos pestañas: **el condominio en el que trabaja** y **Todos los condominios**. El panel general suma el disponible, el resultado del mes, lo por cobrar y la cobranza de todos, con un gráfico de ingresos y gastos de los últimos 6 meses y una tabla que compara los condominios; **Ver panel** entra al de cada uno. El administrador ve todos los condominios; un tesorero, solo los suyos.
+
+El panel de un condominio muestra el dinero disponible (separado en caja y banco), el resultado del mes, lo que falta cobrar, cuántos departamentos tienen propietario y los departamentos con deuda. Si falta emitir las expensas del mes, aparece un aviso con el botón **Generar expensas**. En el condominio de ejemplo también aparece **Primeros pasos**, porque B-301 todavía no tiene propietario y aún no se registró ningún pago.
 
 ### 2. Preparar el condominio (Configuración)
 - **Datos del condominio**: nombre, NIT, teléfono y el día del mes en que vencen las expensas. Salen en los recibos.
@@ -146,7 +163,7 @@ En **Condominios** pulse **Nuevo condominio** (puede copiar los tipos de departa
 ### 12. Probar el rol de tesorero
 Cierre sesión (ícono de salida en el menú) e ingrese como **tesorero**:
 - No ve Configuración ni Usuarios.
-- Solo ve los condominios que tiene asignados; el de prueba tiene solo «Mi Condominio».
+- Solo ve los condominios que tiene asignados: el de prueba tiene «Mi Condominio» (y, si cargó los datos de prueba, también Torres del Sol y Los Pinos). En **Inicio → Todos los condominios** ve solo esos.
 - El administrador asigna los condominios de cada tesorero en **Usuarios**.
 
 ---
@@ -172,6 +189,7 @@ Cierre sesión (ícono de salida en el menú) e ingrese como **tesorero**:
 | `npm run dev` | Inicia el sistema y lo recompila al guardar cambios |
 | `npm start` | Compila e inicia el sistema (sin recompilar al guardar) |
 | `npm run demo` | Crea o restablece los usuarios de prueba |
+| `npm run datos` | Carga los datos de prueba (tres condominios con seis meses de movimientos), una sola vez |
 | `npm run admin -- correo contraseña` | Crea un administrador o le cambia la contraseña (sirve para recuperar el acceso) |
 | `npm run migrar -- archivo.sql` | Ejecuta un archivo SQL; si algo falla, no aplica ningún cambio |
 

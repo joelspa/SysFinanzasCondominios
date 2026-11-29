@@ -11,7 +11,8 @@
     "dev": "node scripts/dev.js",
     "migrar": "node scripts/migrar.js",
     "admin": "node scripts/crearAdmin.js",
-    "demo": "node scripts/usuariosDemo.js"
+    "demo": "node scripts/usuariosDemo.js",
+    "datos": "node scripts/datosPrueba.js"
   },
   "dependencies": {
     "connect-pg-simple": "^10.0.0",

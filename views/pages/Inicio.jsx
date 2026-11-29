@@ -1,5 +1,9 @@
+import { useState } from 'react';
 import useDatos from '../hooks/useDatos';
+import { parametro } from '../ruta';
 import Icono from '../components/Icono';
+import Pestanas from '../components/Pestanas';
+import PanelGeneral from '../secciones/PanelGeneral';
 import Estado from '../components/Estado';
 import Indicador from '../components/Indicador';
 import Cargando from '../components/Cargando';
@@ -48,8 +52,32 @@ function ultimosMovimientos(ingresos, egresos, cantidad) {
     return lista.sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, cantidad);
 }
 
-// Panel principal: indicadores calculados con los datos de cargos, ingresos, gastos y departamentos
+// Inicio: el panel del condominio en el que se trabaja y, si el usuario tiene más de uno, el panel
+// general con todos sus condominios (se elige con las pestañas; /?vista=general abre el general)
 export default function Inicio({ usuario }) {
+    const varios = usuario.condominios.length > 1;
+    const [vista, setVista] = useState(varios && parametro('vista') === 'general' ? 'general' : 'condominio');
+    const actual = usuario.condominios.find((c) => c.id_condominio === usuario.id_condominio);
+
+    function cambiarVista(clave) {
+        setVista(clave);
+        window.history.replaceState(null, '', clave === 'general' ? '/?vista=general' : '/');
+    }
+
+    const pestanas = varios && (
+        <Pestanas activa={vista} onCambiar={cambiarVista} pestanas={[
+            { clave: 'condominio', texto: actual ? actual.nombre : 'Este condominio' },
+            { clave: 'general', texto: 'Todos los condominios', contador: usuario.condominios.length }
+        ]} />
+    );
+    return vista === 'general'
+        ? <PanelGeneral usuario={usuario} pestanas={pestanas} />
+        : <PanelCondominio usuario={usuario} pestanas={pestanas} />;
+}
+
+// Panel del condominio en el que se trabaja: indicadores calculados con los datos de cargos, ingresos,
+// gastos y departamentos
+function PanelCondominio({ usuario, pestanas }) {
     const cargos = useDatos('/api/cargo/obtenerCargos', { Cargos: [], Departamentos: [] });
     const ingresos = useDatos('/api/ingreso/obtenerIngresos', { Ingresos: [], Departamentos: [], Tipos: [], Pendientes: [] });
     const egresos = useDatos('/api/egreso/obtenerEgresos', { Egresos: [], Tipos: [], Caja: {} });
@@ -95,8 +123,9 @@ export default function Inicio({ usuario }) {
     // Cobranza: lo cobrado de los cargos, lo que falta (sin vencer) y lo vencido
     const porCobrar = listaCargos.filter((c) => c.estado === 'pendiente' || c.estado === 'parcial');
     const vencidos = listaCargos.filter((c) => c.estado === 'vencido');
-    const emitido = sumar(listaCargos);
+    // Emitido = cobrado + lo que falta (así lo que pasó a un plan de pagos no se cuenta dos veces: está en sus cuotas)
     const cobrado = sumar(listaCargos, 'pagado');
+    const emitido = cobrado + sumar(listaCargos, 'saldo');
     const porcentajeCobrado = emitido > 0 ? cobrado / emitido * 100 : 0;
     const departamentosEnMora = new Set(vencidos.map((c) => c.id_departamento));
     const deudaTotal = sumar(porCobrar, 'saldo') + sumar(vencidos, 'saldo');
@@ -128,6 +157,7 @@ export default function Inicio({ usuario }) {
                     <a className="btn btn-primary" href="/ingreso"><Icono nombre="mas" tamano={16} /> Registrar pago</a>
                 </div>
             </div>
+            {pestanas}
 
             <PrimerosPasos usuario={usuario} tipos={departamentos.datos.Tipos} departamentos={listaDepartamentos}
                 cargos={listaCargos} ingresos={ingresos.datos.Ingresos} />
