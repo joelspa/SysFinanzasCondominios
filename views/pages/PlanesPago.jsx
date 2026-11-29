@@ -102,13 +102,17 @@ export default function PlanesPago({ usuario }) {
     const solicitudesFiltradas = solicitudes.filter((s) => coincide(busqueda, s.departamento, s.propietario, s.motivo));
     const planesFiltrados = planes.filter((p) => coincide(busqueda, p.departamento, p.propietario));
     const elegido = solicitando ? elegibles.find((d) => d.id_departamento == solicitando.id_departamento) : null;
+    // Solo si los datos llegaron: si fallaron, la lista vacía no quiere decir que nadie pueda pedir un plan
+    const nadiePuedePedir = !crud.cargando && !crud.errorDatos && elegibles.length === 0;
+    const MOTIVO_SIN_ELEGIBLES = 'Ningún departamento puede pedir un plan ahora: hace falta tener deuda vencida y no tener otro plan activo ni una solicitud pendiente.';
 
     return (
         <>
             <Encabezado titulo="Planes de pago"
                 descripcion="Si un propietario acumuló una deuda grande, la paga en cuotas: cada mes paga su expensa más una cuota fija del plan, sin intereses."
-                textoBoton="Registrar solicitud" onAdicionar={() => nuevaSolicitud()} />
+                textoBoton="Registrar solicitud" onAdicionar={() => nuevaSolicitud()} deshabilitado={nadiePuedePedir} motivo={MOTIVO_SIN_ELEGIBLES} />
             <Alerta mensaje={crud.mensaje} onCerrar={crud.cerrarMensaje} />
+            {nadiePuedePedir && <div className="mb-3"><Nota tono="info">{MOTIVO_SIN_ELEGIBLES}</Nota></div>}
 
             <Resumen items={[
                 { etiqueta: 'Solicitudes pendientes', valor: pendientes.length, tono: pendientes.length > 0 ? 'aviso' : undefined,
@@ -141,7 +145,7 @@ export default function PlanesPago({ usuario }) {
                         {solicitudesFiltradas.length === 0 && <SinDatos columnas={6} cargando={crud.cargando} filtrado={solicitudes.length > 0}
                             titulo="No hay solicitudes de plan de pagos"
                             texto="Cuando un propietario con deuda atrasada pida pagarla en cuotas, registre aquí su solicitud."
-                            accion={{ texto: 'Registrar una solicitud', onClick: () => nuevaSolicitud() }} />}
+                            accion={nadiePuedePedir ? undefined : { texto: 'Registrar una solicitud', onClick: () => nuevaSolicitud() }} />}
                         {solicitudesFiltradas.map((s) => (
                             <tr key={s.id_solicitud} className={s.estado === 'pendiente' ? 'fila-pendiente' : ''}>
                                 <td className="text-nowrap">{formatoFecha(s.fecha_solicitud)}<span className="secundario">por {s.registrada_por}</span></td>

@@ -24,6 +24,13 @@ export function periodosAdelantados(ultimaExpensa, cantidad) {
     return Array.from({ length: cantidad }, (_, i) => desplazarMes(inicio, i));
 }
 
+// Una cuota de un plan de pagos de un mes que todavía no llegó. Es deuda, pero no se cobra hoy: las pantallas
+// la muestran aparte de lo que hay que cobrar ahora (y no la suman a «por cobrar»).
+//   cargo: { tipo, periodo: 'YYYY-MM' }
+export function esCuotaFutura(cargo) {
+    return cargo.tipo === 'cuota_plan_pago' && cargo.periodo > mesActual();
+}
+
 // Reparte el pago, junto con el saldo a favor, entre los cargos del más antiguo al más nuevo.
 //   cargos: [{ clave, concepto, periodo, saldo, nuevo }]
 // Devuelve cada cargo con lo que se le aplica y lo que queda debiendo, más el saldo a favor que sobra

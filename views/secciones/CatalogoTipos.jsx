@@ -9,6 +9,7 @@ import Acciones from '../components/Acciones';
 import Modal from '../components/Modal';
 import ConfirmarEliminar from '../components/ConfirmarEliminar';
 import Campo from '../components/Campo';
+import EntradaMonto from '../components/EntradaMonto';
 import Nota from '../components/Nota';
 import Icono from '../components/Icono';
 
@@ -91,8 +92,7 @@ export default function CatalogoTipos({ catalogo, id, titulo, ayuda, singular, u
                         </Campo>
                         {conCuota && (
                             <Campo etiqueta="Cuota mensual (Bs)" requerido ancho="col-md-5">
-                                <input name="cuota_mensual" type="number" step="0.01" min="0" className="form-control" placeholder="0.00"
-                                    value={formulario.cuota_mensual} onChange={crud.cambiar} />
+                                <EntradaMonto name="cuota_mensual" valor={formulario.cuota_mensual} onChange={crud.cambiar} />
                             </Campo>
                         )}
                         <Campo etiqueta="Descripción">

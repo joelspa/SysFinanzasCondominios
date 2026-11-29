@@ -2,12 +2,14 @@ import { useState } from 'react';
 import Icono from './Icono';
 import Alerta from './Alerta';
 import Opciones from './Opciones';
+import IrADepartamento from './IrADepartamento';
 import ModalContrasena from '../secciones/ModalContrasena';
 import { enviar } from '../api';
 import { fechaLarga, iniciales } from '../formato';
 import { RUTAS_ADMIN, textoRol } from '../opciones';
 import { tieneGuia } from '../guias';
 import { abrirGuia } from './Guia';
+import { recordado, recordar } from '../recordar';
 
 const grupos = [
     {
@@ -74,6 +76,7 @@ export default function Menu({ ruta, usuario }) {
     const [abierto, setAbierto] = useState(false);
     const [cambiandoContrasena, setCambiandoContrasena] = useState(false);
     const [mensaje, setMensaje] = useState(null);
+    const [, setGuiasVistas] = useState(0);   // al abrir una guía se vuelve a dibujar el botón (sin su punto)
 
     const visibles = gruposPara(usuario);
     let actual = visibles.flatMap((grupo) => grupo.opciones).find((opcion) => perteneceA(ruta, opcion));
@@ -88,6 +91,17 @@ export default function Menu({ ruta, usuario }) {
             return;
         }
         window.location.href = subpaginas[ruta] && actual ? actual.ruta : window.location.pathname;
+    }
+
+    // La guía se abre sola solo en el panel principal. En las demás pantallas, mientras el usuario no vio
+    // su guía, el botón lleva un punto para que la encuentre.
+    const vistaGuia = 'guia:' + ruta;
+    const guiaNueva = tieneGuia(ruta) && ruta !== '/' && !recordado(usuario.id_usuario, vistaGuia);
+
+    function verGuia() {
+        recordar(usuario.id_usuario, vistaGuia);
+        setGuiasVistas((n) => n + 1);
+        abrirGuia();
     }
 
     async function cerrarSesion() {
@@ -163,14 +177,23 @@ export default function Menu({ ruta, usuario }) {
                         <strong>{actual ? actual.texto : 'Panel principal'}</strong>
                     )}
                 </div>
-                {tieneGuia(ruta) && (
-                    <button type="button" className="boton-guia ms-auto" data-guia="boton-guia" onClick={abrirGuia}
-                        title="Ver la guía de esta pantalla">
-                        <Icono nombre="ayuda" tamano={17} />
-                        <span>Guía de esta pantalla</span>
-                    </button>
-                )}
-                <div className={'barra-fecha' + (tieneGuia(ruta) ? '' : ' ms-auto')}>
+                <div className="barra-rapida ms-auto">
+                    <IrADepartamento />
+                    {tieneGuia(ruta) && (
+                        <button type="button" className={'boton-guia' + (guiaNueva ? ' nueva' : '')} data-guia="boton-guia" onClick={verGuia}
+                            aria-label="Guía de esta pantalla"
+                            title={guiaNueva ? 'Esta pantalla tiene una guía que todavía no vio' : 'Ver la guía de esta pantalla'}>
+                            <Icono nombre="ayuda" tamano={17} />
+                            <span>Guía de esta pantalla</span>
+                        </button>
+                    )}
+                    {ruta !== '/ingreso' && (
+                        <a className="btn btn-primary btn-sm boton-cobrar" href="/ingreso?nuevo=1">
+                            <Icono nombre="mas" tamano={15} /> Registrar pago
+                        </a>
+                    )}
+                </div>
+                <div className="barra-fecha">
                     <Icono nombre="calendario" tamano={16} />
                     {fechaLarga()}
                 </div>

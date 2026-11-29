@@ -60,7 +60,7 @@ class ingresoModel {
             + "(SELECT TO_CHAR(MAX(c.periodo), 'YYYY-MM') FROM cargo c WHERE c.id_departamento = v.id_departamento "
             + 'AND c.concepto = $2) AS ultima_expensa FROM v_departamento v WHERE v.id_condominio = $1 ORDER BY v.numero';
         let sqlTipos = 'SELECT id_tipo_ingreso, nombre FROM tipo_ingreso ORDER BY id_tipo_ingreso';
-        let sqlPendientes = "SELECT c.id_cargo, c.id_departamento, c.concepto, TO_CHAR(c.periodo, 'YYYY-MM') AS periodo, c.monto, c.saldo, c.estado "
+        let sqlPendientes = "SELECT c.id_cargo, c.id_departamento, c.concepto, TO_CHAR(c.periodo, 'YYYY-MM') AS periodo, c.monto, c.saldo, c.estado, c.tipo "
             + 'FROM v_cargo c JOIN departamento d ON d.id_departamento = c.id_departamento '
             + 'WHERE c.saldo > 0 AND d.id_condominio = $1 ORDER BY c.periodo, c.vencimiento, c.id_cargo';
         return Promise.all([

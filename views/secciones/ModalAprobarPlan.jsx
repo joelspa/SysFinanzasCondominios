@@ -3,6 +3,7 @@ import { enviar } from '../api';
 import { dinero, formatoFecha, mesActual, desplazarMes, mesAbreviado, cantidad } from '../formato';
 import Modal from '../components/Modal';
 import Campo from '../components/Campo';
+import EntradaMonto from '../components/EntradaMonto';
 import Nota from '../components/Nota';
 import Icono from '../components/Icono';
 
@@ -79,7 +80,7 @@ export default function ModalAprobarPlan({ solicitud, onCerrar, onAprobar }) {
 
             <div className="row g-3">
                 <Campo etiqueta="Cuota del plan (Bs por mes)" requerido ancho="col-sm-4" ayuda="Lo que paga de más cada mes. Sin intereses.">
-                    <input name="cuota_mensual" type="number" min="1" step="0.01" className="form-control" value={plan.cuota_mensual} onChange={cambiar} />
+                    <EntradaMonto name="cuota_mensual" valor={plan.cuota_mensual} onChange={cambiar} />
                 </Campo>
                 <Campo etiqueta="Vence la primera cuota" requerido ancho="col-sm-4" ayuda="Las siguientes, cada mes.">
                     <input name="fecha_primera_cuota" type="date" className="form-control" value={plan.fecha_primera_cuota} onChange={cambiar} />

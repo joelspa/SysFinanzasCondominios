@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import useCrud from '../hooks/useCrud';
+import usePaginas from '../hooks/usePaginas';
 import { parametro } from '../ruta';
 import { coincide, dinero, formatoFecha, capitalizar, mesLargo, mesAbreviado, mesActual, sumar, cantidad } from '../formato';
 import { ESTADOS_CARGO, CONCEPTOS_CARGO } from '../opciones';
-import { enlaceFicha, enlaceCobro } from '../logica/departamentos';
+import { enlaceFicha, enlaceCobro, textoDepartamento } from '../logica/departamentos';
+import { esCuotaFutura } from '../logica/pagos';
 import Encabezado from '../components/Encabezado';
 import Alerta from '../components/Alerta';
 import Resumen from '../components/Resumen';
@@ -14,11 +16,10 @@ import SinDatos from '../components/SinDatos';
 import Estado from '../components/Estado';
 import Acciones from '../components/Acciones';
 import BotonIcono from '../components/BotonIcono';
-import BarraProgreso from '../components/BarraProgreso';
 import Modal from '../components/Modal';
 import ConfirmarEliminar from '../components/ConfirmarEliminar';
 import Campo from '../components/Campo';
-import Opciones from '../components/Opciones';
+import EntradaMonto from '../components/EntradaMonto';
 import Icono from '../components/Icono';
 import ModalGenerarExpensas from '../secciones/ModalGenerarExpensas';
 
@@ -31,6 +32,7 @@ export default function Cargos() {
     const [filtroEstado, setFiltroEstado] = useState('');
     const [filtroPeriodo, setFiltroPeriodo] = useState('');
     const [generando, setGenerando] = useState(false);
+    const [verFuturas, setVerFuturas] = useState(false);   // mostrar las cuotas de planes de pago de los meses que vienen
     // Desde una cuota extraordinaria se llega con ?cuota=ID para ver solo sus cargos
     const [filtroCuota, setFiltroCuota] = useState(parametro('cuota') || '');
 
@@ -81,14 +83,28 @@ export default function Cargos() {
         setGenerando(false);
     }
 
-    const periodos = [...new Set(cargos.map((c) => c.periodo))]
+    // Lo que se cobra hasta este mes y, aparte, las cuotas de planes de pago que todavía no tocan
+    const actuales = cargos.filter((c) => !esCuotaFutura(c));
+    const futuras = cargos.filter(esCuotaFutura);
+    const lista = verFuturas ? cargos : actuales;
+    const periodos = [...new Set(lista.map((c) => c.periodo))]
         .map((periodo) => ({ valor: periodo, texto: capitalizar(mesLargo(periodo)) }));
-    const filtrados = cargos.filter((c) => (filtroEstado === '' || c.estado === filtroEstado)
+    const filtrados = lista.filter((c) => (filtroEstado === '' || c.estado === filtroEstado)
         && (filtroCuota === '' || String(c.id_cuota_extraordinaria) === filtroCuota)
         && (filtroPeriodo === '' || c.periodo === filtroPeriodo)
         && coincide(busqueda, c.departamento, c.concepto, c.responsable));
-    const vencidos = cargos.filter((c) => c.estado === 'vencido');
-    const porCobrar = cargos.filter((c) => c.estado === 'pendiente' || c.estado === 'parcial');
+    const vencidos = actuales.filter((c) => c.estado === 'vencido');
+    const porCobrar = actuales.filter((c) => c.estado === 'pendiente' || c.estado === 'parcial');
+    const paginas = usePaginas(filtrados);
+
+    // Al ocultar las cuotas futuras, si el mes filtrado solo tenía cuotas futuras se quita el filtro
+    // (si no, la tabla queda vacía y el filtro muestra «Todos los meses»: ese mes ya no está en la lista)
+    function mostrarFuturas(mostrar) {
+        setVerFuturas(mostrar);
+        if (!mostrar && filtroPeriodo !== '' && !actuales.some((c) => c.periodo === filtroPeriodo)) {
+            setFiltroPeriodo('');
+        }
+    }
 
     return (
         <>
@@ -105,8 +121,12 @@ export default function Cargos() {
             <Alerta mensaje={crud.mensaje} onCerrar={crud.cerrarMensaje} />
 
             <Resumen items={[
-                { etiqueta: 'Total emitido', valor: dinero(sumar(cargos)), detalle: cargos.length + ' cargos' },
-                { etiqueta: 'Cobrado', valor: dinero(sumar(cargos, 'pagado')), tono: 'bueno' },
+                // Emitido = cobrado + lo que falta (lo que pasó a un plan de pagos se cuenta en las cuotas del plan)
+                { etiqueta: 'Total emitido', valor: dinero(sumar(actuales, 'pagado') + sumar(actuales, 'saldo')), detalle: cantidad(actuales.length, 'cargo', 'cargos') },
+                {
+                    etiqueta: 'Cobrado', valor: dinero(sumar(actuales, 'pagado')), tono: 'bueno',
+                    detalle: sumar(futuras, 'saldo') > 0 ? dinero(sumar(futuras, 'saldo')) + ' en planes de pago, a futuro' : undefined
+                },
                 { etiqueta: 'Por cobrar', valor: dinero(sumar(porCobrar, 'saldo')), detalle: porCobrar.length + ' cargos sin vencer', tono: 'aviso', ayuda: 'porCobrar' },
                 { etiqueta: 'En mora', valor: dinero(sumar(vencidos, 'saldo')), detalle: cantidad(vencidos.length, 'cargo vencido', 'cargos vencidos'), tono: vencidos.length > 0 ? 'critico' : undefined, ayuda: 'mora' }
             ]} />
@@ -123,32 +143,37 @@ export default function Cargos() {
                 </div>
             )}
 
-            <PanelTabla mostrados={filtrados.length} total={cargos.length} herramientas={<>
+            <PanelTabla mostrados={filtrados.length} total={lista.length} paginas={paginas} herramientas={<>
                 <Buscador valor={busqueda} onCambiar={setBusqueda} placeholder="Buscar por departamento, concepto o responsable" />
                 <Filtro etiqueta="Filtrar por estado" todos="Todos los estados" opciones={ESTADOS_CARGO}
                     valor={filtroEstado} onCambiar={setFiltroEstado} />
                 <Filtro etiqueta="Filtrar por mes" todos="Todos los meses" opciones={periodos}
                     valor={filtroPeriodo} onCambiar={setFiltroPeriodo} />
+                {futuras.length > 0 && (
+                    <label className="form-check form-switch interruptor-tabla">
+                        <input type="checkbox" className="form-check-input" checked={verFuturas} onChange={(e) => mostrarFuturas(e.target.checked)} />
+                        <span className="form-check-label">Mostrar {cantidad(futuras.length, 'cuota futura', 'cuotas futuras')} de planes de pago</span>
+                    </label>
+                )}
             </>}>
                 <thead>
                     <tr>
                         <th>Período</th>
                         <th>Departamento</th>
                         <th>Concepto</th>
-                        <th>Responsable</th>
+                        <th className="d-none d-xxl-table-cell">Responsable</th>
                         <th className="text-end">Monto</th>
-                        <th className="columna-progreso">Pagado</th>
                         <th className="text-end">Saldo</th>
                         <th>Estado</th>
                         <th className="text-end columna-acciones">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {filtrados.length === 0 && <SinDatos columnas={9} cargando={crud.cargando} filtrado={cargos.length > 0}
+                    {filtrados.length === 0 && <SinDatos columnas={8} cargando={crud.cargando} filtrado={cargos.length > 0}
                         titulo="Todavía no hay cobros emitidos"
                         texto="Al empezar cada mes, genere las expensas: se crea un cobro para cada departamento con la cuota de su tipo."
                         accion={{ texto: 'Generar expensas', onClick: () => setGenerando(true) }} />}
-                    {filtrados.map((cargo) => {
+                    {paginas.visibles.map((cargo) => {
                         // Los cargos de una cuota, las cuotas de un plan y lo que pasó a un plan no se editan ni se eliminan
                         let fijo = cargo.tipo || Number(cargo.en_plan) > 0;
                         return (
@@ -156,19 +181,16 @@ export default function Cargos() {
                                 <td className="text-nowrap">{mesAbreviado(cargo.periodo)}</td>
                                 <td><a className="etiqueta enlace-etiqueta" href={enlaceFicha(cargo.id_departamento)}>{cargo.departamento}</a></td>
                                 <td className="celda-concepto">
-                                    {cargo.concepto}
-                                    <span className="secundario">
-                                        {cargo.tipo && <a className="etiqueta etiqueta-cuota" href={cargo.tipo === 'cuota_extraordinaria' ? '/cuota' : '/plan-pago'}>
-                                            {{ cuota_extraordinaria: 'Cuota extraordinaria', cuota_plan_pago: 'Plan de pagos' }[cargo.tipo]}
-                                        </a>}
-                                        Vence {formatoFecha(cargo.vencimiento)}
-                                    </span>
+                                    {/* El concepto de una cuota o de un plan ya dice qué es: lleva a su pantalla */}
+                                    {cargo.tipo === 'cuota_extraordinaria' && <a href={'/cuota/detalle?id=' + cargo.id_cuota_extraordinaria}>{cargo.concepto}</a>}
+                                    {cargo.tipo === 'cuota_plan_pago' && <a href="/plan-pago">{cargo.concepto}</a>}
+                                    {!cargo.tipo && cargo.concepto}
+                                    <span className="secundario">Vence {formatoFecha(cargo.vencimiento)}</span>
                                 </td>
-                                <td>{cargo.responsable || <span className="text-body-tertiary">Sin responsable</span>}</td>
-                                <td className="text-end numero">{dinero(cargo.monto)}</td>
-                                <td className="columna-progreso">
-                                    <BarraProgreso valor={Number(cargo.pagado) + Number(cargo.en_plan)} total={Number(cargo.monto)} />
-                                    <span className="secundario numero">{dinero(cargo.pagado)}</span>
+                                <td className="d-none d-xxl-table-cell">{cargo.responsable || <span className="text-body-tertiary">Sin responsable</span>}</td>
+                                <td className="text-end numero">
+                                    {dinero(cargo.monto)}
+                                    {Number(cargo.pagado) > 0 && Number(cargo.saldo) > 0 && <span className="secundario">pagó {dinero(cargo.pagado)}</span>}
                                 </td>
                                 <td className={'text-end numero fw-semibold' + (Number(cargo.saldo) > 0 ? ' texto-deuda' : '')}>{dinero(cargo.saldo)}</td>
                                 <td><Estado valor={cargo.estado} /></td>
@@ -179,8 +201,8 @@ export default function Cargos() {
                                     {cargo.estado === 'vencido' && cargo.tipo !== 'cuota_plan_pago' && (
                                         <BotonIcono icono="plan" titulo="Deuda vencida: solicitar plan de pagos" href={'/plan-pago?departamento=' + cargo.id_departamento} />
                                     )}
-                                    {Number(cargo.saldo) > 0
-                                        ? <BotonIcono icono="ingresos" titulo="Cobrar a este departamento" href={enlaceCobro(cargo.id_departamento)} />
+                                    {Number(cargo.saldo) > 0 && !esCuotaFutura(cargo)
+                                        ? <a className="btn btn-light btn-sm me-1" href={enlaceCobro(cargo.id_departamento)}><Icono nombre="ingresos" tamano={14} /> Cobrar</a>
                                         : <BotonIcono icono="ficha" titulo="Ver ficha del departamento" href={enlaceFicha(cargo.id_departamento)} />}
                                 </Acciones>
                             </tr>
@@ -198,7 +220,7 @@ export default function Cargos() {
                             ayuda={formulario.id_cargo != 0 ? 'El departamento de un cargo no se puede cambiar' : undefined}>
                             <select name="id_departamento" className="form-select" value={formulario.id_departamento}
                                 disabled={formulario.id_cargo != 0} onChange={cambiar}>
-                                <Opciones lista={departamentos} valor="id_departamento" texto="numero" />
+                                {departamentos.map((d) => <option key={d.id_departamento} value={d.id_departamento}>{textoDepartamento(d)}</option>)}
                             </select>
                         </Campo>
                         <Campo etiqueta="Concepto" requerido ancho="col-md-6">
@@ -215,8 +237,7 @@ export default function Cargos() {
                             <input name="vencimiento" type="date" className="form-control" value={formulario.vencimiento} onChange={cambiar} />
                         </Campo>
                         <Campo etiqueta="Monto (Bs)" requerido>
-                            <input name="monto" type="number" step="0.01" min="0" className="form-control" placeholder="0.00"
-                                value={formulario.monto} onChange={cambiar} />
+                            <EntradaMonto name="monto" valor={formulario.monto} onChange={cambiar} />
                         </Campo>
                     </div>
                 </Modal>

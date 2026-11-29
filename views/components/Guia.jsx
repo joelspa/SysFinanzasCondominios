@@ -19,7 +19,8 @@ function paginaLista() {
 }
 
 // Decide cuándo se muestra la guía de una pantalla:
-//   - sola, la primera vez que el usuario entra a esa pantalla (o si la dirección trae ?guia=1);
+//   - sola, solo la primera vez que el usuario entra al panel principal (o en cualquier pantalla si la dirección
+//     trae ?guia=1). En las demás, el botón «Guía de esta pantalla» lleva un punto mientras no la vio (Menu.jsx);
 //   - cuando el usuario pulsa «Guía de esta pantalla».
 // No se abre sola si se llegó con otros datos en la dirección (por ejemplo, para registrar un pago):
 // el usuario vino a hacer algo concreto.
@@ -42,7 +43,7 @@ export default function Guia({ ruta, usuario }) {
     useEffect(() => {
         let pedida = parametro('guia') === '1';
         let conOtrosDatos = window.location.search !== '' && !pedida;
-        if (!tieneGuia(ruta) || conOtrosDatos || (!pedida && recordado(usuario.id_usuario, vista))) {
+        if (!tieneGuia(ruta) || conOtrosDatos || (!pedida && (ruta !== '/' || recordado(usuario.id_usuario, vista)))) {
             return;
         }
         let comienzo = Date.now();

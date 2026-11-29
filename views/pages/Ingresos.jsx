@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import useCrud from '../hooks/useCrud';
+import usePaginas from '../hooks/usePaginas';
 import { parametro } from '../ruta';
 import { coincide, dinero, formatoFecha, capitalizar, hoy, mesActual, sumar, numeroRecibo, textoAnulacion } from '../formato';
 import { ESTADOS_MOVIMIENTO, METODOS_PAGO } from '../opciones';
-import { tipoSugerido } from '../logica/pagos';
+import { tipoSugerido, esCuotaFutura } from '../logica/pagos';
 import Encabezado from '../components/Encabezado';
 import Alerta from '../components/Alerta';
 import Resumen from '../components/Resumen';
@@ -13,7 +14,7 @@ import Filtro from '../components/Filtro';
 import SinDatos from '../components/SinDatos';
 import Estado from '../components/Estado';
 import Acciones from '../components/Acciones';
-import BotonIcono from '../components/BotonIcono';
+import Icono from '../components/Icono';
 import Modal from '../components/Modal';
 import ModalAnular from '../secciones/ModalAnular';
 import FormularioPago from '../secciones/FormularioPago';
@@ -29,34 +30,48 @@ export default function Ingresos() {
     const [filtroEstado, setFiltroEstado] = useState('');
     const [filtroMetodo, setFiltroMetodo] = useState('');
     const [aAnular, setAAnular] = useState(null);   // pago que se va a anular
+    const [vuelta, setVuelta] = useState(0);         // cambia al registrar y cobrar otro: el formulario empieza de nuevo
 
     const { Ingresos: ingresos, Departamentos: departamentos, Tipos: tipos, Pendientes: pendientes, CuotasEnCurso: cuotas } = crud.datos;
     const formulario = crud.formulario;
 
     // Propone el primer departamento (y a su propietario como quien paga); si el condominio aún no
     // tiene ninguno, queda como ingreso del condominio
-    function adicionar(idDepartamento) {
+    //   metodo, fecha: los que se proponen (al cobrar varios seguidos se mantienen los del pago anterior:
+    //   un recibo no cambia de fecha después, así que no conviene volver sola a la de hoy)
+    function adicionar(idDepartamento, metodo = 'efectivo', fecha = hoy()) {
         let id = idDepartamento || (departamentos.length > 0 ? departamentos[0].id_departamento : '');
         let departamento = departamentos.find((d) => d.id_departamento == id);
         crud.abrirFormulario({
             id_ingreso: 0, id_departamento: id,
             id_tipo_ingreso: tipoSugerido(tipos, id !== ''),
             concepto: id === '' ? '' : 'Pago de expensas', monto: '',
-            fecha: hoy(), metodo_pago: 'efectivo', referencia: '', aplica_deuda: id !== '', meses_adelantados: 0,
+            fecha, metodo_pago: metodo, referencia: '', aplica_deuda: id !== '', meses_adelantados: 0,
             destino_excedente: 'saldo_favor', id_cuota_aporte: '',
             pagador: departamento ? departamento.propietario : '',
             pagador_documento: departamento ? departamento.documento_propietario : ''
         });
     }
 
-    // Desde la ficha de un departamento se llega con ?departamento=ID para registrar su pago
-    const preseleccion = useRef(parametro('departamento'));
+    // Desde la ficha de un departamento se llega con ?departamento=ID para registrar su pago,
+    // y desde el botón «Registrar pago» de la barra superior con ?nuevo=1
+    const preseleccion = useRef(parametro('departamento') || (parametro('nuevo') === '1' ? 'nuevo' : null));
     useEffect(() => {
         if (!crud.cargando && preseleccion.current) {
-            adicionar(preseleccion.current);
+            adicionar(preseleccion.current === 'nuevo' ? undefined : preseleccion.current);
             preseleccion.current = null;
+            window.history.replaceState(null, '', '/ingreso');
         }
     }, [crud.cargando]);
+
+    // Guarda el pago y deja el formulario listo para el siguiente (el día de cobranza se registran muchos seguidos)
+    async function registrarYOtro() {
+        let { metodo_pago: metodo, fecha } = formulario;
+        if (await crud.guardar({ seguir: true })) {
+            adicionar(undefined, metodo, fecha);
+            setVuelta(vuelta + 1);
+        }
+    }
 
     async function anular(motivo) {
         let error = await crud.ejecutar('/api/ingreso/anularIngreso', { id_ingreso: aAnular.id_ingreso, motivo },
@@ -72,6 +87,9 @@ export default function Ingresos() {
         && (filtroMetodo === '' || i.metodo_pago === filtroMetodo)
         && coincide(busqueda, i.concepto, i.departamento, i.tipo_ingreso, i.pagador, numeroRecibo(i.numero)));
     const totalFiltrado = sumar(filtrados.filter((i) => i.estado === 'registrado'));
+    const paginas = usePaginas(filtrados);
+    // Lo que se debe hoy: sin las cuotas de planes de pago de los meses que vienen (como en Departamentos y el panel)
+    const deudaHoy = pendientes.filter((c) => !esCuotaFutura(c));
 
     return (
         <>
@@ -83,11 +101,11 @@ export default function Ingresos() {
             <Resumen items={[
                 { etiqueta: 'Recaudado este mes', valor: dinero(sumar(registrados.filter((i) => i.fecha.startsWith(mesActual())))) },
                 { etiqueta: 'Total recaudado', valor: dinero(sumar(registrados)), detalle: registrados.length + (registrados.length === 1 ? ' pago registrado' : ' pagos registrados') },
-                { etiqueta: 'Deuda pendiente', valor: dinero(sumar(pendientes, 'saldo')), tono: pendientes.length > 0 ? 'critico' : undefined, ayuda: 'deudaTotal' },
+                { etiqueta: 'Deuda pendiente', valor: dinero(sumar(deudaHoy, 'saldo')), tono: deudaHoy.length > 0 ? 'critico' : undefined, ayuda: 'deudaTotal' },
                 { etiqueta: 'Saldos a favor', valor: dinero(sumar(departamentos, 'saldo_favor')), detalle: 'Pagos adelantados sin aplicar', ayuda: 'saldoFavor' }
             ]} />
 
-            <PanelTabla mostrados={filtrados.length} total={ingresos.length} herramientas={<>
+            <PanelTabla mostrados={filtrados.length} total={ingresos.length} paginas={paginas} herramientas={<>
                 <Buscador valor={busqueda} onCambiar={setBusqueda} placeholder="Buscar por recibo, departamento, concepto o quien pagó" />
                 <Filtro etiqueta="Filtrar por estado" todos="Todos los estados" opciones={ESTADOS_MOVIMIENTO}
                     valor={filtroEstado} onCambiar={setFiltroEstado} />
@@ -99,7 +117,7 @@ export default function Ingresos() {
                         <th>Recibo</th>
                         <th>Departamento</th>
                         <th>Concepto</th>
-                        <th>Cubre</th>
+                        <th className="d-none d-xxl-table-cell">Cubre</th>
                         <th className="text-end">Monto</th>
                         <th>Estado</th>
                         <th className="text-end columna-acciones">Acciones</th>
@@ -110,7 +128,7 @@ export default function Ingresos() {
                         titulo="Todavía no se registró ningún pago"
                         texto="Cada pago genera su recibo numerado y se aplica primero a la deuda más antigua del departamento."
                         accion={{ texto: 'Registrar el primer pago', onClick: () => adicionar() }} />}
-                    {filtrados.map((ingreso) => (
+                    {paginas.visibles.map((ingreso) => (
                         <tr key={ingreso.id_ingreso} className={ingreso.estado === 'anulado' ? 'anulado' : ''}>
                             <td className="text-nowrap">
                                 <span className="numero fw-semibold">Nº {numeroRecibo(ingreso.numero)}</span>
@@ -125,7 +143,7 @@ export default function Ingresos() {
                                 {ingreso.concepto}
                                 <span className="secundario">{ingreso.tipo_ingreso} · {capitalizar(ingreso.metodo_pago)}</span>
                             </td>
-                            <td><AplicacionesPago ingreso={ingreso} /></td>
+                            <td className="d-none d-xxl-table-cell"><AplicacionesPago ingreso={ingreso} /></td>
                             <td className="text-end">
                                 <span className="numero fw-semibold monto">{dinero(ingreso.monto)}</span>
                                 {Number(ingreso.a_favor) > 0 && <span className="secundario sube">{dinero(ingreso.a_favor)} a favor</span>}
@@ -142,7 +160,9 @@ export default function Ingresos() {
                             <Acciones onEditar={ingreso.estado === 'registrado' ? () => crud.abrirFormulario(ingreso) : undefined}
                                 onEliminar={ingreso.estado === 'registrado' ? () => setAAnular(ingreso) : undefined}
                                 tituloEliminar="Anular" iconoEliminar="anular">
-                                <BotonIcono icono="recibo" titulo="Ver comprobante" href={'/ingreso/comprobante?id=' + ingreso.id_ingreso} />
+                                <a className="btn btn-light btn-sm me-1" href={'/ingreso/comprobante?id=' + ingreso.id_ingreso}>
+                                    <Icono nombre="recibo" tamano={14} /> Recibo
+                                </a>
                             </Acciones>
                         </tr>
                     ))}
@@ -150,7 +170,8 @@ export default function Ingresos() {
                 {filtrados.length > 0 && (
                     <tfoot>
                         <tr>
-                            <th colSpan={4} className="text-end">Total registrado</th>
+                            <th colSpan={3} className="text-end">Total registrado</th>
+                            <th className="d-none d-xxl-table-cell"></th>
                             <th className="text-end numero">{dinero(totalFiltrado)}</th>
                             <th colSpan={2}></th>
                         </tr>
@@ -159,8 +180,9 @@ export default function Ingresos() {
             </PanelTabla>
 
             {formulario && (
-                <Modal titulo={formulario.id_ingreso == 0 ? 'Registrar pago' : 'Corregir recibo Nº ' + numeroRecibo(formulario.numero)} tamano="lg"
+                <Modal key={vuelta} titulo={formulario.id_ingreso == 0 ? 'Registrar pago' : 'Corregir recibo Nº ' + numeroRecibo(formulario.numero)} tamano="lg"
                     textoAceptar={formulario.id_ingreso == 0 ? 'Registrar pago' : 'Guardar cambios'}
+                    textoSecundario={formulario.id_ingreso == 0 ? 'Registrar y cobrar otro' : undefined} onSecundario={registrarYOtro}
                     error={crud.error} onCerrar={crud.cerrarFormulario} onAceptar={crud.guardar}>
                     <FormularioPago formulario={formulario} cambiar={crud.cambiar} actualizar={crud.actualizarFormulario}
                         departamentos={departamentos} tipos={tipos} pendientes={pendientes} cuotas={cuotas} />

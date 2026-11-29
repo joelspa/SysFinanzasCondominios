@@ -1076,10 +1076,11 @@ li.anulado {
     color: var(--critico);
 }
 
-/* ===== Avisos flotantes ===== */
+/* ===== Avisos flotantes =====
+   Abajo a la derecha: así no tapan los botones del encabezado (como «Registrar pago») después de guardar */
 .aviso-flotante {
     position: fixed;
-    top: 80px;
+    bottom: 1.5rem;
     right: 1.5rem;
     z-index: 1090;
     width: 380px;
@@ -1113,6 +1114,24 @@ li.anulado {
 
 .aviso-warning .aviso-icono {
     color: #a86a00;
+}
+
+/* En el celular, el aviso ocupa el ancho de la pantalla */
+@media (max-width: 575.98px) {
+    .aviso-flotante {
+        right: 1rem;
+        left: 1rem;
+        bottom: 1rem;
+        width: auto;
+        max-width: none;
+    }
+}
+
+/* Con una ventana abierta (ej. «Registrar y cobrar otro» la deja abierta) el aviso va arriba:
+   abajo taparía los botones Cancelar y Guardar de la ventana */
+body.modal-open .aviso-flotante {
+    top: 1rem;
+    bottom: auto;
 }
 
 /* ===== Ventana modal ===== */
@@ -2282,7 +2301,7 @@ a.enlace-etiqueta:hover {
 @keyframes aviso-entra {
     from {
         opacity: 0;
-        transform: translateX(18px);
+        transform: translateY(14px);
     }
 }
 
@@ -3828,4 +3847,129 @@ a.enlace-etiqueta:hover {
 
 .medidor-mora span {
     background: var(--critico);
+}
+
+/* ===== Ventana modal: pregunta antes de perder lo escrito ===== */
+.modal-salida {
+    background: #fff8e6;
+}
+
+.modal-salida span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 600;
+    color: #7a4d00;
+}
+
+/* ===== Tablas largas: «Mostrar más» ===== */
+.tabla-mas {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    border-top: 1px solid var(--borde-suave);
+    font-size: 0.82rem;
+    color: var(--texto-3);
+}
+
+/* Interruptor dentro de la barra de una tabla (ej. «Mostrar cuotas futuras de planes de pago») */
+.interruptor-tabla {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--texto-2);
+    white-space: nowrap;
+}
+
+/* Ficha del departamento: las cuotas futuras del plan de pagos van al final, más tenues */
+.fila-futura td {
+    color: var(--texto-3);
+}
+
+.fila-desplegar {
+    text-align: center;
+    padding: 0.35rem !important;
+}
+
+/* Fila de tabla que abre una ficha al hacer clic */
+.fila-enlace {
+    cursor: pointer;
+}
+
+/* ===== Barra superior: acceso rápido ===== */
+.barra-rapida {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.ir-departamento {
+    width: 240px;
+}
+
+.boton-cobrar {
+    white-space: nowrap;
+}
+
+.ir-departamento .form-control {
+    height: 36px;
+    font-size: 0.85rem;
+}
+
+/* El botón de la guía lleva un punto mientras el usuario no vio la guía de esa pantalla */
+.boton-guia.nueva {
+    position: relative;
+    border-color: #b9cdf0;
+    color: var(--brand);
+}
+
+.boton-guia.nueva::after {
+    content: "";
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--superficie);
+    border-radius: 50%;
+    background: var(--brand);
+}
+
+/* En pantallas medianas la fecha se esconde (también está en el panel) y la guía muestra solo su ícono */
+@media (max-width: 1399.98px) {
+    .barra-fecha {
+        display: none;
+    }
+}
+
+@media (max-width: 1399.98px) {
+    .boton-guia span {
+        display: none;
+    }
+
+    .ir-departamento {
+        width: 210px;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .ir-departamento {
+        display: none;
+    }
+
+    .boton-cobrar {
+        padding: 0.3rem 0.5rem;
+    }
+}
+
+/* Etiquetas de lo que cubre un pago: no ensanchan la tabla (el texto completo va en el title) */
+.chips .chip {
+    max-width: 210px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }

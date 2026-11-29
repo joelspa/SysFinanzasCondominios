@@ -166,7 +166,6 @@ export default function ResumenEjecutivo() {
                                 <th className="text-end">Por cobrar</th>
                                 <th className="text-end">Morosidad</th>
                                 <th className="columna-progreso">Cobranza del mes</th>
-                                <th className="text-end columna-acciones no-imprimir">Acciones</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -177,7 +176,12 @@ export default function ResumenEjecutivo() {
                                     <tr key={c.id_condominio}>
                                         <td>
                                             <span className="fw-semibold text-nowrap">{c.nombre}</span>
-                                            <span className="secundario">{cantidad(c.departamentos, 'departamento', 'departamentos')}</span>
+                                            <span className="secundario">
+                                                {cantidad(c.departamentos, 'departamento', 'departamentos')}
+                                                <button type="button" className="btn btn-link btn-sm p-0 ms-2 align-baseline no-imprimir" onClick={() => irA(c.id_condominio, '/')}>
+                                                    Ver panel
+                                                </button>
+                                            </span>
                                         </td>
                                         <td>
                                             <span className={'estado estado-' + salud.tono}>{salud.texto}</span>
@@ -200,11 +204,6 @@ export default function ResumenEjecutivo() {
                                                 {Number(c.emitido_mes) > 0 ? porcentaje(c.cobrado_mes, c.emitido_mes).toFixed(0) + '% cobrado' : 'Sin cargos este mes'}
                                             </span>
                                         </td>
-                                        <td className="text-end text-nowrap columna-acciones no-imprimir">
-                                            <button type="button" className="btn btn-light btn-sm" onClick={() => irA(c.id_condominio, '/')}>
-                                                Ver panel <Icono nombre="flecha" tamano={14} />
-                                            </button>
-                                        </td>
                                     </tr>
                                 );
                             })}
@@ -218,7 +217,6 @@ export default function ResumenEjecutivo() {
                                 <th className="text-end numero">{dinero(porCobrar)}</th>
                                 <th className="text-end numero">{morosidadTotal.toFixed(0)}%</th>
                                 <th className="numero">{cobranzaMes.toFixed(0)}% cobrado</th>
-                                <th className="no-imprimir"></th>
                             </tr>
                         </tfoot>
                     </table>

@@ -12,8 +12,12 @@ const SQL_HISTORIAL = 'EXISTS (SELECT 1 FROM residente r WHERE r.id_departamento
     + 'OR EXISTS (SELECT 1 FROM ingreso i WHERE i.id_departamento = v.id_departamento) '
     + 'OR EXISTS (SELECT 1 FROM traspaso tr WHERE tr.id_departamento = v.id_departamento)';
 
+// deuda_hoy: lo que debe sin contar las cuotas de su plan de pagos de los meses que vienen
+const SQL_DEUDA_HOY = "(SELECT COALESCE(SUM(c.saldo), 0) FROM v_cargo c WHERE c.id_departamento = v.id_departamento "
+    + "AND NOT (c.tipo = 'cuota_plan_pago' AND c.periodo > DATE_TRUNC('month', CURRENT_DATE)))";
+
 const SQL_DEPARTAMENTOS = 'SELECT id_departamento, numero, piso, estado, id_tipo_departamento, metros_cuadrados, '
-    + 'tipo_departamento, cuota_mensual, id_propietario, propietario, propietarios_activos, deuda, saldo_favor, '
+    + 'tipo_departamento, cuota_mensual, id_propietario, propietario, propietarios_activos, deuda, ' + SQL_DEUDA_HOY + ' AS deuda_hoy, saldo_favor, '
     + '(' + SQL_HISTORIAL + ') AS con_historial FROM v_departamento v ';
 
 // Un departamento del condominio activo, o null si no existe o es de otro condominio
@@ -42,7 +46,7 @@ class departamentoModel {
             throw new Error('El departamento no existe');
         }
         let sqlCargos = "SELECT c.id_cargo, c.concepto, TO_CHAR(c.periodo, 'YYYY-MM') AS periodo, "
-            + "TO_CHAR(c.vencimiento, 'YYYY-MM-DD') AS vencimiento, c.monto, c.pagado, c.saldo, c.estado, "
+            + "TO_CHAR(c.vencimiento, 'YYYY-MM-DD') AS vencimiento, c.monto, c.pagado, c.saldo, c.estado, c.tipo, c.en_plan, "
             + 'c.id_responsable, p.nombre AS responsable FROM v_cargo c LEFT JOIN persona p ON p.id_persona = c.id_responsable '
             + "WHERE c.id_departamento = $1 AND c.estado <> 'anulado' ORDER BY c.periodo DESC, c.id_cargo DESC";
         let sqlPagos = "SELECT i.id_ingreso, TO_CHAR(i.fecha, 'YYYY-MM-DD') AS fecha, i.concepto, i.monto, i.aplicado, i.a_favor, "

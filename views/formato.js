@@ -22,6 +22,30 @@ export function dineroCorto(valor) {
     return 'Bs ' + compacto.format(Number(valor) || 0);
 }
 
+// Monto escrito por el usuario -> número con punto, como lo guarda la base ('1250.50').
+// Acepta la coma o el punto para los decimales y el punto de los miles:
+//   '1250,50' | '1.250,50' | '1250.50' | '1,250.50' -> '1250.50';   '1.250' -> '1250' (un punto seguido de 3 cifras son miles)
+// Si no se entiende, lo devuelve tal cual (el servidor lo rechaza con su mensaje).
+export function leerMonto(texto) {
+    let limpio = String(texto ?? '').replace(/\s/g, '');
+    let coma = limpio.lastIndexOf(',');
+    let punto = limpio.lastIndexOf('.');
+    if (coma >= 0 && punto >= 0) {
+        // El separador que va último es el de los decimales; el otro, el de los miles
+        limpio = coma > punto ? limpio.replace(/\./g, '').replace(',', '.') : limpio.replace(/,/g, '');
+    } else if (coma >= 0) {
+        limpio = limpio.replace(',', '.');
+    } else if (/^\d{1,3}(\.\d{3})+$/.test(limpio)) {
+        limpio = limpio.replace(/\./g, '');
+    }
+    return /^\d*\.?\d*$/.test(limpio) ? limpio : String(texto ?? '');
+}
+
+// Monto guardado ('1250.50') -> como se escribe en el campo ('1250,50')
+export function montoATexto(valor) {
+    return valor === '' || valor === null || valor === undefined ? '' : String(valor).replace('.', ',');
+}
+
 export function decimal(valor) {
     return numero.format(Number(valor) || 0);
 }

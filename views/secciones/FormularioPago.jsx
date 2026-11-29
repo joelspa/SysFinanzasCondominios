@@ -1,15 +1,21 @@
+import { useState } from 'react';
 import Campo from '../components/Campo';
+import EntradaMonto from '../components/EntradaMonto';
 import Casilla from '../components/Casilla';
 import Opciones from '../components/Opciones';
 import Nota from '../components/Nota';
 import Icono from '../components/Icono';
 import VistaPreviaPago from './VistaPreviaPago';
 import { METODOS_PAGO, MAX_MESES_ADELANTO, CONCEPTO_EXPENSAS } from '../opciones';
-import { dinero, sumar, hoy } from '../formato';
-import { periodosAdelantados, simularPago, tipoSugerido } from '../logica/pagos';
+import { dinero, sumar, hoy, coincide } from '../formato';
+import { periodosAdelantados, simularPago, tipoSugerido, esCuotaFutura } from '../logica/pagos';
+import { textoDepartamento } from '../logica/departamentos';
+
+// Con más departamentos que estos se muestra un buscador sobre la lista
+const LISTA_LARGA = 15;
 
 // Campos del pago (izquierda) y cuenta del departamento con la vista previa (derecha)
-//   pendientes: cargos con saldo de todos los departamentos
+//   pendientes: cargos con saldo de todos los departamentos (con las cuotas futuras de los planes de pago)
 //   cuotas: cuotas extraordinarias en curso (para donar el excedente como aporte voluntario)
 export default function FormularioPago({ formulario, cambiar, actualizar, departamentos, tipos, pendientes, cuotas = [] }) {
     const esNuevo = formulario.id_ingreso == 0;
@@ -19,8 +25,14 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
     const cuota = Number(departamento ? departamento.cuota_mensual : 0);
     // Su saldo a favor: excedente de pagos anteriores
     const saldoFavor = Number(departamento ? departamento.saldo_favor : 0);
+    const [buscarDepartamento, setBuscarDepartamento] = useState('');
     const deudas = pendientes.filter((c) => c.id_departamento == formulario.id_departamento);
-    const deuda = sumar(deudas, 'saldo');
+    // Lo que debe hoy (vencido y de este mes) y, aparte, las cuotas de su plan de pagos que todavía no tocan
+    const deuda = sumar(deudas.filter((c) => !esCuotaFutura(c)), 'saldo');
+    const deudaPlan = sumar(deudas.filter(esCuotaFutura), 'saldo');
+    const deudaHoyDe = (idDepartamento) => sumar(pendientes.filter((c) => c.id_departamento == idDepartamento && !esCuotaFutura(c)), 'saldo');
+    const listaDepartamentos = departamentos.filter((d) => d.id_departamento == formulario.id_departamento
+        || coincide(buscarDepartamento, d.numero, d.propietario));
 
     const adelantos = esNuevo && aplica && departamento
         ? periodosAdelantados(departamento.ultima_expensa, meses)
@@ -34,10 +46,30 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
     const esAporte = excedente > 0 && formulario.destino_excedente === 'aporte_voluntario';
     const cuotaAporte = cuotas.find((c) => c.id_cuota_extraordinaria == formulario.id_cuota_aporte);
 
-    // Monto para dejar la cuenta al día más los meses adelantados
-    function sugerido(cantidadMeses) {
-        let valor = deuda + cantidadMeses * cuota - saldoFavor;
+    // Monto para dejar la cuenta al día más los meses adelantados (conPlan: también todo el plan de pagos).
+    // El pago cubre del cargo más antiguo al más nuevo: al adelantar meses, las cuotas del plan de esos meses
+    // se cubren antes que sus expensas, así que también se suman (si no, la última expensa adelantada queda debiendo).
+    function sugerido(cantidadMeses, conPlan = false) {
+        let periodos = departamento ? periodosAdelantados(departamento.ultima_expensa, cantidadMeses) : [];
+        let ultimo = periodos[periodos.length - 1];
+        let delPlan = conPlan ? deudaPlan
+            : sumar(deudas.filter((c) => esCuotaFutura(c) && ultimo !== undefined && c.periodo <= ultimo), 'saldo');
+        let valor = deuda + delPlan + cantidadMeses * cuota - saldoFavor;
         return valor > 0 ? valor.toFixed(2) : '';
+    }
+
+    // Enter en el buscador elige el primer departamento que coincide, en lugar de enviar el formulario
+    // (registraría el pago al departamento que estaba elegido)
+    function teclaBuscar(e) {
+        if (e.key !== 'Enter') {
+            return;
+        }
+        e.preventDefault();
+        let primero = buscarDepartamento.trim() === '' ? null
+            : departamentos.find((d) => coincide(buscarDepartamento, d.numero, d.propietario));
+        if (primero) {
+            elegirDepartamento(String(primero.id_departamento));
+        }
     }
 
     // Sin departamento es un ingreso del condominio: no paga deudas. Al volver a elegir un
@@ -77,14 +109,22 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
                             </Nota>
                         </div>
                     )}
-                    <Campo etiqueta="Departamento" requerido ancho="col-sm-6">
+                    {esNuevo && departamentos.length > LISTA_LARGA && (
+                        <Campo etiqueta="Buscar departamento" ayuda="Por número o por el nombre del propietario. Enter elige el primero que coincide.">
+                            <input type="search" className="form-control" placeholder="Ej. 203 o Gutiérrez" value={buscarDepartamento}
+                                onChange={(e) => setBuscarDepartamento(e.target.value)} onKeyDown={teclaBuscar} />
+                        </Campo>
+                    )}
+                    <Campo etiqueta="Departamento" requerido>
                         <select name="id_departamento" className="form-select" value={formulario.id_departamento}
                             disabled={!esNuevo} onChange={(e) => elegirDepartamento(e.target.value)}>
-                            <Opciones lista={departamentos} valor="id_departamento" texto="numero" />
-                            <option value="">Sin departamento</option>
+                            {listaDepartamentos.map((d) => (
+                                <option key={d.id_departamento} value={d.id_departamento}>{textoDepartamento(d, deudaHoyDe(d.id_departamento))}</option>
+                            ))}
+                            <option value="">Sin departamento (ingreso del condominio)</option>
                         </select>
                     </Campo>
-                    <Campo etiqueta="Tipo de ingreso" requerido ancho="col-sm-6">
+                    <Campo etiqueta="Tipo de ingreso" requerido>
                         <select name="id_tipo_ingreso" className="form-select" value={formulario.id_tipo_ingreso} onChange={cambiar}>
                             <Opciones lista={tipos} valor="id_tipo_ingreso" texto="nombre" />
                         </select>
@@ -113,16 +153,25 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
                         </Campo>
                     )}
                     <Campo etiqueta="Monto recibido (Bs)" requerido ancho={esNuevo && aplica ? 'col-sm-6' : 'col-12'}>
-                        <input name="monto" type="number" step="0.01" min="0" className="form-control monto-entrada" placeholder="0.00"
-                            autoFocus={esNuevo} disabled={!esNuevo} value={formulario.monto} onChange={cambiar} />
+                        <EntradaMonto name="monto" className="monto-entrada" autoFocus={esNuevo} disabled={!esNuevo}
+                            valor={formulario.monto} onChange={cambiar} />
                     </Campo>
-                    {esNuevo && aplica && deuda - saldoFavor > 0 && (
+                    {esNuevo && aplica && (deuda - saldoFavor > 0 || deudaPlan > 0) && (
                         <div className="col-12 atajos">
                             <span>Atajos:</span>
-                            <button type="button" className="btn btn-sm btn-outline-primary"
-                                onClick={() => actualizar({ monto: sugerido(meses) })}>
-                                Pagar todo: {dinero(sugerido(meses))}
-                            </button>
+                            {sugerido(meses) !== '' && (
+                                <button type="button" className="btn btn-sm btn-outline-primary"
+                                    onClick={() => actualizar({ monto: sugerido(meses) })}>
+                                    Poner al día: {dinero(sugerido(meses))}
+                                </button>
+                            )}
+                            {deudaPlan > 0 && (
+                                <button type="button" className="btn btn-sm btn-outline-secondary"
+                                    title="Lo que debe hoy más todas las cuotas de su plan de pagos que todavía no vencen"
+                                    onClick={() => actualizar({ monto: sugerido(meses, true) })}>
+                                    Pagar también el plan: {dinero(sugerido(meses, true))}
+                                </button>
+                            )}
                             {cuota > 0 && deuda > cuota && (
                                 <button type="button" className="btn btn-sm btn-outline-secondary"
                                     onClick={() => actualizar({ monto: cuota.toFixed(2) })}>
@@ -204,8 +253,14 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
                         <dl>
                             <dt>Propietario</dt>
                             <dd>{departamento.propietario || 'Sin propietario registrado'}</dd>
-                            <dt>Deuda pendiente</dt>
+                            <dt>Debe hoy</dt>
                             <dd className={deuda > 0 ? 'texto-deuda' : ''}>{dinero(deuda)}</dd>
+                            {deudaPlan > 0 && (
+                                <>
+                                    <dt>Plan de pagos (cuotas por venir)</dt>
+                                    <dd>{dinero(deudaPlan)}</dd>
+                                </>
+                            )}
                             <dt>Saldo a favor</dt>
                             <dd className={saldoFavor > 0 ? 'sube' : ''}>{dinero(saldoFavor)}</dd>
                         </dl>

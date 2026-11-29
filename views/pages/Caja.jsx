@@ -13,6 +13,7 @@ import Estado from '../components/Estado';
 import Acciones from '../components/Acciones';
 import Modal from '../components/Modal';
 import Campo from '../components/Campo';
+import EntradaMonto from '../components/EntradaMonto';
 import Opciones from '../components/Opciones';
 import Nota from '../components/Nota';
 import ModalAnular from '../secciones/ModalAnular';
@@ -131,8 +132,7 @@ export default function Caja() {
                             </select>
                         </Campo>
                         <Campo etiqueta="Monto (Bs)" requerido ancho="col-md-6">
-                            <input name="monto" type="number" step="0.01" min="0" className="form-control monto-entrada" placeholder="0.00"
-                                autoFocus value={formulario.monto} onChange={crud.cambiar} />
+                            <EntradaMonto name="monto" className="monto-entrada" autoFocus valor={formulario.monto} onChange={crud.cambiar} />
                         </Campo>
                         <Campo etiqueta="Fecha" requerido ancho="col-md-6">
                             <input name="fecha" type="date" className="form-control" max={hoy()} value={formulario.fecha} onChange={crud.cambiar} />

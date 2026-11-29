@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import useCrud from '../hooks/useCrud';
+import { navegar } from '../ruta';
 import { coincide, dinero, decimal, sumar } from '../formato';
 import { ESTADOS_REGISTRO, PROPIEDAD } from '../opciones';
 import { propiedad, enlaceFicha, enlaceCobro } from '../logica/departamentos';
@@ -51,7 +52,7 @@ export default function Departamentos() {
 
     const activos = departamentos.filter((d) => d.estado === 'activo');
     const sinDueno = activos.filter((d) => propiedad(d) === 'sin_propietario');
-    const conDeuda = departamentos.filter((d) => Number(d.deuda) > 0);
+    const conDeuda = departamentos.filter((d) => Number(d.deuda_hoy) > 0);
     const filtrados = departamentos.filter((d) => (filtroEstado === '' || d.estado === filtroEstado)
         && (filtroPropiedad === '' || propiedad(d) === filtroPropiedad)
         && coincide(busqueda, d.numero, d.tipo_departamento, d.propietario, d.piso));
@@ -80,7 +81,7 @@ export default function Departamentos() {
                 },
                 { etiqueta: 'Expensas mensuales', valor: dinero(sumar(activos, 'cuota_mensual')) },
                 {
-                    etiqueta: 'Deuda total', valor: dinero(sumar(departamentos, 'deuda')), ayuda: 'deudaTotal',
+                    etiqueta: 'Deuda total', valor: dinero(sumar(departamentos, 'deuda_hoy')), ayuda: 'deudaTotal',
                     detalle: conDeuda.length + (conDeuda.length === 1 ? ' departamento con deuda' : ' departamentos con deuda'),
                     tono: conDeuda.length > 0 ? 'critico' : undefined
                 }
@@ -109,7 +110,9 @@ export default function Departamentos() {
                         texto="Registre cada departamento con su tipo: el tipo define la cuota mensual que paga."
                         accion={{ texto: 'Registrar el primer departamento', onClick: adicionar }} />}
                     {filtrados.map((departamento) => (
-                        <tr key={departamento.id_departamento}>
+                        // Toda la fila abre la ficha (salvo los enlaces y botones que tiene adentro)
+                        <tr key={departamento.id_departamento} className="fila-enlace"
+                            onClick={(e) => { if (!e.target.closest('a, button')) navegar(enlaceFicha(departamento.id_departamento)); }}>
                             <td>
                                 <a className="etiqueta enlace-etiqueta me-2" href={enlaceFicha(departamento.id_departamento)}>{departamento.numero}</a>
                                 <span className="text-body-secondary small">Piso {departamento.piso} · {decimal(departamento.metros_cuadrados)} m²</span>
@@ -124,18 +127,21 @@ export default function Departamentos() {
                                     <span className="secundario">y {departamento.propietarios_activos - 1} copropietario{departamento.propietarios_activos > 2 ? 's' : ''} más</span>
                                 )}
                             </td>
-                            <td className={'text-end numero fw-semibold' + (Number(departamento.deuda) > 0 ? ' texto-deuda' : '')}>
-                                {dinero(departamento.deuda)}
+                            <td className={'text-end numero fw-semibold' + (Number(departamento.deuda_hoy) > 0 ? ' texto-deuda' : '')}>
+                                {dinero(departamento.deuda_hoy)}
+                                {Number(departamento.deuda) > Number(departamento.deuda_hoy) && (
+                                    <span className="secundario">{dinero(Number(departamento.deuda) - Number(departamento.deuda_hoy))} del plan, a futuro</span>
+                                )}
                                 {Number(departamento.saldo_favor) > 0 && <span className="secundario sube">{dinero(departamento.saldo_favor)} a favor</span>}
                             </td>
                             <td><Estado valor={departamento.estado} /></td>
                             {/* Con historial no se elimina: se marca como inactivo al editarlo */}
                             <Acciones onEditar={() => crud.abrirFormulario(departamento)}
                                 onEliminar={departamento.con_historial ? undefined : () => crud.confirmarEliminar(departamento)}>
-                                {Number(departamento.deuda) > 0 && (
+                                {Number(departamento.deuda_hoy) > 0 && (
                                     <BotonIcono icono="ingresos" titulo="Cobrar" href={enlaceCobro(departamento.id_departamento)} />
                                 )}
-                                <BotonIcono icono="ficha" titulo="Ver ficha" href={enlaceFicha(departamento.id_departamento)} />
+                                <a className="btn btn-light btn-sm ms-1" href={enlaceFicha(departamento.id_departamento)}>Ficha</a>
                             </Acciones>
                         </tr>
                     ))}

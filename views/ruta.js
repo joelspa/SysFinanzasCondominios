@@ -12,10 +12,11 @@ export function limpiarRuta(ruta) {
 const EVENTO = 'navegar';
 
 // Cambia de página sin recargar: actualiza la dirección y avisa a main.jsx para que muestre la página nueva.
-// El menú queda en su lugar y no se vuelve a pedir la sesión al servidor.
+// El menú queda en su lugar y no se vuelve a pedir la sesión al servidor. La página nueva empieza desde arriba.
 export function navegar(url) {
     window.history.pushState(null, '', url);
     window.dispatchEvent(new Event(EVENTO));
+    window.scrollTo(0, 0);
 }
 
 // Llama a la función cada vez que cambia la página (con navegar o con los botones Atrás y Adelante

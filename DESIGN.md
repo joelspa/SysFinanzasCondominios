@@ -54,6 +54,9 @@ La del sistema operativo (`system-ui`), sin fuentes descargadas. Los montos usan
 | Tabla con buscador y filtros | `PanelTabla`, `Buscador`, `Filtro`, `SinDatos` |
 | Botones de cada fila | `Acciones`, `BotonIcono` |
 | Formularios | `Modal`, `Campo`, `Casilla`, `Opciones` |
+| Montos que escribe el usuario | `EntradaMonto` (acepta coma o punto; entrega el número con punto) |
+| Elegir un departamento | `textoDepartamento(d, deuda)` de `logica/departamentos.js` → «101 · Carlos Gutiérrez — debe Bs 620,00» |
+| Tablas que pueden crecer mucho | `usePaginas(lista)` + la prop `paginas` de `PanelTabla` (muestra de a 50) |
 | Mensajes | `Alerta` (resultado de una acción), `Nota` (dentro de la página o el formulario) |
 | Estado de un registro | `Estado` |
 | Indicadores y gráficos del panel | `Indicador`, `Graficos`, `CifraAnimada` |
@@ -64,7 +67,7 @@ La del sistema operativo (`system-ui`), sin fuentes descargadas. Los montos usan
 
 El sistema lo usan personas sin experiencia contable, así que cada pantalla se explica sola.
 
-- **Guía de cada pantalla** (`views/components/Guia.jsx` y `Recorrido.jsx`). Se abre sola la primera vez que el usuario entra a una pantalla y después con el botón «Guía de esta pantalla» de la barra superior; `?guia=1` en la dirección también la abre. Los pasos se escriben en `views/guias.js`, uno por ruta, y apuntan a elementos con el atributo `data-guia="..."` o a clases que ya existen (`.resumen`, `.panel-tabla`). Si el elemento no se ve (por ejemplo el menú en el celular), el paso se salta solo. Una pantalla nueva agrega su entrada en `GUIAS`; no hace falta tocar el componente.
+- **Guía de cada pantalla** (`views/components/Guia.jsx` y `Recorrido.jsx`). Se abre sola solo la primera vez que el usuario entra al panel principal. En las demás pantallas, el botón «Guía de esta pantalla» de la barra superior lleva un punto mientras el usuario no la vio (no interrumpe a quien ya sabe usar el sistema); `?guia=1` en la dirección también la abre. Los pasos se escriben en `views/guias.js`, uno por ruta, y apuntan a elementos con el atributo `data-guia="..."` o a clases que ya existen (`.resumen`, `.panel-tabla`). Si el elemento no se ve (por ejemplo el menú en el celular), el paso se salta solo. Una pantalla nueva agrega su entrada en `GUIAS`; no hace falta tocar el componente.
 - **Glosario** (`views/glosario.js`). Es la única fuente de las definiciones: el «?» de las cifras (`Indicador` y `Resumen` con la prop `ayuda`) y la página Ayuda y glosario leen de ahí. Un término se define una sola vez, en lenguaje de todos los días.
 - **Primeros pasos** (`views/secciones/PrimerosPasos.jsx`). En el panel, la lista de lo que falta para empezar a cobrar; se marca sola con los datos y desaparece cuando todo está listo.
 - **Estados vacíos con acción**. Una tabla vacía explica para qué sirve y ofrece el botón que la llena: `SinDatos` con `titulo`, `texto` y `accion`.
@@ -86,6 +89,14 @@ Sutil y con propósito: indica qué cambió o hacia dónde mirar, nunca decora.
 - La deuda pertenece al departamento, no a la persona: al traspasar, la pendiente pasa al nuevo propietario y así se explica en el sistema.
 
 ## Reglas
+
+- **Avisos flotantes** (`Alerta`): abajo a la derecha, para no tapar los botones del encabezado. El de éxito se oculta solo (y espera mientras el mouse está encima); el de error o advertencia queda hasta que se cierra.
+- **Ventanas** (`Modal`): si el usuario escribió algo y quiere cerrar (Escape, la X o Cancelar), primero se pregunta si sale sin guardar. El foco de Tab queda dentro de la ventana y al cerrarla vuelve al botón que la abrió. El campo que debe recibir el foco lleva `autoFocus` (en `EntradaMonto`, también marca `data-enfoque`).
+- **Sin callejones**: un botón que no va a funcionar se muestra desactivado y la página dice por qué (`Encabezado` con `deshabilitado` y `motivo`, más una `Nota`); nunca se deja pulsar para mostrar un error después.
+- **Deuda de hoy y cuotas futuras**: las cuotas de un plan de pagos de los meses que vienen (`esCuotaFutura()` de `logica/pagos.js`) son deuda, pero no se cobran hoy. No se suman a «por cobrar» ni a la deuda que se muestra; aparecen aparte («Bs X en planes de pago, a futuro») o detrás de un interruptor.
+- **Acción principal de la fila con texto**: la acción más usada de cada fila va como botón con texto («Cobrar», «Recibo», «Ficha»); las demás, como ícono con `aria-label`.
+- **Trabajo repetido**: donde se registran muchos seguidos (pagos) el formulario ofrece «Registrar y … otro» (`Modal` con `textoSecundario` y `useCrud.guardar({ seguir: true })`).
+- **Acceso rápido**: la barra superior tiene «Ir a un departamento…» y «Registrar pago» en todas las pantallas. En las tablas, «/» lleva al buscador y Escape lo borra.
 
 - **Tablas**: deben entrar completas en 1280 px de ancho. La columna de acciones lleva la clase `columna-acciones` (queda fija a la derecha si la tabla se desplaza). Meses abreviados con `mesAbreviado()` cuando el espacio es justo.
 - **Tarjetas**: sin franjas de color en los bordes; el tono se marca con un punto junto a la etiqueta o con el ícono.

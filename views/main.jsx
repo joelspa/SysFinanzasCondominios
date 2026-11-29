@@ -92,7 +92,6 @@ function Aplicacion({ usuario }) {
             if (destino) {
                 e.preventDefault();
                 navegar(destino);
-                window.scrollTo(0, 0);
             }
         }
         document.addEventListener('click', clic);

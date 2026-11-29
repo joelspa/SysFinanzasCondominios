@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import useCrud from '../hooks/useCrud';
+import usePaginas from '../hooks/usePaginas';
 import { coincide, dinero, dineroConSigno, formatoFecha, capitalizar, hoy, mesActual, mesLargo, sumar, numeroRecibo, textoAnulacion } from '../formato';
 import { ESTADOS_MOVIMIENTO, METODOS_PAGO, METODO_EFECTIVO } from '../opciones';
 import Encabezado from '../components/Encabezado';
@@ -14,6 +15,7 @@ import Acciones from '../components/Acciones';
 import BotonIcono from '../components/BotonIcono';
 import Modal from '../components/Modal';
 import Campo from '../components/Campo';
+import EntradaMonto from '../components/EntradaMonto';
 import Opciones from '../components/Opciones';
 import Nota from '../components/Nota';
 import ModalAnular from '../secciones/ModalAnular';
@@ -63,6 +65,7 @@ export default function Egresos() {
         && (filtroTipo === '' || String(e.id_tipo_egreso) === filtroTipo)
         && coincide(busqueda, e.concepto, e.proveedor, e.numero_documento, e.tipo_egreso, numeroRecibo(e.numero)));
     const totalFiltrado = sumar(filtrados.filter((e) => e.estado === 'registrado'));
+    const paginas = usePaginas(filtrados);
     const tipoElegido = formulario ? tipos.find((t) => t.id_tipo_egreso == formulario.id_tipo_egreso) : null;
     const esNuevo = formulario ? formulario.id_egreso == 0 : true;
     const cuenta = formulario ? cuentaDelGasto() : null;
@@ -89,7 +92,7 @@ export default function Egresos() {
                 { etiqueta: 'Total gastado', valor: dinero(caja.egresos), detalle: 'Desde el inicio' }
             ]} />
 
-            <PanelTabla mostrados={filtrados.length} total={egresos.length} herramientas={<>
+            <PanelTabla mostrados={filtrados.length} total={egresos.length} paginas={paginas} herramientas={<>
                 <Buscador valor={busqueda} onCambiar={setBusqueda} placeholder="Buscar por concepto, proveedor o factura" />
                 <Filtro etiqueta="Filtrar por tipo" todos="Todos los tipos" opciones={opcionesTipo}
                     valor={filtroTipo} onCambiar={setFiltroTipo} />
@@ -112,7 +115,7 @@ export default function Egresos() {
                         titulo="Todavía no se registró ningún gasto"
                         texto="Registre cada pago del condominio a un proveedor o empleado, con su factura o recibo como respaldo."
                         accion={{ texto: 'Registrar el primer gasto', onClick: adicionar }} />}
-                    {filtrados.map((egreso) => (
+                    {paginas.visibles.map((egreso) => (
                         <tr key={egreso.id_egreso} className={egreso.estado === 'anulado' ? 'anulado' : ''}>
                             <td className="text-nowrap">
                                 <span className="numero fw-semibold">Nº {numeroRecibo(egreso.numero)}</span>
@@ -186,8 +189,7 @@ export default function Egresos() {
                                 value={formulario.numero_documento} onChange={crud.cambiar} />
                         </Campo>
                         <Campo etiqueta="Monto (Bs)" requerido ancho="col-md-6">
-                            <input name="monto" type="number" step="0.01" min="0" className="form-control monto-entrada" placeholder="0.00"
-                                disabled={!esNuevo} value={formulario.monto} onChange={crud.cambiar} />
+                            <EntradaMonto name="monto" className="monto-entrada" disabled={!esNuevo} valor={formulario.monto} onChange={crud.cambiar} />
                         </Campo>
                         <Campo etiqueta="Método de pago" requerido ancho="col-md-6">
                             <select name="metodo_pago" className="form-select" value={formulario.metodo_pago} onChange={crud.cambiar}>

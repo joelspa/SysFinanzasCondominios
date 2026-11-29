@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import useDatos from '../hooks/useDatos';
-import { dinero, formatoFecha, capitalizar, hoy, mesActual, mesLargo, sumar, montoEnLetras, contactoCondominio, cantidad } from '../formato';
+import { dinero, formatoFecha, capitalizar, hoy, mesLargo, sumar, montoEnLetras, contactoCondominio, cantidad } from '../formato';
+import { esCuotaFutura } from '../logica/pagos';
 import Cargando from '../components/Cargando';
 import Membrete from '../components/Membrete';
 import Icono from '../components/Icono';
@@ -11,8 +12,7 @@ import Estado from '../components/Estado';
 // Un aviso por departamento con deuda: { departamento, cargos pendientes del más antiguo al más nuevo }.
 // De un plan de pagos solo se cobran las cuotas hasta este mes (las de los meses siguientes todavía no tocan).
 function armarAvisos(departamentos, cargos, soloVencidos) {
-    let esteMes = mesActual();
-    let pendientes = cargos.filter((c) => Number(c.saldo) > 0 && (c.tipo !== 'cuota_plan_pago' || c.periodo <= esteMes));
+    let pendientes = cargos.filter((c) => Number(c.saldo) > 0 && !esCuotaFutura(c));
     return departamentos
         .map((departamento) => ({
             departamento,

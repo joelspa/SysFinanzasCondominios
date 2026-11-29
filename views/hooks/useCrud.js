@@ -41,16 +41,22 @@ export default function useCrud({ rutas, id, nombre, inicial, accionAlCrear }) {
         actualizarFormulario({ [e.target.name]: e.target.value });
     }
 
-    async function guardar() {
+    // Guarda el formulario abierto. Devuelve true si salió bien.
+    //   opciones.seguir: no cierra el formulario (la página lo deja listo para registrar otro)
+    async function guardar(opciones = {}) {
         let resultado = await enviar(rutas.guardar, formulario);
-        if (resultado.Success) {
-            let creado = formulario[id] == 0;
-            setFormulario(null);
-            avisar('success', nombre + ' se guardó correctamente', creado && accionAlCrear ? accionAlCrear(resultado.Data) : null);
-            lista.recargar();
-        } else {
+        if (!resultado.Success) {
             setError(resultado.Mensaje);
+            return false;
         }
+        let creado = formulario[id] == 0;
+        if (!opciones.seguir) {
+            setFormulario(null);
+        }
+        setError('');
+        avisar('success', nombre + ' se guardó correctamente', creado && accionAlCrear ? accionAlCrear(resultado.Data) : null);
+        lista.recargar();
+        return true;
     }
 
     async function eliminar() {
@@ -78,7 +84,7 @@ export default function useCrud({ rutas, id, nombre, inicial, accionAlCrear }) {
     }
 
     return {
-        datos: lista.datos, cargando: lista.cargando, recargar: lista.recargar,
+        datos: lista.datos, cargando: lista.cargando, errorDatos: lista.error, recargar: lista.recargar,
         formulario, error, abrirFormulario, actualizarFormulario, cambiar, guardar,
         cerrarFormulario: () => setFormulario(null),
         aEliminar, eliminar,

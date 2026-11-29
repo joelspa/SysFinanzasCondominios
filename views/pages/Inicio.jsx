@@ -9,6 +9,7 @@ import PrimerosPasos from '../secciones/PrimerosPasos';
 import { GraficoColumnas, BarraEstados, BarrasHorizontales } from '../components/Graficos';
 import { dinero, dineroConSigno, formatoFecha, hoy, mesActual, desplazarMes, mesCorto, mesLargo, capitalizar, sumar, cantidad } from '../formato';
 import { sinPropietario, enlaceFicha } from '../logica/departamentos';
+import { esCuotaFutura } from '../logica/pagos';
 import { CONCEPTO_EXPENSAS } from '../opciones';
 
 const SERIES = [
@@ -94,11 +95,14 @@ export default function Inicio({ usuario }) {
         .sort((a, b) => b.valor - a.valor);
 
     // Cobranza: lo cobrado de los cargos, lo que falta (sin vencer) y lo vencido
-    const porCobrar = listaCargos.filter((c) => c.estado === 'pendiente' || c.estado === 'parcial');
-    const vencidos = listaCargos.filter((c) => c.estado === 'vencido');
+    // Lo que se cobra hasta este mes; las cuotas de un plan de pagos de los meses que vienen se muestran aparte
+    const actuales = listaCargos.filter((c) => !esCuotaFutura(c));
+    const enPlanesAFuturo = sumar(listaCargos.filter(esCuotaFutura), 'saldo');
+    const porCobrar = actuales.filter((c) => c.estado === 'pendiente' || c.estado === 'parcial');
+    const vencidos = actuales.filter((c) => c.estado === 'vencido');
     // Emitido = cobrado + lo que falta (así lo que pasó a un plan de pagos no se cuenta dos veces: está en sus cuotas)
-    const cobrado = sumar(listaCargos, 'pagado');
-    const emitido = cobrado + sumar(listaCargos, 'saldo');
+    const cobrado = sumar(actuales, 'pagado');
+    const emitido = cobrado + sumar(actuales, 'saldo');
     const porcentajeCobrado = emitido > 0 ? cobrado / emitido * 100 : 0;
     const departamentosEnMora = new Set(vencidos.map((c) => c.id_departamento));
     const deudaTotal = sumar(porCobrar, 'saldo') + sumar(vencidos, 'saldo');
@@ -114,8 +118,11 @@ export default function Inicio({ usuario }) {
         .map((c) => c.id_departamento));
     const sinExpensa = activos.filter((d) => !conExpensa.has(d.id_departamento)).length;
 
-    const morosos = listaDepartamentos.filter((d) => Number(d.deuda) > 0)
-        .sort((a, b) => Number(b.deuda) - Number(a.deuda)).slice(0, 6);
+    // Lo que debe hoy cada departamento (sin las cuotas futuras de su plan de pagos)
+    const morosos = listaDepartamentos
+        .map((d) => ({ ...d, deuda: sumar(actuales.filter((c) => c.id_departamento === d.id_departamento), 'saldo') }))
+        .filter((d) => d.deuda > 0)
+        .sort((a, b) => b.deuda - a.deuda).slice(0, 6);
     const movimientos = ultimosMovimientos(ingresos.datos.Ingresos, egresos.datos.Egresos, 6);
 
     return (
@@ -176,6 +183,7 @@ export default function Inicio({ usuario }) {
                         <span className="indicador-detalle">
                             {departamentosEnMora.size === 0 ? 'Ningún departamento en mora'
                                 : <><b className="baja">{dinero(sumar(vencidos, 'saldo'))} en mora</b> · {departamentosEnMora.size} {departamentosEnMora.size === 1 ? 'departamento' : 'departamentos'}</>}
+                            {enPlanesAFuturo > 0 && <> · {dinero(enPlanesAFuturo)} en planes de pago, a futuro</>}
                         </span>
                     </Indicador>
                 </div>
@@ -223,7 +231,7 @@ export default function Inicio({ usuario }) {
                                     </div>
                                     <p className="secundario mb-3">{dinero(cobrado)} de {dinero(emitido)}</p>
                                     <BarraEstados segmentos={[
-                                        { clave: 'pagado', etiqueta: 'Cobrado', tono: 'bueno', cantidad: listaCargos.filter((c) => c.estado === 'pagado').length, monto: cobrado },
+                                        { clave: 'pagado', etiqueta: 'Cobrado', tono: 'bueno', cantidad: actuales.filter((c) => c.estado === 'pagado').length, monto: cobrado },
                                         { clave: 'pendiente', etiqueta: 'Por cobrar', tono: 'aviso', cantidad: porCobrar.length, monto: sumar(porCobrar, 'saldo') },
                                         { clave: 'vencido', etiqueta: 'Vencido', tono: 'critico', cantidad: vencidos.length, monto: sumar(vencidos, 'saldo') }
                                     ]} />

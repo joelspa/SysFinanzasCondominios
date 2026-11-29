@@ -4,6 +4,7 @@ import { enviar } from '../api';
 import { parametro } from '../ruta';
 import { dinero, decimal, formatoFecha, capitalizar, mesLargo, sumar, cantidad } from '../formato';
 import { enlaceCobro } from '../logica/departamentos';
+import { esCuotaFutura } from '../logica/pagos';
 import { textoSalida, textoEstadoPropiedad } from '../logica/propietarios';
 import Resumen from '../components/Resumen';
 import Pestanas from '../components/Pestanas';
@@ -35,6 +36,7 @@ export default function FichaDepartamento() {
     const datosTraspaso = useDatos('/api/traspaso/obtenerTraspasos', { Traspasos: [], Departamentos: [], Personas: [] });
     const [pestana, setPestana] = useState('cuenta');
     const [traspasando, setTraspasando] = useState(false);
+    const [verFuturas, setVerFuturas] = useState(false);   // cuotas del plan de pagos de los meses que vienen
     const [mensaje, setMensaje] = useState(null);
 
     async function traspasar(datos) {
@@ -54,10 +56,15 @@ export default function FichaDepartamento() {
 
     const { Departamento: departamento, Cargos: cargos, Pagos: pagos, Residentes: residentes, Traspasos: traspasos, Planes: planes } = ficha.datos;
     const pagosRegistrados = pagos.filter((p) => p.estado === 'registrado');
-    const vencidos = cargos.filter((c) => c.estado === 'vencido');
+    // Lo que se cobra hasta este mes y, aparte, las cuotas de su plan de pagos que todavía no tocan
+    const actuales = cargos.filter((c) => !esCuotaFutura(c));
+    const futuras = cargos.filter(esCuotaFutura);
+    const mostrados = verFuturas ? actuales.concat(futuras) : actuales;
+    const deudaHoy = sumar(actuales, 'saldo');
+    const vencidos = actuales.filter((c) => c.estado === 'vencido');
     // Con deuda vencida y sin un plan activo puede pedir pagarla en cuotas
     const puedePedirPlan = planes.length === 0 && vencidos.length > 0 && !!departamento.propietario;
-    const deudores = deudaPorResponsable(cargos);
+    const deudores = deudaPorResponsable(actuales);
 
     return (
         <>
@@ -96,9 +103,10 @@ export default function FichaDepartamento() {
 
             <Resumen items={[
                 {
-                    etiqueta: 'Deuda pendiente', valor: dinero(departamento.deuda),
-                    detalle: vencidos.length > 0 ? cantidad(vencidos.length, 'cargo vencido', 'cargos vencidos') : 'Sin cargos vencidos',
-                    tono: Number(departamento.deuda) > 0 ? 'critico' : 'bueno'
+                    etiqueta: 'Debe hoy', valor: dinero(deudaHoy),
+                    detalle: (vencidos.length > 0 ? cantidad(vencidos.length, 'cargo vencido', 'cargos vencidos') : 'Sin cargos vencidos')
+                        + (sumar(futuras, 'saldo') > 0 ? ' · ' + dinero(sumar(futuras, 'saldo')) + ' del plan, a futuro' : ''),
+                    tono: deudaHoy > 0 ? 'critico' : 'bueno'
                 },
                 { etiqueta: 'Saldo a favor', valor: dinero(departamento.saldo_favor), tono: Number(departamento.saldo_favor) > 0 ? 'bueno' : undefined },
                 { etiqueta: 'Cuota mensual', valor: dinero(departamento.cuota_mensual) },
@@ -112,7 +120,7 @@ export default function FichaDepartamento() {
 
             <div className="no-imprimir">
                 <Pestanas activa={pestana} onCambiar={setPestana} pestanas={[
-                    { clave: 'cuenta', texto: 'Estado de cuenta', contador: cargos.length },
+                    { clave: 'cuenta', texto: 'Estado de cuenta', contador: actuales.length },
                     { clave: 'pagos', texto: 'Pagos', contador: pagos.length },
                     { clave: 'residentes', texto: 'Propietarios', contador: residentes.length },
                     { clave: 'propietarios', texto: 'Traspasos', contador: traspasos.length }
@@ -136,8 +144,8 @@ export default function FichaDepartamento() {
                             </thead>
                             <tbody>
                                 {cargos.length === 0 && <SinDatos columnas={7} />}
-                                {cargos.map((cargo) => (
-                                    <tr key={cargo.id_cargo}>
+                                {mostrados.map((cargo) => (
+                                    <tr key={cargo.id_cargo} className={esCuotaFutura(cargo) ? 'fila-futura' : ''}>
                                         <td className="text-nowrap">{capitalizar(mesLargo(cargo.periodo))}</td>
                                         <td>{cargo.concepto}<span className="secundario">Vence {formatoFecha(cargo.vencimiento)}</span></td>
                                         <td>{cargo.responsable || <span className="text-body-tertiary">Sin responsable</span>}</td>
@@ -150,14 +158,24 @@ export default function FichaDepartamento() {
                                         <td><Estado valor={cargo.estado} /></td>
                                     </tr>
                                 ))}
+                                {futuras.length > 0 && (
+                                    <tr className="no-imprimir">
+                                        <td colSpan={7} className="fila-desplegar">
+                                            <button type="button" className="btn btn-link btn-sm" aria-expanded={verFuturas} onClick={() => setVerFuturas(!verFuturas)}>
+                                                {verFuturas ? 'Ocultar' : 'Ver'} {cantidad(futuras.length, 'cuota futura', 'cuotas futuras')} del plan de pagos
+                                                ({sumar(futuras, 'saldo') > 0 ? dinero(sumar(futuras, 'saldo')) : 'ya pagadas por adelantado'})
+                                            </button>
+                                        </td>
+                                    </tr>
+                                )}
                             </tbody>
-                            {cargos.length > 0 && (
+                            {mostrados.length > 0 && (
                                 <tfoot>
                                     <tr>
                                         <th colSpan={3} className="text-end">Totales</th>
-                                        <th className="text-end numero">{dinero(sumar(cargos))}</th>
-                                        <th className="numero">{dinero(sumar(cargos, 'pagado'))}</th>
-                                        <th className="text-end numero">{dinero(sumar(cargos, 'saldo'))}</th>
+                                        <th className="text-end numero">{dinero(sumar(mostrados))}</th>
+                                        <th className="numero">{dinero(sumar(mostrados, 'pagado'))}</th>
+                                        <th className="text-end numero">{dinero(sumar(mostrados, 'saldo'))}</th>
                                         <th></th>
                                     </tr>
                                 </tfoot>

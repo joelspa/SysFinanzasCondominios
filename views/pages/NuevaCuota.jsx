@@ -6,6 +6,7 @@ import { dinero, decimal, formatoFecha, hoy, cantidad } from '../formato';
 import { FORMAS_REPARTO, formaReparto, estimar, totalDe, sumarMontos, centavos, esMontoValido } from '../logica/cuotas';
 import Icono from '../components/Icono';
 import Campo from '../components/Campo';
+import EntradaMonto from '../components/EntradaMonto';
 import Nota from '../components/Nota';
 import Cargando from '../components/Cargando';
 import BotonIcono from '../components/BotonIcono';
@@ -217,8 +218,7 @@ export default function NuevaCuota() {
                     <div className="row g-3 mt-1">
                         <Campo etiqueta={esFijo ? 'Monto por departamento (Bs)' : 'Monto total a recaudar (Bs)'} requerido ancho="col-md-4"
                             ayuda={esFijo ? 'Cada departamento elegido paga este monto.' : 'Se reparte entre los departamentos que elija.'}>
-                            <input name="monto" type="number" step="0.01" min="0" className="form-control" placeholder="0.00"
-                                value={cuota.monto} onChange={cambiar} />
+                            <EntradaMonto name="monto" valor={cuota.monto} onChange={cambiar} />
                         </Campo>
                         <Campo etiqueta="Fecha de emisión" requerido ancho="col-md-4">
                             <input name="fecha_emision" type="date" className="form-control" value={cuota.fecha_emision} onChange={cambiar} />
@@ -350,9 +350,9 @@ export default function NuevaCuota() {
                                                 <td className="text-end numero">{decimal(f.metros_cuadrados)}</td>
                                                 <td className="text-end columna-monto">
                                                     <div className="monto-editable">
-                                                        <input type="number" step="0.01" min="0" aria-label={'Monto de ' + f.numero}
-                                                            className={'form-control form-control-sm numero' + (invalido ? ' is-invalid' : ajustado ? ' ajustado' : '')}
-                                                            value={f.monto} onChange={(e) => cambiarMonto(f.id_departamento, e.target.value)} />
+                                                        <EntradaMonto etiqueta={'Monto de ' + f.numero}
+                                                            className={'form-control-sm numero' + (invalido ? ' is-invalid' : ajustado ? ' ajustado' : '')}
+                                                            valor={f.monto} onChange={(e) => cambiarMonto(f.id_departamento, e.target.value)} />
                                                         {ajustado && <BotonIcono icono="historial" titulo={'Volver a ' + dinero(f.calculado)}
                                                             onClick={() => cambiarMonto(f.id_departamento, f.calculado)} />}
                                                     </div>

@@ -2,7 +2,6 @@ import { dinero, formatoFecha, hoy } from '../formato';
 import { formaReparto, textoEstadoCuota, porcentaje, estaVencida } from '../logica/cuotas';
 import Estado from '../components/Estado';
 import Icono from '../components/Icono';
-import BotonIcono from '../components/BotonIcono';
 
 // Barra del avance de una cuota con tres colores: cobrado, en planes de pago y lo que falta.
 //   cuota: { emitido, cobrado, en_plan, faltante }
@@ -102,7 +101,9 @@ export default function TarjetaCuota({ cuota, esAdmin, destacada, onCerrar, onAn
                                     onClick={() => onCerrar(cuota)}>
                                     <Icono nombre="check" tamano={14} /> Cerrar
                                 </button>
-                                <BotonIcono icono="anular" titulo="Anular la cuota" peligro onClick={() => onAnular(cuota)} />
+                                <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => onAnular(cuota)}>
+                                    <Icono nombre="anular" tamano={14} /> Anular
+                                </button>
                             </>
                         )}
                     </div>
