@@ -4,8 +4,9 @@ const { calcularSaldos } = require('../services/caja');
 const { CONCEPTO_EXPENSAS } = require('../config/config');
 const objDao = new dao();
 
-// Resumen ejecutivo: todos los condominios que puede ver el usuario (el administrador, todos; el tesorero,
-// los suyos), para compararlos y ver lo que requiere atención. Solo lee: no cambia nada.
+// Resumen ejecutivo: cómo están HOY todos los condominios que puede ver el usuario (el administrador, todos;
+// el tesorero, los suyos), para compararlos y ver lo que requiere atención. Solo lee: no cambia nada.
+// Lo que entró y salió en un período está en el Rendimiento del negocio (models/negocioModel.js).
 // Todas las consultas reciben $1 = rol del usuario y $2 = id_usuario (para SQL_PERMITIDO).
 
 // Suma de los movimientos registrados (no anulados) del condominio c en una tabla, con una condición adicional
@@ -40,7 +41,7 @@ const SQL_CONDOMINIOS = 'SELECT c.id_condominio, c.nombre, c.direccion, '
     + suma('ingreso', MES_ANTERIOR) + ' AS ingresos_mes_anterior, ' + suma('egreso', MES_ANTERIOR) + ' AS egresos_mes_anterior, '
     + cargos('SUM(v.saldo)', SIN_CUOTAS_FUTURAS) + ' AS por_cobrar, '
     + cargos('SUM(v.saldo)', " AND v.estado = 'vencido'") + ' AS en_mora, '
-    + cargos('COUNT(DISTINCT v.id_departamento)', " AND v.estado = 'vencido'") + '::int AS departamentos_en_mora, '
+    + cargos('COUNT(DISTINCT v.id_departamento)', " AND d.estado = 'activo' AND v.estado = 'vencido'") + '::int AS departamentos_en_mora, '
     + cargos('SUM(v.monto - v.en_plan)', DEL_MES) + ' AS emitido_mes, '
     + cargos('SUM(v.pagado)', DEL_MES) + ' AS cobrado_mes, '
     + contar('departamento y', " AND y.estado = 'activo' AND NOT EXISTS (SELECT 1 FROM cargo k WHERE k.id_departamento = y.id_departamento "
@@ -51,19 +52,6 @@ const SQL_CONDOMINIOS = 'SELECT c.id_condominio, c.nombre, c.direccion, '
     + contar('cuota_extraordinaria y', " AND y.estado = 'en_curso'") + ' AS cuotas_en_curso, '
     + contar('cuota_extraordinaria y', " AND y.estado = 'en_curso' AND y.fecha_limite < CURRENT_DATE") + ' AS cuotas_vencidas '
     + 'FROM condominio c WHERE ' + SQL_PERMITIDO + ' ORDER BY c.nombre, c.id_condominio';
-
-// Ingresos y gastos registrados de todos los condominios, por mes ('YYYY-MM'), de los últimos 12 meses
-const DOCE_MESES = "estado = 'registrado' AND fecha >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '11 months'";
-const SQL_MESES = 'SELECT m.mes, SUM(m.ingresos) AS ingresos, SUM(m.egresos) AS egresos FROM ('
-    + "SELECT id_condominio, TO_CHAR(fecha, 'YYYY-MM') AS mes, monto AS ingresos, 0 AS egresos FROM ingreso WHERE " + DOCE_MESES
-    + " UNION ALL SELECT id_condominio, TO_CHAR(fecha, 'YYYY-MM'), 0, monto FROM egreso WHERE " + DOCE_MESES
-    + ') m JOIN condominio c ON c.id_condominio = m.id_condominio WHERE ' + SQL_PERMITIDO + ' GROUP BY m.mes';
-
-// Gastos de los últimos 12 meses por tipo, de todos los condominios
-const SQL_GASTOS = 'SELECT t.nombre AS etiqueta, SUM(e.monto) AS valor FROM egreso e '
-    + 'JOIN tipo_egreso t ON t.id_tipo_egreso = e.id_tipo_egreso JOIN condominio c ON c.id_condominio = e.id_condominio '
-    + "WHERE e.estado = 'registrado' AND e.fecha >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '11 months' AND " + SQL_PERMITIDO + ' '
-    + 'GROUP BY t.nombre ORDER BY valor DESC';
 
 // Los departamentos con más deuda vencida, de todos los condominios
 const SQL_DEUDORES = 'SELECT c.id_condominio, c.nombre AS condominio, v.id_departamento, v.numero, v.propietario, '
@@ -79,12 +67,10 @@ class resumenModel {
         let params = [usuario.rol, usuario.id_usuario];
         return Promise.all([
             objDao.consultar(SQL_CONDOMINIOS, params.concat([CONCEPTO_EXPENSAS])),
-            objDao.consultar(SQL_MESES, params),
-            objDao.consultar(SQL_GASTOS, params),
             objDao.consultar(SQL_DEUDORES, params)
         ]).then(function (data) {
             // A cada condominio se le agregan saldo (disponible), efectivo (caja) y banco
-            return { Condominios: data[0].map(calcularSaldos), Meses: data[1], Gastos: data[2], Deudores: data[3] };
+            return { Condominios: data[0].map(calcularSaldos), Deudores: data[1] };
         });
     }
 }

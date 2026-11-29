@@ -27,6 +27,7 @@ const usuarioRouter = require('./routers/usuarioRouter');
 const cuotaRouter = require('./routers/cuotaRouter');
 const planPagoRouter = require('./routers/planPagoRouter');
 const resumenRouter = require('./routers/resumenRouter');
+const negocioRouter = require('./routers/negocioRouter');
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -47,6 +48,7 @@ app.use('/api/cargo', cargoRouter);
 app.use('/api/cuota', cuotaRouter);
 app.use('/api/plan-pago', planPagoRouter);
 app.use('/api/resumen', resumenRouter);
+app.use('/api/negocio', negocioRouter);
 app.use('/api/traspaso', traspasoRouter);
 app.use('/api/egreso', egresoRouter);
 app.use('/api/caja', cajaRouter);

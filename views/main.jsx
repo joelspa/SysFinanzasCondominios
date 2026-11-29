@@ -29,11 +29,13 @@ import AvisosCobranza from './pages/AvisosCobranza';
 import Configuracion from './pages/Configuracion';
 import Usuarios from './pages/Usuarios';
 import ResumenEjecutivo from './pages/ResumenEjecutivo';
+import RendimientoNegocio from './pages/RendimientoNegocio';
 
 // Express entrega esta misma app en cada ruta (routers/indexRouter.js); aquí se elige qué página mostrar
 const paginas = {
     '/': Inicio,
     '/resumen': ResumenEjecutivo,
+    '/negocio': RendimientoNegocio,
     '/condominio': Condominios,
     '/ayuda': CentroAyuda,
     '/persona': Personas,

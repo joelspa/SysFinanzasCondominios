@@ -1,37 +1,26 @@
+import { useState } from 'react';
 import useDatos from '../hooks/useDatos';
-import { enviar } from '../api';
 import Icono from '../components/Icono';
+import Alerta from '../components/Alerta';
 import Indicador from '../components/Indicador';
 import Cargando from '../components/Cargando';
 import CifraAnimada from '../components/CifraAnimada';
 import BarraProgreso from '../components/BarraProgreso';
-import { GraficoColumnas, BarrasHorizontales } from '../components/Graficos';
-import { dinero, dineroConSigno, formatoFecha, hoy, mesActual, desplazarMes, mesCorto, mesLargo, mesAbreviado, capitalizar, sumar, cantidad } from '../formato';
-import { porcentaje, morosidad, resultadoMes, resultadoMesAnterior, saludCondominio, avisosDe } from '../logica/resumen';
+import { dinero, dineroConSigno, formatoFecha, hoy, mesActual, desplazarMes, mesLargo, mesAbreviado, capitalizar, sumar, cantidad } from '../formato';
+import { porcentaje, morosidad, resultadoMes, resultadoMesAnterior, saludCondominio, avisosDe, irA } from '../logica/resumen';
 
-const SERIES = [
-    { clave: 'ingresos', etiqueta: 'Ingresos', clase: 'serie-1' },
-    { clave: 'gastos', etiqueta: 'Gastos', clase: 'serie-2' }
-];
-
-// Pasa a trabajar en ese condominio y abre una de sus pantallas (recarga completa: así el selector del
-// menú también muestra el condominio elegido)
-async function irA(idCondominio, ruta) {
-    let resultado = await enviar('/api/condominio/seleccionarCondominio', { id_condominio: idCondominio });
-    if (resultado.Success) {
-        window.location.href = ruta;
-    }
-}
-
-// Resumen ejecutivo: todos los condominios que administra el usuario, sumados y comparados, con lo que
-// requiere atención en cada uno. El panel de cada condominio sigue en Inicio.
-export default function ResumenEjecutivo() {
+// Resumen ejecutivo: cómo están HOY todos los condominios que administra el usuario, sumados y comparados,
+// con lo que requiere atención en cada uno. El panel de cada condominio sigue en Inicio; lo que entró y
+// salió en un período, en Rendimiento del negocio (solo el administrador).
+//   usuario: el administrador ve el botón hacia Rendimiento del negocio
+export default function ResumenEjecutivo({ usuario }) {
     const resumen = useDatos('/api/resumen/obtenerResumen', null);
+    const [mensaje, setMensaje] = useState(null);
     if (!resumen.datos) {
         return <Cargando texto="Cargando el resumen..." error={resumen.error && 'No se pudo cargar el resumen: ' + resumen.error} />;
     }
 
-    const { Condominios: condominios, Meses, Gastos: gastos, Deudores: deudores } = resumen.datos;
+    const { Condominios: condominios, Deudores: deudores } = resumen.datos;
     const esteMes = mesActual();
     const disponible = sumar(condominios, 'saldo');
     const resultado = condominios.reduce((s, c) => s + resultadoMes(c), 0);
@@ -44,21 +33,6 @@ export default function ResumenEjecutivo() {
     const cobranzaMes = porcentaje(sumar(condominios, 'cobrado_mes'), sumar(condominios, 'emitido_mes'));
     const avisos = avisosDe(condominios);
 
-    // Los 12 meses con los ingresos y gastos de todos los condominios sumados
-    const meses = Array.from({ length: 12 }, (x, i) => {
-        let clave = desplazarMes(esteMes, i - 11);
-        let fila = Meses.find((m) => m.mes === clave);
-        let entrada = fila ? Number(fila.ingresos) : 0;
-        let salida = fila ? Number(fila.egresos) : 0;
-        return {
-            clave, etiqueta: mesCorto(clave), detalle: capitalizar(mesLargo(clave)),
-            valores: { ingresos: entrada, gastos: salida },
-            nota: (entrada - salida >= 0 ? 'Ganancia ' : 'Pérdida ') + dinero(Math.abs(entrada - salida))
-        };
-    });
-    const resultadoAnual = meses.reduce((s, m) => s + m.valores.ingresos - m.valores.gastos, 0);
-    const listaGastos = gastos.map((g) => ({ etiqueta: g.etiqueta, valor: Number(g.valor) }));
-
     return (
         <>
             <div className="encabezado">
@@ -68,6 +42,9 @@ export default function ResumenEjecutivo() {
                 </div>
                 <div className="encabezado-acciones no-imprimir">
                     <button className="btn btn-light" onClick={() => window.print()}><Icono nombre="imprimir" tamano={16} /> Imprimir</button>
+                    {usuario.rol === 'admin' && (
+                        <a className="btn btn-outline-primary" href="/negocio"><Icono nombre="balanza" tamano={16} /> Ver rendimiento del negocio</a>
+                    )}
                 </div>
             </div>
 
@@ -103,24 +80,7 @@ export default function ResumenEjecutivo() {
             </div>
 
             <div className="row g-4 mb-4">
-                <div className="col-xl-8">
-                    <section className="panel h-100">
-                        <div className="panel-cabecera">
-                            <div>
-                                <h2>Ingresos y gastos de los últimos 12 meses</h2>
-                                <p>Todos los condominios sumados (no incluye anulados)</p>
-                            </div>
-                            <div className="text-end">
-                                <span className={'panel-total' + (resultadoAnual < 0 ? ' baja' : '')}>{dineroConSigno(resultadoAnual)}</span>
-                                <small className="secundario">{resultadoAnual >= 0 ? 'de ganancia' : 'de pérdida'} en el año</small>
-                            </div>
-                        </div>
-                        <div className="panel-cuerpo">
-                            <GraficoColumnas datos={meses} series={SERIES} />
-                        </div>
-                    </section>
-                </div>
-                <div className="col-xl-4">
+                <div className="col-lg-6">
                     <section className="panel h-100 d-flex flex-column">
                         <div className="panel-cabecera">
                             <div>
@@ -139,7 +99,35 @@ export default function ResumenEjecutivo() {
                                             {a.texto}
                                             <small className="secundario">{a.condominio}</small>
                                         </span>
-                                        <button type="button" className="btn btn-light btn-sm no-imprimir" onClick={() => irA(a.idCondominio, a.ruta)}>Ver</button>
+                                        <button type="button" className="btn btn-light btn-sm no-imprimir" onClick={() => irA(a.idCondominio, a.ruta, setMensaje)}>Ver</button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </section>
+                </div>
+                <div className="col-lg-6">
+                    <section className="panel h-100 d-flex flex-column">
+                        <div className="panel-cabecera">
+                            <div>
+                                <h2>Mayores deudores</h2>
+                                <p>Departamentos con más deuda vencida, de todos los condominios</p>
+                            </div>
+                        </div>
+                        {deudores.length === 0 ? (
+                            <div className="panel-vacio">Ningún departamento tiene deuda vencida.</div>
+                        ) : (
+                            <ul className="lista">
+                                {deudores.map((d) => (
+                                    <li key={d.id_departamento}>
+                                        <span className="etiqueta">{d.numero}</span>
+                                        <span className="flex-grow-1 text-truncate">
+                                            {d.propietario || 'Sin propietario'}
+                                            <small className="secundario">{d.condominio} · debe desde {mesAbreviado(d.desde)} · {cantidad(d.cargos, 'cargo vencido', 'cargos vencidos')}</small>
+                                        </span>
+                                        <span className="numero fw-semibold texto-deuda">{dinero(d.deuda)}</span>
+                                        <button type="button" className="btn btn-light btn-sm no-imprimir"
+                                            onClick={() => irA(d.id_condominio, '/departamento/ficha?id=' + d.id_departamento, setMensaje)}>Ficha</button>
                                     </li>
                                 ))}
                             </ul>
@@ -148,7 +136,7 @@ export default function ResumenEjecutivo() {
                 </div>
             </div>
 
-            <section className="panel panel-tabla mb-4">
+            <section className="panel panel-tabla">
                 <div className="panel-cabecera">
                     <div>
                         <h2>Comparación por condominio</h2>
@@ -178,7 +166,7 @@ export default function ResumenEjecutivo() {
                                             <span className="fw-semibold text-nowrap">{c.nombre}</span>
                                             <span className="secundario">
                                                 {cantidad(c.departamentos, 'departamento', 'departamentos')}
-                                                <button type="button" className="btn btn-link btn-sm p-0 ms-2 align-baseline no-imprimir" onClick={() => irA(c.id_condominio, '/')}>
+                                                <button type="button" className="btn btn-link btn-sm p-0 ms-2 align-baseline no-imprimir" onClick={() => irA(c.id_condominio, '/', setMensaje)}>
                                                     Ver panel
                                                 </button>
                                             </span>
@@ -223,51 +211,7 @@ export default function ResumenEjecutivo() {
                 </div>
             </section>
 
-            <div className="row g-4">
-                <div className="col-lg-7">
-                    <section className="panel h-100 d-flex flex-column">
-                        <div className="panel-cabecera">
-                            <div>
-                                <h2>Mayores deudores</h2>
-                                <p>Departamentos con más deuda vencida, de todos los condominios</p>
-                            </div>
-                        </div>
-                        {deudores.length === 0 ? (
-                            <div className="panel-vacio">Ningún departamento tiene deuda vencida.</div>
-                        ) : (
-                            <ul className="lista">
-                                {deudores.map((d) => (
-                                    <li key={d.id_departamento}>
-                                        <span className="etiqueta">{d.numero}</span>
-                                        <span className="flex-grow-1 text-truncate">
-                                            {d.propietario || 'Sin propietario'}
-                                            <small className="secundario">{d.condominio} · debe desde {mesAbreviado(d.desde)} · {cantidad(d.cargos, 'cargo vencido', 'cargos vencidos')}</small>
-                                        </span>
-                                        <span className="numero fw-semibold texto-deuda">{dinero(d.deuda)}</span>
-                                        <button type="button" className="btn btn-light btn-sm no-imprimir"
-                                            onClick={() => irA(d.id_condominio, '/departamento/ficha?id=' + d.id_departamento)}>Ficha</button>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </section>
-                </div>
-                <div className="col-lg-5">
-                    <section className="panel h-100">
-                        <div className="panel-cabecera">
-                            <div>
-                                <h2>Gastos por tipo</h2>
-                                <p>Últimos 12 meses, todos los condominios: {dinero(sumar(listaGastos, 'valor'))}</p>
-                            </div>
-                        </div>
-                        <div className="panel-cuerpo">
-                            {listaGastos.length === 0
-                                ? <div className="panel-vacio">Aún no hay gastos registrados.</div>
-                                : <BarrasHorizontales datos={listaGastos} clase="serie-2" />}
-                        </div>
-                    </section>
-                </div>
-            </div>
+            <Alerta mensaje={mensaje} onCerrar={() => setMensaje(null)} />
         </>
     );
 }

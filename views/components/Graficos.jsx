@@ -17,12 +17,14 @@ function escala(maximo) {
 //   series: [{ clave, etiqueta, clase }]   clase: 'serie-1' | 'serie-2'
 //   datos:  [{ clave, etiqueta, detalle, valores: { [clave de serie]: número }, nota? }]
 //           nota: línea extra al final del detalle (ej. el resultado del mes)
-export function GraficoColumnas({ datos, series }) {
+//   resaltarUltimo: la última columna es el mes actual y se destaca (false si no lo es, ej. condominios o el año anterior)
+//   columna: qué es cada columna, para la tabla que leen los lectores de pantalla ('Mes' o, ej., 'Condominio')
+export function GraficoColumnas({ datos, series, resaltarUltimo = true, columna = 'Mes' }) {
     const [activo, setActivo] = useState(null);
     const valor = (d, serie) => d.valores[serie.clave] || 0;
     const { tope, paso } = escala(Math.max(0, ...datos.flatMap((d) => series.map((s) => valor(d, s)))));
     const marcas = [0, 1, 2, 3, 4].map((i) => i * paso);
-    const ultimo = datos.length - 1;
+    const ultimo = resaltarUltimo ? datos.length - 1 : -1;
     const varias = series.length > 1;
 
     return (
@@ -83,8 +85,8 @@ export function GraficoColumnas({ datos, series }) {
                     ))}
                 </div>
                 <table className="visually-hidden">
-                    <caption>Montos por mes</caption>
-                    <thead><tr><th>Mes</th>{series.map((s) => <th key={s.clave}>{s.etiqueta}</th>)}</tr></thead>
+                    <caption>Montos por {columna.toLowerCase()}</caption>
+                    <thead><tr><th>{columna}</th>{series.map((s) => <th key={s.clave}>{s.etiqueta}</th>)}</tr></thead>
                     <tbody>
                         {datos.map((d) => (
                             <tr key={d.clave}><th>{d.detalle}</th>{series.map((s) => <td key={s.clave}>{dinero(valor(d, s))}</td>)}</tr>

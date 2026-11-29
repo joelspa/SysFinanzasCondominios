@@ -67,6 +67,15 @@ export function textoRol(rol) {
 }
 
 // Páginas que solo ve el administrador (el servidor también lo exige: middlewares/sesion.js)
-export const RUTAS_ADMIN = ['/configuracion', '/usuario'];
+export const RUTAS_ADMIN = ['/negocio', '/configuracion', '/usuario'];
+
+// Períodos del Rendimiento del negocio (las mismas claves que PERIODOS de utils/periodo.js)
+export const PERIODOS_NEGOCIO = [
+    { valor: 'mes', texto: 'Este mes' },
+    { valor: '3m', texto: 'Últimos 3 meses' },
+    { valor: '12m', texto: 'Últimos 12 meses' },
+    { valor: 'anio', texto: 'Este año' },
+    { valor: 'anio_anterior', texto: 'El año anterior' }
+];
 
 export const LARGO_MINIMO_CONTRASENA = 8;   // igual que utils/contrasena.js

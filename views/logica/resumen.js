@@ -1,5 +1,18 @@
 // Reglas del resumen ejecutivo (views/pages/ResumenEjecutivo.jsx). Cada condominio viene de models/resumenModel.js.
+import { enviar } from '../api';
 import { cantidad, dinero, mesLargo, mesActual } from '../formato';
+
+// Pasa a trabajar en ese condominio y abre una de sus pantallas (recarga completa: así el selector del
+// menú también muestra el condominio elegido). La usan el Resumen ejecutivo y el Rendimiento del negocio.
+//   avisar: setMensaje de la página, para mostrar con <Alerta> por qué no se pudo (ej. se cambió de condominio en otra pestaña)
+export async function irA(idCondominio, ruta, avisar) {
+    let resultado = await enviar('/api/condominio/seleccionarCondominio', { id_condominio: idCondominio });
+    if (resultado.Success) {
+        window.location.href = ruta;
+    } else {
+        avisar({ tipo: 'danger', texto: resultado.Mensaje });
+    }
+}
 
 // Qué parte de un total representa una parte, en % (0 si el total es 0)
 export function porcentaje(parte, total) {

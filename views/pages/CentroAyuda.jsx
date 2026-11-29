@@ -40,7 +40,8 @@ const ETAPAS = [
             { texto: 'Un propietario acumuló una deuda grande: registrar su solicitud de plan de pagos', ruta: '/plan-pago', pantalla: 'Planes de pago' },
             { texto: 'Entra dinero que no es de un departamento: registrarlo como ingreso sin departamento', ruta: '/ingreso', pantalla: 'Ingresos' },
             { texto: 'Se administra otro condominio: crearlo y elegirlo para trabajar en él', ruta: '/condominio', pantalla: 'Condominios' },
-            { texto: 'Hay que rendir cuentas de todos los condominios juntos (por ejemplo, a los dueños): ver e imprimir el resumen ejecutivo', ruta: '/resumen', pantalla: 'Resumen ejecutivo' }
+            { texto: 'Hay que rendir cuentas de todos los condominios juntos (por ejemplo, a los dueños): ver e imprimir el resumen ejecutivo', ruta: '/resumen', pantalla: 'Resumen ejecutivo' },
+            { texto: 'Ver cómo le va al negocio en un período (ingresos, gastos, margen y qué condominio rinde más; solo el administrador)', ruta: '/negocio', pantalla: 'Rendimiento del negocio' }
         ]
     }
 ];

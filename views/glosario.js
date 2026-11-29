@@ -61,6 +61,10 @@ export const GLOSARIO = {
         termino: 'Banco',
         texto: 'Dinero en la cuenta del condominio: lo que entra o sale por transferencia, QR o tarjeta, más los depósitos de efectivo.'
     },
+    margen: {
+        termino: 'Margen',
+        texto: 'Qué parte de lo que entra queda después de pagar los gastos. Un margen de 20% quiere decir que de cada Bs 100 cobrados quedan Bs 20.'
+    },
     resultadoMes: {
         termino: 'Resultado del mes',
         texto: 'Lo cobrado en el mes menos lo gastado en el mes. Si es negativo, ese mes salió más dinero del que entró.'

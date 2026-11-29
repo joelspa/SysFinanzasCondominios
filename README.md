@@ -108,11 +108,22 @@ Muestra cómo está el condominio en el que trabaja: el dinero disponible (separ
 ### 1b. Resumen ejecutivo (todos los condominios)
 En el menú **Resumen ejecutivo** (o el botón **Todos los condominios** del panel principal) se ven todos los condominios que administra, juntos:
 - El disponible total (caja y banco), el resultado del mes comparado con el anterior, lo que falta cobrar y la **morosidad** (qué parte de los departamentos tiene deuda vencida).
-- Ingresos y gastos de los últimos 12 meses, sumados.
 - **Requiere atención**: planes de pago atrasados, solicitudes por aprobar, cuotas vencidas, expensas sin emitir y departamentos sin propietario. **Ver** pasa a ese condominio y abre la pantalla donde se resuelve.
 - Una tabla que compara los condominios con un semáforo: **Crítico** (disponible negativo o más del 30% en mora), **Atención** (más del 15% en mora, pérdida en el mes o planes atrasados) o **Saludable**. **Ver panel** entra al panel de cada uno.
-- Los mayores deudores de todos los condominios y los gastos por tipo del último año.
+- Los mayores deudores de todos los condominios, con el botón a su ficha.
 - Se imprime para rendir cuentas. El administrador ve todos los condominios; un tesorero, solo los suyos.
+- Muestra cómo está todo **hoy**. Lo que entró y salió en un período está en **Rendimiento del negocio** (paso 1c).
+
+### 1c. Rendimiento del negocio (solo el administrador)
+En el menú **Rendimiento del negocio** (o el botón **Ver rendimiento del negocio** del Resumen ejecutivo) el administrador ve cómo le fue a todo el negocio en un período:
+- Arriba se elige el **período** (este mes, últimos 3 o 12 meses, este año o el año anterior) y el **condominio** (o todos). Todo se compara con el período anterior del mismo largo: si el período llega hasta hoy, el anterior se corta en el mismo día del mes (el 1 al 3 de noviembre se compara con el 1 al 3 de octubre, no con octubre entero).
+- **Ingresos, gastos, resultado y margen** (qué parte de lo cobrado queda después de los gastos), con cuánto subió o bajó cada uno.
+- **Evolución mes a mes** de ingresos y gastos.
+- **Rendimiento por condominio**: gráfico y tabla con ingresos, gastos, resultado, margen y aporte al total de cada uno; se ordena con un clic en el encabezado.
+- **De dónde viene y a dónde va el dinero**: ingresos y gastos por tipo, con su porcentaje.
+- **Indicadores por departamento**: ingreso y gasto mensual por departamento, cobranza del período y morosidad de hoy.
+
+El tesorero no ve esta pantalla (ni en el menú ni escribiendo la dirección) y el servidor tampoco le entrega sus datos.
 
 ### 2. Preparar el condominio (Configuración)
 - **Datos del condominio**: nombre, NIT, teléfono y el día del mes en que vencen las expensas. Salen en los recibos.

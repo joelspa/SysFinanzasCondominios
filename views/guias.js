@@ -34,6 +34,23 @@ const GUIAS = {
             texto: 'Cada pantalla tiene su propia guía en este botón. En «Ayuda», en el menú, está el paso a paso completo, las preguntas frecuentes y el significado de cada término.'
         }
     ],
+    '/negocio': () => [
+        {
+            objetivo: '.selectores-negocio',
+            titulo: 'Elija el período y el condominio',
+            texto: 'Este mes, los últimos 3 o 12 meses, este año o el anterior. Todo se compara con el período anterior del mismo largo. Con «Todos los condominios» se ve el negocio completo.'
+        },
+        {
+            objetivo: '[data-guia="indicadores"]',
+            titulo: 'Cómo le fue al negocio',
+            texto: 'Lo que entró, lo que se gastó, el resultado y el margen (qué parte de lo cobrado queda después de los gastos), con cuánto subió o bajó cada uno.'
+        },
+        {
+            objetivo: '.panel-tabla',
+            titulo: 'Qué condominio rinde más',
+            texto: 'Haga clic en un encabezado para ordenar por ingresos, gastos, resultado o margen. «Ver panel» entra a ese condominio.'
+        }
+    ],
     '/resumen': () => [
         {
             objetivo: '[data-guia="indicadores"]',

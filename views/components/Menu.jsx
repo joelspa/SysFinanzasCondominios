@@ -16,6 +16,7 @@ const grupos = [
         titulo: 'General', opciones: [
             { ruta: '/', texto: 'Panel principal', icono: 'inicio' },
             { ruta: '/resumen', texto: 'Resumen ejecutivo', icono: 'grafico' },
+            { ruta: '/negocio', texto: 'Rendimiento del negocio', icono: 'balanza' },
             { ruta: '/condominio', texto: 'Condominios', icono: 'edificios' },
             { ruta: '/ayuda', texto: 'Ayuda y glosario', icono: 'ayuda' }
         ]
