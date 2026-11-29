@@ -1,8 +1,10 @@
 const dao = require('./dao');
 const traspasoModel = require('./traspasoModel');
+const planPagoModel = require('./planPagoModel');
 const { validarTipoDepartamento } = require('../services/condominio');
 const objDao = new dao();
 const objTraspasoModel = new traspasoModel();
+const objPlanPagoModel = new planPagoModel();
 
 // con_historial: tiene propietarios, cargos, pagos o traspasos registrados (no se puede eliminar)
 const SQL_HISTORIAL = 'EXISTS (SELECT 1 FROM residente r WHERE r.id_departamento = v.id_departamento) '
@@ -32,7 +34,8 @@ class departamentoModel {
         });
     }
 
-    // Ficha del departamento: estado de cuenta, pagos, propietarios (vigentes y anteriores) y traspasos
+    // Ficha del departamento: estado de cuenta, pagos, propietarios (vigentes y anteriores), traspasos
+    // y su plan de pagos activo
     async ObtenerFicha(idCondominio, idDepartamento) {
         let departamento = await objDao.obtenerUno(SQL_UNO, [idDepartamento, idCondominio]);
         if (!departamento) {
@@ -50,17 +53,12 @@ class departamentoModel {
             + "TO_CHAR(r.fecha_fin, 'YYYY-MM-DD') AS fecha_fin, r.estado, p.nombre AS persona FROM residente r "
             + 'JOIN persona p ON p.id_persona = r.id_persona WHERE r.id_departamento = $1 ORDER BY r.estado, r.fecha_inicio DESC';
 
-        // Planes de pago activos del departamento (lo que está pagando en cuotas de una cuota extraordinaria)
-        let sqlPlanes = 'SELECT v.id_plan_pago, v.monto, v.pagado, v.saldo, v.cuotas, v.cuotas_pagadas, q.motivo AS cuota '
-            + 'FROM v_plan_pago v JOIN cuota_extraordinaria q ON q.id_cuota_extraordinaria = v.id_cuota_extraordinaria '
-            + "WHERE v.id_departamento = $1 AND v.estado = 'activo' ORDER BY v.id_plan_pago DESC";
-
         let [cargos, pagos, residentes, traspasos, planes] = await Promise.all([
             objDao.consultar(sqlCargos, [idDepartamento]),
             objDao.consultar(sqlPagos, [idDepartamento]),
             objDao.consultar(sqlResidentes, [idDepartamento]),
             objTraspasoModel.ObtenerPorDepartamento(idDepartamento),
-            objDao.consultar(sqlPlanes, [idDepartamento])
+            objPlanPagoModel.ObtenerPorDepartamento(idDepartamento)
         ]);
         return { Departamento: departamento, Cargos: cargos, Pagos: pagos, Residentes: residentes, Traspasos: traspasos, Planes: planes };
     }

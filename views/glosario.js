@@ -7,11 +7,11 @@ export const GLOSARIO = {
     },
     planPago: {
         termino: 'Plan de pagos',
-        texto: 'Cuando un propietario no puede pagar de una vez su parte de una cuota, lo que le falta se divide en cuotas mensuales sin intereses, a su nombre. Nadie más paga su parte.'
+        texto: 'Cuando un propietario acumuló una deuda grande, toda su deuda vencida pasa a un plan: cada mes paga su expensa más una cuota fija del plan (por ejemplo Bs 200 + Bs 100 = Bs 300), sin intereses, hasta cancelarla. Nadie más paga su parte.'
     },
     aporteVoluntario: {
         termino: 'Aporte voluntario',
-        texto: 'Lo que sobra de un pago y el propietario decide donar a una cuota extraordinaria. No reduce la cuota de los demás: se usa para cubrir préstamos de esa cuota.'
+        texto: 'Lo que sobra de un pago y el propietario decide donar a una cuota extraordinaria. Es una donación para la obra: no reduce la cuota de nadie.'
     },
     cuotaExtraordinaria: {
         termino: 'Cuota extraordinaria',

@@ -17,13 +17,8 @@ import BarraProgreso from '../components/BarraProgreso';
 import ModalAnular from '../secciones/ModalAnular';
 import { BarraCuota, LeyendaCuota } from '../secciones/TarjetaCuota';
 
-const TIPOS = {
-    cuota_extraordinaria: 'Su parte de la cuota',
-    cuota_plan_pago: 'Cuota de su plan de pagos'
-};
-
-// Detalle de una cuota extraordinaria: avance, cargos por departamento, quién debe, planes de pago
-// (con lo que falta cobrar) y aportes voluntarios.
+// Detalle de una cuota extraordinaria: avance, cargos por departamento (con lo que pasó a un plan de pagos),
+// quién debe y aportes voluntarios.
 //   usuario: cerrar y anular son solo del administrador
 export default function CuotaDetalle({ usuario }) {
     const idCuota = parametro('id');
@@ -38,11 +33,9 @@ export default function CuotaDetalle({ usuario }) {
         return <Cargando texto="Cargando la cuota..." error={detalle.error} />;
     }
 
-    const { Cuota: cuota, Cargos: cargos, Planes: planes, Aportes: aportes } = detalle.datos;
-    const deCuota = cargos.filter((c) => c.tipo === 'cuota_extraordinaria');
-    const conSaldo = cargos.filter((c) => Number(c.saldo) > 0);
-    const activos = planes.filter((p) => p.estado === 'activo');
-    const porCobrar = sumar(activos, 'saldo');
+    const { Cuota: cuota, Cargos: deCuota, Aportes: aportes } = detalle.datos;
+    const conSaldo = deCuota.filter((c) => Number(c.saldo) > 0);
+    const enPlan = deCuota.filter((c) => Number(c.en_plan) > 0);
     const pendientes = Number(cuota.cargos_pendientes);
     const avance = porcentaje(cuota.cobrado, cuota.emitido);
 
@@ -106,7 +99,7 @@ export default function CuotaDetalle({ usuario }) {
                     <div><span>Meta</span><strong className="numero">{dinero(cuota.emitido)}</strong><small>{cantidad(Number(cuota.cargos), 'departamento', 'departamentos')}</small></div>
                     <div><span>Cobrado</span><strong className="numero sube">{dinero(cuota.cobrado)}</strong><small>{avance}% de la meta</small></div>
                     <div><span>En planes de pago</span><strong className="numero texto-serie">{dinero(cuota.en_plan)}</strong>
-                        <small>{cantidad(activos.length, 'plan activo', 'planes activos')}</small></div>
+                        <small>{cantidad(enPlan.length, 'propietario', 'propietarios')}</small></div>
                     <div><span>Falta cobrar</span><strong className={'numero' + (Number(cuota.faltante) > 0 ? ' texto-deuda' : '')}>{dinero(cuota.faltante)}</strong>
                         <small>{pendientes === 0 ? 'Nadie debe' : cantidad(pendientes, 'cargo pendiente', 'cargos pendientes')}</small></div>
                     <div><span>Aportes voluntarios</span><strong className="numero texto-aporte">{dinero(cuota.aportes_voluntarios)}</strong>
@@ -123,7 +116,6 @@ export default function CuotaDetalle({ usuario }) {
                 <Pestanas activa={pestana} onCambiar={setPestana} pestanas={[
                     { clave: 'departamentos', texto: 'Departamentos', contador: deCuota.length },
                     { clave: 'deben', texto: 'Quién debe', contador: conSaldo.length },
-                    { clave: 'planes', texto: 'Planes de pago', contador: planes.length },
                     { clave: 'aportes', texto: 'Aportes voluntarios', contador: aportes.length }
                 ]} />
             </div>
@@ -176,7 +168,7 @@ export default function CuotaDetalle({ usuario }) {
 
             {pestana === 'deben' && (
                 conSaldo.length === 0 ? (
-                    <Nota tono="bueno" titulo="Nadie debe en esta cuota">Todos sus cargos están pagados y las cuotas de sus planes de pago, al día.</Nota>
+                    <Nota tono="bueno" titulo="Nadie debe en esta cuota">Todos sus cargos están pagados o pasaron a un plan de pagos.</Nota>
                 ) : (
                     <section className="panel panel-tabla">
                         <div className="table-responsive">
@@ -185,7 +177,6 @@ export default function CuotaDetalle({ usuario }) {
                                     <tr>
                                         <th>Departamento</th>
                                         <th>Propietario</th>
-                                        <th>Qué debe</th>
                                         <th>Vence</th>
                                         <th className="text-end">Saldo</th>
                                         <th className="text-end columna-acciones">Acciones</th>
@@ -196,12 +187,11 @@ export default function CuotaDetalle({ usuario }) {
                                         <tr key={c.id_cargo}>
                                             <td><a className="etiqueta enlace-etiqueta" href={enlaceFicha(c.id_departamento)}>{c.departamento}</a></td>
                                             <td>{c.responsable}</td>
-                                            <td>{TIPOS[c.tipo]}{c.id_plan_pago && <span className="secundario">Plan N.º {c.id_plan_pago}</span>}</td>
                                             <td className="text-nowrap">{formatoFecha(c.vencimiento)}{c.estado === 'vencido' && <span className="secundario texto-deuda">Vencido</span>}</td>
                                             <td className="text-end numero fw-semibold texto-deuda">{dinero(c.saldo)}</td>
                                             <td className="text-end text-nowrap columna-acciones">
-                                                {c.tipo === 'cuota_extraordinaria' && cuota.estado === 'en_curso' && (
-                                                    <BotonIcono icono="plan" titulo="No puede pagar de una vez: solicitar plan de pagos" href={'/plan-pago?solicitar=' + c.id_cargo} />
+                                                {c.estado === 'vencido' && (
+                                                    <BotonIcono icono="plan" titulo="Tiene deuda vencida: solicitar plan de pagos" href={'/plan-pago?departamento=' + c.id_departamento} />
                                                 )}
                                                 <BotonIcono icono="ingresos" titulo="Cobrar a este departamento" href={enlaceCobro(c.id_departamento)} />
                                             </td>
@@ -209,61 +199,11 @@ export default function CuotaDetalle({ usuario }) {
                                     ))}
                                 </tbody>
                                 <tfoot>
-                                    <tr><th colSpan="4">Total pendiente</th><th className="text-end numero">{dinero(sumar(conSaldo, 'saldo'))}</th><th></th></tr>
+                                    <tr><th colSpan="3">Total pendiente</th><th className="text-end numero">{dinero(sumar(conSaldo, 'saldo'))}</th><th></th></tr>
                                 </tfoot>
                             </table>
                         </div>
                     </section>
-                )
-            )}
-
-            {pestana === 'planes' && (
-                planes.length === 0 ? (
-                    <Nota tono="info" titulo="Esta cuota no tiene planes de pago">
-                        Si un propietario no puede pagar de una vez su parte, registre su solicitud en <a href="/plan-pago">Planes de pago</a>.
-                    </Nota>
-                ) : (
-                    <>
-                        <div className="resumen resumen-chico">
-                            <div className="resumen-item"><span className="resumen-etiqueta">Planes activos</span><span className="resumen-valor">{activos.length}</span></div>
-                            <div className="resumen-item tono-aviso"><span className="resumen-etiqueta">Falta cobrar</span><span className="resumen-valor">{dinero(porCobrar)}</span>
-                                <span className="resumen-detalle">Lo que todavía deben las cuotas de los planes</span></div>
-                        </div>
-                        <section className="panel panel-tabla">
-                            <div className="table-responsive">
-                                <table className="table tabla">
-                                    <thead>
-                                        <tr>
-                                            <th>Plan</th>
-                                            <th>Propietario</th>
-                                            <th className="text-end">Monto</th>
-                                            <th className="columna-progreso">Pagado</th>
-                                            <th className="text-end">Falta pagar</th>
-                                            <th>Estado</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {planes.map((p) => (
-                                            <tr key={p.id_plan_pago}>
-                                                <td className="text-nowrap">
-                                                    <span className="numero fw-semibold">N.º {p.id_plan_pago}</span>
-                                                    <span className="secundario">{formatoFecha(p.fecha)}{p.numero_acta && ' · Acta ' + p.numero_acta}</span>
-                                                </td>
-                                                <td><span className="etiqueta">{p.departamento}</span> {p.propietario}</td>
-                                                <td className="text-end numero">{dinero(p.monto)}</td>
-                                                <td className="columna-progreso">
-                                                    <BarraProgreso valor={Number(p.pagado)} total={Number(p.monto)} />
-                                                    <span className="secundario numero">{dinero(p.pagado)} · {p.cuotas_pagadas} de {p.cuotas} cuotas</span>
-                                                </td>
-                                                <td className={'text-end numero fw-semibold' + (Number(p.saldo) > 0 ? ' texto-deuda' : '')}>{dinero(p.saldo)}</td>
-                                                <td><Estado valor={p.estado === 'activo' ? 'en_curso' : 'pagado'} texto={p.estado === 'activo' ? 'Activo' : 'Pagado'} /></td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </section>
-                    </>
                 )
             )}
 
@@ -301,7 +241,7 @@ export default function CuotaDetalle({ usuario }) {
                 <Modal titulo="Cerrar cuota" textoAceptar="Cerrar cuota" onCerrar={() => setCerrando(false)}
                     onAceptar={() => ejecutar('/api/cuota/cerrarCuota', { id_cuota_extraordinaria: cuota.id_cuota_extraordinaria }, 'La cuota se cerró')}>
                     <p>¿Cerrar la cuota <b>{cuota.motivo}</b>? Se recaudaron <b>{dinero(cuota.cobrado)}</b> de {dinero(cuota.emitido)}.</p>
-                    {activos.length > 0 && <Nota tono="info">{cantidad(activos.length, 'plan de pagos sigue activo', 'planes de pago siguen activos')}: falta cobrar {dinero(porCobrar)}.</Nota>}
+                    {enPlan.length > 0 && <Nota tono="info">{dinero(cuota.en_plan)} pasaron a planes de pago: se siguen cobrando con las cuotas de cada plan.</Nota>}
                 </Modal>
             )}
             {anulando && (

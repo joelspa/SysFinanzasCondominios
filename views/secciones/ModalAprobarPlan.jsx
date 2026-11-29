@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { enviar } from '../api';
-import { dinero, formatoFecha, hoy } from '../formato';
+import { dinero, formatoFecha, mesActual, desplazarMes, mesAbreviado, cantidad } from '../formato';
 import Modal from '../components/Modal';
 import Campo from '../components/Campo';
 import Nota from '../components/Nota';
@@ -8,29 +8,37 @@ import Icono from '../components/Icono';
 
 const FLUJO = ['Solicitud', 'Verificación', 'Aprobación', 'Aplicación'];
 
-// 'YYYY-MM-DD' + días
-function sumarDias(fecha, dias) {
-    let d = new Date(fecha + 'T12:00:00');
-    d.setDate(d.getDate() + dias);
-    return d.toLocaleDateString('en-CA');
+// Cuota del plan que se propone: la mitad de su expensa, pero sin pasar de 60 cuotas ni de la deuda
+function cuotaPropuesta(expensa, deuda) {
+    let cuota = Math.max(Math.round(Number(expensa) / 2), Math.ceil(Number(deuda) / 60));
+    return Math.min(cuota, Number(deuda));
 }
 
 // Verificación y aprobación de una solicitud de plan de pagos (solo el administrador).
-// Muestra, antes de confirmar, exactamente lo que se va a hacer (lo calcula el servidor): cuánto pasa
-// al plan y cada cuota con su vencimiento.
+// Muestra, antes de confirmar, exactamente lo que se va a hacer (lo calcula el servidor): qué cargos
+// vencidos pasan al plan, cuántas cuotas tendrá y cuánto pagará cada mes con su expensa.
+//   solicitud: trae la deuda vencida de hoy, la expensa del departamento y el día de vencimiento del condominio
 //   onAprobar(datos) devuelve un mensaje de error o null si salió bien
 export default function ModalAprobarPlan({ solicitud, onCerrar, onAprobar }) {
-    const [plan, setPlan] = useState({ numero_acta: '', cuotas: 3, fecha_primera_cuota: sumarDias(hoy(), 30) });
+    // La primera cuota vence con la expensa del mes que viene, así paga las dos juntas
+    const primera = desplazarMes(mesActual(), 1) + '-' + String(solicitud.dia_vencimiento).padStart(2, '0');
+    const [plan, setPlan] = useState({
+        numero_acta: '', cuota_mensual: cuotaPropuesta(solicitud.cuota_mensual, solicitud.deuda_actual), fecha_primera_cuota: primera
+    });
     const [vista, setVista] = useState(null);
     const [error, setError] = useState('');
 
     // Cada vez que cambia el plan se vuelve a calcular la vista previa (con una pequeña espera al escribir)
     useEffect(() => {
         setVista(null);
+        let vigente = true;   // si el plan cambia mientras se espera la respuesta, esa respuesta ya no vale
         let temporizador = setTimeout(async () => {
             let resultado = await enviar('/api/plan-pago/vistaPreviaAprobacion', {
-                id_solicitud: solicitud.id_solicitud, cuotas: plan.cuotas, fecha_primera_cuota: plan.fecha_primera_cuota
+                id_solicitud: solicitud.id_solicitud, cuota_mensual: plan.cuota_mensual, fecha_primera_cuota: plan.fecha_primera_cuota
             });
+            if (!vigente) {
+                return;
+            }
             if (resultado.Success) {
                 setVista(resultado.Data);
                 setError('');
@@ -38,12 +46,18 @@ export default function ModalAprobarPlan({ solicitud, onCerrar, onAprobar }) {
                 setError(resultado.Mensaje);
             }
         }, 300);
-        return () => clearTimeout(temporizador);
-    }, [plan.cuotas, plan.fecha_primera_cuota]);
+        return () => {
+            vigente = false;
+            clearTimeout(temporizador);
+        };
+    }, [plan.cuota_mensual, plan.fecha_primera_cuota]);
 
     function cambiar(e) {
         setPlan({ ...plan, [e.target.name]: e.target.value });
     }
+
+    const expensa = Number(solicitud.cuota_mensual);
+    const ultima = vista ? vista.cuotas[vista.cuotas.length - 1] : null;
 
     return (
         <Modal titulo="Aprobar plan de pagos" tamano="lg" textoAceptar="Aprobar y aplicar"
@@ -58,13 +72,14 @@ export default function ModalAprobarPlan({ solicitud, onCerrar, onAprobar }) {
             </ol>
 
             <div className="solicitud-resumen">
-                <div><span>Cargo</span><strong>{solicitud.concepto}</strong></div>
+                <div><span>Deuda vencida hoy</span><strong className="numero texto-deuda">{dinero(solicitud.deuda_actual)}</strong></div>
+                <div><span>Su expensa mensual</span><strong className="numero">{dinero(expensa)}</strong></div>
                 <div><span>Motivo de la solicitud</span><strong>{solicitud.motivo}</strong></div>
             </div>
 
             <div className="row g-3">
-                <Campo etiqueta="Cuotas" requerido ancho="col-sm-4" ayuda="Sin intereses.">
-                    <input name="cuotas" type="number" min="1" max="60" className="form-control" value={plan.cuotas} onChange={cambiar} />
+                <Campo etiqueta="Cuota del plan (Bs por mes)" requerido ancho="col-sm-4" ayuda="Lo que paga de más cada mes. Sin intereses.">
+                    <input name="cuota_mensual" type="number" min="1" step="0.01" className="form-control" value={plan.cuota_mensual} onChange={cambiar} />
                 </Campo>
                 <Campo etiqueta="Vence la primera cuota" requerido ancho="col-sm-4" ayuda="Las siguientes, cada mes.">
                     <input name="fecha_primera_cuota" type="date" className="form-control" value={plan.fecha_primera_cuota} onChange={cambiar} />
@@ -80,29 +95,39 @@ export default function ModalAprobarPlan({ solicitud, onCerrar, onAprobar }) {
                     <div className="plan-cifras">
                         <div>
                             <span>Pasa al plan</span>
-                            <strong className="numero">{dinero(vista.monto)}</strong>
-                            <small>Lo que le faltaba pagar{Number(solicitud.pagado) > 0 && <> (lo abonado, {dinero(solicitud.pagado)}, no se toca)</>}</small>
+                            <strong className="numero">{dinero(vista.deuda)}</strong>
+                            <small>{cantidad(vista.cargos.length, 'cargo vencido', 'cargos vencidos')} (lo abonado no se toca)</small>
                         </div>
                         <div>
-                            <span>Cuotas</span>
-                            <strong className="numero">{vista.cuotas.length}</strong>
-                            <small>Una por mes, sin intereses</small>
+                            <span>Pagará cada mes</span>
+                            <strong className="numero">{dinero(expensa + Number(vista.cuota_mensual))}</strong>
+                            <small>Expensa {dinero(expensa)} + plan {dinero(vista.cuota_mensual)}</small>
                         </div>
                         <div>
                             <span>Termina de pagar</span>
-                            <strong className="numero">{formatoFecha(vista.cuotas[vista.cuotas.length - 1].vencimiento)}</strong>
-                            <small>Vencimiento de la última cuota</small>
+                            <strong className="numero">{formatoFecha(ultima.vencimiento)}</strong>
+                            <small>{cantidad(vista.cuotas.length, 'cuota', 'cuotas')}{Number(ultima.monto) !== Number(vista.cuota_mensual) && ' (la última de ' + dinero(ultima.monto) + ')'}</small>
                         </div>
                     </div>
 
-                    <h6 className="mt-3">Cuotas de {solicitud.propietario}</h6>
+                    <h6 className="mt-3">Cargos vencidos que pasan al plan</h6>
+                    <ul className="plan-cargos">
+                        {vista.cargos.map((c) => (
+                            <li key={c.id_cargo}>
+                                <span className="flex-grow-1">{c.concepto} <span className="secundario">{mesAbreviado(c.periodo)} · venció el {formatoFecha(c.vencimiento)}</span></span>
+                                <b className="numero">{dinero(c.saldo)}</b>
+                            </li>
+                        ))}
+                    </ul>
+
+                    <h6 className="mt-3">Cuotas del plan</h6>
                     <ul className="plan-cuotas">
                         {vista.cuotas.map((c) => (
                             <li key={c.numero}><span>{c.numero} de {vista.cuotas.length}</span><span>{formatoFecha(c.vencimiento)}</span><b className="numero">{dinero(c.monto)}</b></li>
                         ))}
                     </ul>
                     <Nota tono="info">
-                        Las cuotas quedan como cargos a nombre de {solicitud.propietario} y se cobran como cualquier otro cargo.
+                        Las cuotas quedan como cargos a nombre de {solicitud.propietario} y se cobran como cualquier otro cargo, junto con su expensa.
                         Nadie más paga su parte.
                     </Nota>
                 </div>

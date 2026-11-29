@@ -6,7 +6,7 @@ const objDao = new dao();
 
 const SQL_CARGOS = "SELECT c.id_cargo, c.id_departamento, d.numero AS departamento, c.concepto, "
     + "TO_CHAR(c.periodo, 'YYYY-MM') AS periodo, TO_CHAR(c.vencimiento, 'YYYY-MM-DD') AS vencimiento, "
-    + 'c.monto, c.pagado, c.saldo, c.estado, c.en_plan, c.tipo, c.id_cuota_extraordinaria, c.id_responsable, '
+    + 'c.monto, c.pagado, c.saldo, c.estado, c.en_plan, c.tipo, c.id_cuota_extraordinaria, c.id_plan_pago, c.id_responsable, '
     + 'p.nombre AS responsable FROM v_cargo c '
     + 'JOIN departamento d ON d.id_departamento = c.id_departamento '
     + 'LEFT JOIN persona p ON p.id_persona = c.id_responsable ';
@@ -14,9 +14,25 @@ const SQL_CARGOS = "SELECT c.id_cargo, c.id_departamento, d.numero AS departamen
 // Condición para que una consulta por id_cargo solo alcance los cargos del condominio ($N = id_condominio)
 const delCondominio = (parametro) => 'id_departamento IN (SELECT id_departamento FROM departamento WHERE id_condominio = ' + parametro + ')';
 
-// Los cargos de una cuota extraordinaria (y de sus planes de pago) no se editan ni se eliminan uno por uno
-const SOLO_CUOTA = 'Este cargo es de una cuota extraordinaria: no se edita ni se elimina. '
-    + 'Si hubo un error, anule la cuota en Cuotas extraordinarias';
+// Los cargos de una cuota extraordinaria, las cuotas de un plan de pagos y los cargos que pasaron a un plan
+// no se editan ni se eliminan uno por uno. Devuelve el motivo, o null si el cargo se puede cambiar.
+function motivoBloqueo(cargo) {
+    if (cargo.tipo === 'cuota_extraordinaria') {
+        return 'Este cargo es de una cuota extraordinaria: no se edita ni se elimina. Si hubo un error, anule la cuota en Cuotas extraordinarias';
+    }
+    if (cargo.tipo === 'cuota_plan_pago') {
+        return 'Este cargo es una cuota de un plan de pagos: no se edita ni se elimina';
+    }
+    if (Number(cargo.en_plan) > 0) {
+        return 'Este cargo pasó a un plan de pagos: no se edita ni se elimina';
+    }
+    return null;
+}
+
+// Bloquea el departamento del cargo ($1) hasta el final de la transacción. Es el mismo bloqueo que la
+// aprobación de un plan de pagos: así el cargo no pasa a un plan mientras se revisa y se cambia.
+const SQL_BLOQUEAR_DEPARTAMENTO = 'SELECT 1 FROM departamento WHERE id_departamento = '
+    + '(SELECT id_departamento FROM cargo WHERE id_cargo = $1) AND id_condominio = $2 FOR NO KEY UPDATE';
 
 // 'YYYY-MM' del formulario -> primer día del mes para la columna periodo
 const fechaPeriodo = (periodo) => periodo ? periodo + '-01' : null;
@@ -62,13 +78,14 @@ class cargoModel {
         let sql = 'UPDATE cargo SET concepto = $1, periodo = $2, monto = $3, vencimiento = $4 WHERE id_cargo = $5';
         let params = [data.concepto, fechaPeriodo(data.periodo), data.monto, data.vencimiento, data.id_cargo];
         return objDao.transaccion(async function (t) {
-            let cargo = await t.oneOrNone('SELECT id_departamento, pagado, tipo FROM v_cargo WHERE id_cargo = $1 AND ' + delCondominio('$2'),
+            await t.any(SQL_BLOQUEAR_DEPARTAMENTO, [data.id_cargo, idCondominio]);
+            let cargo = await t.oneOrNone('SELECT id_departamento, pagado, tipo, en_plan FROM v_cargo WHERE id_cargo = $1 AND ' + delCondominio('$2'),
                 [data.id_cargo, idCondominio]);
             if (!cargo) {
                 return;
             }
-            if (cargo.tipo) {
-                throw new Error(SOLO_CUOTA);
+            if (motivoBloqueo(cargo)) {
+                throw new Error(motivoBloqueo(cargo));
             }
             if (Number(data.monto) < Number(cargo.pagado)) {
                 throw new Error('Este cargo ya tiene pagos por Bs ' + cargo.pagado
@@ -83,9 +100,10 @@ class cargoModel {
     EliminarCargo(idCondominio, data) {
         let params = [data.id_cargo, idCondominio];
         return objDao.transaccion(async function (t) {
-            let cargo = await t.oneOrNone('SELECT pagado, tipo FROM v_cargo WHERE id_cargo = $1 AND ' + delCondominio('$2'), params);
-            if (cargo && cargo.tipo) {
-                throw new Error(SOLO_CUOTA);
+            await t.any(SQL_BLOQUEAR_DEPARTAMENTO, params);
+            let cargo = await t.oneOrNone('SELECT pagado, tipo, en_plan FROM v_cargo WHERE id_cargo = $1 AND ' + delCondominio('$2'), params);
+            if (cargo && motivoBloqueo(cargo)) {
+                throw new Error(motivoBloqueo(cargo));
             }
             if (cargo && Number(cargo.pagado) > 0) {
                 throw new Error('No se puede eliminar un cargo que ya tiene pagos aplicados. Anule primero esos pagos');
@@ -98,6 +116,9 @@ class cargoModel {
     GenerarExpensas(idCondominio, data) {
         return objDao.transaccion(async function (t) {
             let creados = await generarExpensas(t, idCondominio, data.periodo, data.dia_vencimiento);
+            // aplicar() bloquea cada departamento: siempre en el mismo orden (por id), como la emisión y la
+            // anulación de una cuota, para que dos de estas operaciones a la vez no se esperen en círculo
+            creados.sort((a, b) => a.id_departamento - b.id_departamento);
             for (let fila of creados) {
                 await aplicar(t, fila.id_departamento);
             }

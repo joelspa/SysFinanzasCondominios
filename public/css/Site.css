@@ -1278,6 +1278,7 @@ li.anulado {
     margin-bottom: 1rem;
     border-bottom: 1px solid var(--borde);
     overflow-x: auto;
+    overflow-y: hidden;   /* cada pestaña baja 1px sobre el borde: sin esto aparece una barra de desplazamiento vertical */
 }
 
 .pestana {
@@ -3619,6 +3620,26 @@ a.enlace-etiqueta:hover {
     color: var(--texto-3);
 }
 
+.plan-cargos {
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0;
+    font-size: 0.85rem;
+}
+
+.plan-cargos li {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid var(--borde-suave);
+}
+
+.plan-cargos li .secundario {
+    display: inline;
+    margin-left: 0.35rem;
+}
+
 .plan-cuotas {
     display: flex;
     flex-wrap: wrap;
@@ -3753,6 +3774,10 @@ a.enlace-etiqueta:hover {
     border-left: 4px solid var(--critico);
 }
 
+.plan-tarjeta.atrasado {
+    background: #fff7f5;
+}
+
 .plan-titulo {
     display: flex;
     align-items: center;
@@ -3770,4 +3795,37 @@ a.enlace-etiqueta:hover {
 .plan-detalle {
     font-size: 0.8rem;
     color: var(--texto-3);
+}
+
+/* ===== Resumen ejecutivo ===== */
+.lista-avisos li small {
+    display: block;
+}
+
+.aviso-punto {
+    width: 10px;
+    height: 10px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--eje);
+}
+
+.aviso-critico {
+    background: var(--critico);
+}
+
+.aviso-aviso {
+    background: var(--aviso);
+}
+
+.aviso-info {
+    background: var(--serie);
+}
+
+.medidor-mora {
+    background: #fbe6e6;
+}
+
+.medidor-mora span {
+    background: var(--critico);
 }

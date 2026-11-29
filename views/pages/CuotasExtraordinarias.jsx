@@ -128,7 +128,7 @@ export default function CuotasExtraordinarias({ usuario }) {
                         de {dinero(aCerrar.emitido)}.</p>
                     {Number(aCerrar.en_plan) > 0 && (
                         <Nota tono="info">
-                            Falta cobrar {dinero(aCerrar.en_plan)} en planes de pago: sus cuotas se siguen cobrando
+                            {dinero(aCerrar.en_plan)} pasaron a planes de pago: se siguen cobrando con las cuotas de cada plan
                             aunque la cuota esté cerrada.
                         </Nota>
                     )}

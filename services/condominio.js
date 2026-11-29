@@ -1,6 +1,11 @@
 const dao = require('../models/dao');
 const objDao = new dao();
 
+// Qué condominios ve cada usuario: el administrador, todos; el tesorero, solo los que tiene asignados.
+// Condición para una consulta sobre la tabla condominio con alias c ($1 = rol del usuario, $2 = id_usuario).
+const SQL_PERMITIDO = "($1 = 'admin' OR EXISTS (SELECT 1 FROM usuario_condominio uc "
+    + 'WHERE uc.id_usuario = $2 AND uc.id_condominio = c.id_condominio))';
+
 // Reglas de pertenencia: cada condominio trabaja solo con sus propios departamentos y tipos.
 // Los modelos las llaman antes de guardar, por si la petición trae el id de otro condominio.
 // Un id vacío se deja pasar: si el campo era obligatorio, la base de datos lo rechaza con su mensaje.
@@ -25,4 +30,4 @@ async function validarTipoDepartamento(idCondominio, idTipo) {
     }
 }
 
-module.exports = { validarDepartamento, validarTipoDepartamento };
+module.exports = { SQL_PERMITIDO, validarDepartamento, validarTipoDepartamento };

@@ -148,40 +148,44 @@ export default function Cargos() {
                         titulo="Todavía no hay cobros emitidos"
                         texto="Al empezar cada mes, genere las expensas: se crea un cobro para cada departamento con la cuota de su tipo."
                         accion={{ texto: 'Generar expensas', onClick: () => setGenerando(true) }} />}
-                    {filtrados.map((cargo) => (
-                        <tr key={cargo.id_cargo}>
-                            <td className="text-nowrap">{mesAbreviado(cargo.periodo)}</td>
-                            <td><a className="etiqueta enlace-etiqueta" href={enlaceFicha(cargo.id_departamento)}>{cargo.departamento}</a></td>
-                            <td className="celda-concepto">
-                                {cargo.concepto}
-                                <span className="secundario">
-                                    {cargo.tipo && <a className="etiqueta etiqueta-cuota" href={cargo.tipo === 'cuota_extraordinaria' ? '/cuota' : '/plan-pago'}>
-                                        {{ cuota_extraordinaria: 'Cuota extraordinaria', cuota_plan_pago: 'Plan de pagos' }[cargo.tipo]}
-                                    </a>}
-                                    Vence {formatoFecha(cargo.vencimiento)}
-                                </span>
-                            </td>
-                            <td>{cargo.responsable || <span className="text-body-tertiary">Sin responsable</span>}</td>
-                            <td className="text-end numero">{dinero(cargo.monto)}</td>
-                            <td className="columna-progreso">
-                                <BarraProgreso valor={Number(cargo.pagado)} total={Number(cargo.monto)} />
-                                <span className="secundario numero">{dinero(cargo.pagado)}</span>
-                            </td>
-                            <td className={'text-end numero fw-semibold' + (Number(cargo.saldo) > 0 ? ' texto-deuda' : '')}>{dinero(cargo.saldo)}</td>
-                            <td><Estado valor={cargo.estado} /></td>
-                            {/* Con saldo se ofrece cobrar; si ya está pagado, ver la ficha del departamento */}
-                            {/* Los cargos de una cuota extraordinaria no se editan ni se eliminan: se anula la cuota entera */}
-                            <Acciones onEditar={cargo.tipo ? undefined : () => crud.abrirFormulario(cargo)}
-                                onEliminar={cargo.tipo ? undefined : () => crud.confirmarEliminar(cargo)}>
-                                {Number(cargo.saldo) > 0 && cargo.tipo === 'cuota_extraordinaria' && (
-                                    <BotonIcono icono="plan" titulo="No puede pagar de una vez: solicitar plan de pagos" href={'/plan-pago?solicitar=' + cargo.id_cargo} />
-                                )}
-                                {Number(cargo.saldo) > 0
-                                    ? <BotonIcono icono="ingresos" titulo="Cobrar a este departamento" href={enlaceCobro(cargo.id_departamento)} />
-                                    : <BotonIcono icono="ficha" titulo="Ver ficha del departamento" href={enlaceFicha(cargo.id_departamento)} />}
-                            </Acciones>
-                        </tr>
-                    ))}
+                    {filtrados.map((cargo) => {
+                        // Los cargos de una cuota, las cuotas de un plan y lo que pasó a un plan no se editan ni se eliminan
+                        let fijo = cargo.tipo || Number(cargo.en_plan) > 0;
+                        return (
+                            <tr key={cargo.id_cargo}>
+                                <td className="text-nowrap">{mesAbreviado(cargo.periodo)}</td>
+                                <td><a className="etiqueta enlace-etiqueta" href={enlaceFicha(cargo.id_departamento)}>{cargo.departamento}</a></td>
+                                <td className="celda-concepto">
+                                    {cargo.concepto}
+                                    <span className="secundario">
+                                        {cargo.tipo && <a className="etiqueta etiqueta-cuota" href={cargo.tipo === 'cuota_extraordinaria' ? '/cuota' : '/plan-pago'}>
+                                            {{ cuota_extraordinaria: 'Cuota extraordinaria', cuota_plan_pago: 'Plan de pagos' }[cargo.tipo]}
+                                        </a>}
+                                        Vence {formatoFecha(cargo.vencimiento)}
+                                    </span>
+                                </td>
+                                <td>{cargo.responsable || <span className="text-body-tertiary">Sin responsable</span>}</td>
+                                <td className="text-end numero">{dinero(cargo.monto)}</td>
+                                <td className="columna-progreso">
+                                    <BarraProgreso valor={Number(cargo.pagado) + Number(cargo.en_plan)} total={Number(cargo.monto)} />
+                                    <span className="secundario numero">{dinero(cargo.pagado)}</span>
+                                </td>
+                                <td className={'text-end numero fw-semibold' + (Number(cargo.saldo) > 0 ? ' texto-deuda' : '')}>{dinero(cargo.saldo)}</td>
+                                <td><Estado valor={cargo.estado} /></td>
+                                {/* Con saldo se ofrece cobrar; si ya está pagado, ver la ficha del departamento */}
+                                {/* Con deuda vencida se ofrece pedir un plan de pagos para todo lo atrasado */}
+                                <Acciones onEditar={fijo ? undefined : () => crud.abrirFormulario(cargo)}
+                                    onEliminar={fijo ? undefined : () => crud.confirmarEliminar(cargo)}>
+                                    {cargo.estado === 'vencido' && cargo.tipo !== 'cuota_plan_pago' && (
+                                        <BotonIcono icono="plan" titulo="Deuda vencida: solicitar plan de pagos" href={'/plan-pago?departamento=' + cargo.id_departamento} />
+                                    )}
+                                    {Number(cargo.saldo) > 0
+                                        ? <BotonIcono icono="ingresos" titulo="Cobrar a este departamento" href={enlaceCobro(cargo.id_departamento)} />
+                                        : <BotonIcono icono="ficha" titulo="Ver ficha del departamento" href={enlaceFicha(cargo.id_departamento)} />}
+                                </Acciones>
+                            </tr>
+                        );
+                    })}
                 </tbody>
             </PanelTabla>
 

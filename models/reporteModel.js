@@ -15,7 +15,8 @@ const SQL_EGRESOS = "SELECT e.id_egreso, e.numero, TO_CHAR(e.fecha, 'YYYY-MM-DD'
     + 'JOIN tipo_egreso t ON t.id_tipo_egreso = e.id_tipo_egreso WHERE ' + DEL_MES + ' ORDER BY e.fecha, e.numero';
 
 // Cobranza de los cargos emitidos para ese mes ($2 = primer día del mes). Los de una cuota anulada no cuentan.
-const SQL_COBRANZA = 'SELECT COUNT(*)::int AS cargos, COALESCE(SUM(c.monto), 0) AS emitido, COALESCE(SUM(c.pagado), 0) AS cobrado, '
+// Lo que pasó a un plan de pagos no se cuenta en el cargo original: se cobra en las cuotas del plan.
+const SQL_COBRANZA = 'SELECT COUNT(*)::int AS cargos, COALESCE(SUM(c.monto - c.en_plan), 0) AS emitido, COALESCE(SUM(c.pagado), 0) AS cobrado, '
     + 'COALESCE(SUM(c.saldo), 0) AS pendiente FROM v_cargo c JOIN departamento d ON d.id_departamento = c.id_departamento '
     + "WHERE d.id_condominio = $1 AND c.periodo = $2 AND c.estado <> 'anulado'";
 

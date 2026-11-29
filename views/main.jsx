@@ -28,10 +28,12 @@ import ReporteMensual from './pages/ReporteMensual';
 import AvisosCobranza from './pages/AvisosCobranza';
 import Configuracion from './pages/Configuracion';
 import Usuarios from './pages/Usuarios';
+import ResumenEjecutivo from './pages/ResumenEjecutivo';
 
 // Express entrega esta misma app en cada ruta (routers/indexRouter.js); aquí se elige qué página mostrar
 const paginas = {
     '/': Inicio,
+    '/resumen': ResumenEjecutivo,
     '/condominio': Condominios,
     '/ayuda': CentroAyuda,
     '/persona': Personas,

@@ -52,9 +52,11 @@ export default function FichaDepartamento() {
         return <Cargando texto="Cargando la ficha..." error={ficha.error} />;
     }
 
-    const { Departamento: departamento, Cargos: cargos, Pagos: pagos, Residentes: residentes, Traspasos: traspasos } = ficha.datos;
+    const { Departamento: departamento, Cargos: cargos, Pagos: pagos, Residentes: residentes, Traspasos: traspasos, Planes: planes } = ficha.datos;
     const pagosRegistrados = pagos.filter((p) => p.estado === 'registrado');
     const vencidos = cargos.filter((c) => c.estado === 'vencido');
+    // Con deuda vencida y sin un plan activo puede pedir pagarla en cuotas
+    const puedePedirPlan = planes.length === 0 && vencidos.length > 0 && !!departamento.propietario;
     const deudores = deudaPorResponsable(cargos);
 
     return (
@@ -78,6 +80,11 @@ export default function FichaDepartamento() {
                     <button className="btn btn-light" onClick={() => window.print()}>
                         <Icono nombre="imprimir" tamano={16} /> Imprimir
                     </button>
+                    {puedePedirPlan && (
+                        <a className="btn btn-outline-primary" href={'/plan-pago?departamento=' + departamento.id_departamento}>
+                            <Icono nombre="plan" tamano={16} /> Plan de pagos
+                        </a>
+                    )}
                     <button className="btn btn-outline-primary" data-guia="traspasar" onClick={() => setTraspasando(true)} disabled={datosTraspaso.cargando}>
                         <Icono nombre="traspaso" tamano={16} /> Traspasar propiedad
                     </button>
@@ -101,7 +108,7 @@ export default function FichaDepartamento() {
                 }
             ]} />
 
-            <PlanesDepartamento planes={ficha.datos.Planes} />
+            <PlanesDepartamento planes={planes} />
 
             <div className="no-imprimir">
                 <Pestanas activa={pestana} onCambiar={setPestana} pestanas={[

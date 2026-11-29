@@ -1,9 +1,5 @@
-import { useState } from 'react';
 import useDatos from '../hooks/useDatos';
-import { parametro } from '../ruta';
 import Icono from '../components/Icono';
-import Pestanas from '../components/Pestanas';
-import PanelGeneral from '../secciones/PanelGeneral';
 import Estado from '../components/Estado';
 import Indicador from '../components/Indicador';
 import Cargando from '../components/Cargando';
@@ -52,32 +48,9 @@ function ultimosMovimientos(ingresos, egresos, cantidad) {
     return lista.sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, cantidad);
 }
 
-// Inicio: el panel del condominio en el que se trabaja y, si el usuario tiene más de uno, el panel
-// general con todos sus condominios (se elige con las pestañas; /?vista=general abre el general)
+// Panel principal del condominio en el que se trabaja: indicadores calculados con los datos de cargos,
+// ingresos, gastos y departamentos. El resumen de todos los condominios está en Resumen ejecutivo.
 export default function Inicio({ usuario }) {
-    const varios = usuario.condominios.length > 1;
-    const [vista, setVista] = useState(varios && parametro('vista') === 'general' ? 'general' : 'condominio');
-    const actual = usuario.condominios.find((c) => c.id_condominio === usuario.id_condominio);
-
-    function cambiarVista(clave) {
-        setVista(clave);
-        window.history.replaceState(null, '', clave === 'general' ? '/?vista=general' : '/');
-    }
-
-    const pestanas = varios && (
-        <Pestanas activa={vista} onCambiar={cambiarVista} pestanas={[
-            { clave: 'condominio', texto: actual ? actual.nombre : 'Este condominio' },
-            { clave: 'general', texto: 'Todos los condominios', contador: usuario.condominios.length }
-        ]} />
-    );
-    return vista === 'general'
-        ? <PanelGeneral usuario={usuario} pestanas={pestanas} />
-        : <PanelCondominio usuario={usuario} pestanas={pestanas} />;
-}
-
-// Panel del condominio en el que se trabaja: indicadores calculados con los datos de cargos, ingresos,
-// gastos y departamentos
-function PanelCondominio({ usuario, pestanas }) {
     const cargos = useDatos('/api/cargo/obtenerCargos', { Cargos: [], Departamentos: [] });
     const ingresos = useDatos('/api/ingreso/obtenerIngresos', { Ingresos: [], Departamentos: [], Tipos: [], Pendientes: [] });
     const egresos = useDatos('/api/egreso/obtenerEgresos', { Egresos: [], Tipos: [], Caja: {} });
@@ -153,11 +126,13 @@ function PanelCondominio({ usuario, pestanas }) {
                     <p>Resumen financiero del condominio al {formatoFecha(hoy())}.</p>
                 </div>
                 <div className="encabezado-acciones">
+                    {usuario.condominios.length > 1 && (
+                        <a className="btn btn-light" href="/resumen"><Icono nombre="grafico" tamano={16} /> Todos los condominios</a>
+                    )}
                     <a className="btn btn-outline-primary" href="/egreso"><Icono nombre="gastos" tamano={16} /> Registrar gasto</a>
                     <a className="btn btn-primary" href="/ingreso"><Icono nombre="mas" tamano={16} /> Registrar pago</a>
                 </div>
             </div>
-            {pestanas}
 
             <PrimerosPasos usuario={usuario} tipos={departamentos.datos.Tipos} departamentos={listaDepartamentos}
                 cargos={listaCargos} ingresos={ingresos.datos.Ingresos} />

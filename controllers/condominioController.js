@@ -22,10 +22,6 @@ module.exports = {
     obtenerCondominios: (req, res) => {
         responder(res, objCondominioModel.ObtenerResumen(req.usuario));
     },
-    // Panel general del inicio: los indicadores de todos los condominios que puede ver el usuario
-    obtenerPanelGeneral: (req, res) => {
-        responder(res, objCondominioModel.ObtenerPanelGeneral(req.usuario));
-    },
     crearCondominio: (req, res) => {
         let data = leerCampos(req.body, CAMPOS_NUEVO);
         if (!esDiaVencimiento(Number(data.dia_vencimiento))) {

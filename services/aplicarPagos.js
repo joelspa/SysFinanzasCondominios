@@ -17,6 +17,10 @@ const SQL_APLICAR = 'INSERT INTO ingreso_cargo (id_ingreso, id_cargo, monto) VAL
     + 'ON CONFLICT (id_ingreso, id_cargo) DO UPDATE SET monto = ingreso_cargo.monto + EXCLUDED.monto';
 
 async function aplicar(t, idDepartamento) {
+    // Bloquea el departamento hasta que termine la transacción: si a la vez se aprueba su plan de pagos o
+    // se aplica otro pago, esperan y después ven los saldos ya actualizados (nadie cubre dos veces lo mismo).
+    // FOR NO KEY UPDATE no frena los INSERT de cargos o pagos que apuntan al departamento.
+    await t.one('SELECT id_departamento FROM departamento WHERE id_departamento = $1 FOR NO KEY UPDATE', [idDepartamento]);
     let pagos = await t.any('SELECT id_ingreso, a_favor FROM v_ingreso WHERE id_departamento = $1 AND a_favor > 0 '
         + 'ORDER BY fecha, id_ingreso', [idDepartamento]);
     let cargos = await t.any('SELECT id_cargo, saldo FROM v_cargo WHERE id_departamento = $1 AND saldo > 0 '

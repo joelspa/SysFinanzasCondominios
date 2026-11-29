@@ -1,11 +1,11 @@
 // Carga datos de prueba para ver el sistema funcionando: tres condominios con departamentos, propietarios
-// y seis meses de historia (expensas, pagos puntuales, atrasados y parciales, alquileres de áreas comunes,
-// gastos, depósitos al banco, una cuota extraordinaria con un plan de pagos y otra ya cerrada).
-// Los pagos, gastos y cuotas se registran con los mismos modelos que usa la aplicación: así se aplican
-// igual que si se cargaran desde las pantallas (recibos correlativos, pagos a las deudas más antiguas, etc.).
-// Los datos salen siempre iguales (los números "al azar" usan una semilla fija).
-// Se ejecuta UNA vez, sobre una base recién creada con schema.sql (y después de npm run demo, para que
-// el tesorero de prueba también vea dos de los condominios).
+// y un año de historia (expensas, pagos puntuales, atrasados y parciales, multas, alquileres de áreas
+// comunes, gastos, depósitos al banco, un traspaso, cuotas extraordinarias y planes de pago).
+// Los pagos, gastos, cuotas y planes se registran con los mismos modelos que usa la aplicación: así se
+// aplican igual que si se cargaran desde las pantallas (recibos correlativos, pagos a las deudas más
+// antiguas, etc.). Los datos salen siempre iguales (los números "al azar" usan una semilla fija).
+// Se ejecuta UNA vez (después de npm run demo, para que el tesorero de prueba también vea dos de los
+// condominios). Los condominios que ya tenga la base no se tocan.
 // Uso: npm run datos
 const fs = require('fs');
 const path = require('path');
@@ -24,10 +24,13 @@ const egresoModel = new (require('../models/egresoModel'))();
 const cajaModel = new (require('../models/cajaModel'))();
 const cuotaModel = new (require('../models/cuotaModel'))();
 const planPagoModel = new (require('../models/planPagoModel'))();
+const traspasoModel = new (require('../models/traspasoModel'))();
 
 const HOY = hoy();
 const MES_ACTUAL = HOY.slice(0, 7);
-const MESES = [5, 4, 3, 2, 1, 0].map((n) => sumarMeses(MES_ACTUAL, -n));   // los últimos 6 meses
+const CANTIDAD_MESES = 12;
+const MESES = Array.from({ length: CANTIDAD_MESES }, (x, i) => sumarMeses(MES_ACTUAL, i - CANTIDAD_MESES + 1));   // del más antiguo al actual
+const hace = (n) => sumarMeses(MES_ACTUAL, -n);   // el mes de hace n meses ('YYYY-MM')
 const NOMBRES_MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 // ===== Números "al azar" que siempre salen iguales (semilla fija) =====
@@ -46,8 +49,10 @@ const fecha = (periodo, dia) => periodo + '-' + String(Math.min(dia, diasDelMes(
 const nombreMes = (periodo) => NOMBRES_MES[Number(periodo.slice(5, 7)) - 1] + ' ' + periodo.slice(0, 4);
 
 // ===== Datos de los condominios =====
-// perfil de pago de cada departamento: puntual, tarde, moroso (dejó de pagar hace 3 meses), parcial
-// (paga la mitad), adelantado (pagó 3 meses juntos al principio). sinDueno: todavía no tiene propietario.
+// departamentos: [número, piso, tipo (posición en tipos), m², perfil de pago]
+// perfil: puntual, tarde, moroso (dejó de pagar hace 3 meses), parcial (paga la mitad), adelantado (pagó
+// 3 meses juntos al principio). sinDueno: todavía no tiene propietario.
+// planes: planes de pago que se aprueban { numero, hace (mes), dia, cuota (Bs de más por mes), atrasado (no pagó este mes) }
 const CONDOMINIOS = [
     {
         nombre: 'Torres del Sol', direccion: 'Av. Banzer, 4.º anillo, Santa Cruz de la Sierra', nit: '1029384021',
@@ -59,6 +64,8 @@ const CONDOMINIOS = [
             ['301', 3, 0, 55, 'puntual'], ['302', 3, 2, 110, 'puntual'], ['303', 3, 1, 81, 'parcial'],
             ['401', 4, 2, 112, 'puntual'], ['402', 4, 1, 80, 'tarde'], ['403', 4, 0, 57, 'puntual']
         ],
+        planes: [{ numero: '203', hace: 1, dia: 26, cuota: 310, motivo: 'Estuvo sin trabajo dos meses y pide pagar lo atrasado en cuotas' }],
+        multas: [['303', 6, 'Multa por ruidos molestos', 150]],
         alquiler: { concepto: 'Alquiler del salón de eventos', monto: [250, 400], cantidad: [1, 3] },
         gastos: [
             ['Sueldos', 'Sueldo del portero', 'Mario Quispe', 2600, 28, 'transferencia'],
@@ -69,7 +76,8 @@ const CONDOMINIOS = [
             ['Mantenimiento', 'Mantenimiento mensual del ascensor', 'Ascensores del Oriente', 520, 15, 'transferencia'],
             ['Administrativos', 'Artículos de limpieza', 'Supermercado Hipermaxi', 160, 8, 'efectivo']
         ],
-        extras: [[2, 'Reparaciones', 'Cambio de cerradura de la puerta principal', 'Cerrajería Rivero', 480, 'efectivo']]
+        extras: [[8, 'Reparaciones', 'Reparación del portón eléctrico', 'Automatismos Santa Cruz', 950, 'transferencia'],
+            [2, 'Reparaciones', 'Cambio de cerradura de la puerta principal', 'Cerrajería Rivero', 480, 'efectivo']]
     },
     {
         nombre: 'Residencial Los Pinos', direccion: 'Calle Los Pinos 230, Equipetrol, Santa Cruz de la Sierra', nit: '2038475012',
@@ -78,8 +86,10 @@ const CONDOMINIOS = [
         departamentos: [
             ['C-01', 1, 0, 120, 'puntual'], ['C-02', 1, 1, 160, 'puntual'], ['C-03', 1, 1, 158, 'tarde'],
             ['C-04', 1, 2, 240, 'puntual'], ['C-05', 1, 0, 118, 'moroso'], ['C-06', 1, 1, 162, 'puntual'],
-            ['C-07', 1, 0, 121, 'parcial'], ['C-08', 1, 2, 250, 'puntual']
+            ['C-07', 1, 1, 121, 'parcial'], ['C-08', 1, 2, 250, 'puntual']
         ],
+        planes: [{ numero: 'C-07', hace: 6, dia: 12, cuota: 300, atrasado: true, motivo: 'Pagó solo la mitad varios meses por una enfermedad en la familia' }],
+        multas: [['C-03', 2, 'Multa por mascota sin correa en áreas comunes', 100]],
         alquiler: { concepto: 'Alquiler de la churrasquera', monto: [150, 200], cantidad: [1, 2] },
         gastos: [
             ['Sueldos', 'Servicio de seguridad', 'Seguridad Integral SRL', 3000, 27, 'transferencia'],
@@ -99,6 +109,8 @@ const CONDOMINIOS = [
             ['1A', 1, 0, 38, 'puntual'], ['1B', 1, 1, 64, 'tarde'], ['2A', 2, 0, 38, 'puntual'],
             ['2B', 2, 1, 65, 'moroso'], ['3A', 3, 0, 39, 'puntual'], ['3B', 3, 1, 66, 'sinDueno']
         ],
+        planes: [],
+        multas: [],
         alquiler: null,
         gastos: [
             ['Sueldos', 'Limpieza de áreas comunes', 'Juana Mamani', 900, 28, 'transferencia'],
@@ -113,8 +125,21 @@ const NOMBRES = ['Carlos', 'María', 'Jorge', 'Ana', 'Luis', 'Patricia', 'Fernan
     'Claudia', 'Rodrigo', 'Silvia', 'Daniel', 'Carla', 'Álvaro', 'Lucía', 'Sergio', 'Paola', 'Javier', 'Mónica', 'Hugo', 'Andrea', 'Diego'];
 const APELLIDOS = ['Gutiérrez', 'Rojas', 'Vargas', 'Suárez', 'Mendoza', 'Flores', 'Justiniano', 'Áñez', 'Rivero', 'Paz', 'Montaño',
     'Salvatierra', 'Cuéllar', 'Antelo', 'Saucedo', 'Pinto', 'Velasco', 'Soliz', 'Arteaga', 'Ortiz'];
-const SIN_TILDES = (texto) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const METODOS = ['efectivo', 'efectivo', 'transferencia', 'transferencia', 'QR'];
+
+// 'María Áñez Paz' -> 'maria.anez@example.com' (se quitan las tildes y la ñ)
+function correoDe(nombre) {
+    let partes = nombre.normalize('NFD').replace(/[^a-zA-Z ]/g, '').toLowerCase().split(' ');
+    return partes[0] + '.' + partes[1] + '@example.com';
+}
+
+// Registra a una persona nueva con sus datos de contacto
+async function crearPersona(t, nombre) {
+    let documento = String(entre(4000000, 9999999)) + ' SC';
+    let persona = await t.one('INSERT INTO persona (nombre, documento, telefono, correo) VALUES ($1, $2, $3, $4) RETURNING id_persona',
+        [nombre, documento, '7' + entre(1000000, 9999999), correoDe(nombre)]);
+    return { id: persona.id_persona, nombre, documento };
+}
 
 // ===== Estructura: condominio, tipos, departamentos y propietarios (en una transacción) =====
 async function crearEstructura(t, datos, indice) {
@@ -132,19 +157,17 @@ async function crearEstructura(t, datos, indice) {
             + "VALUES ($1, $2, $3, 'activo', $4, $5) RETURNING id_departamento", [id, numero, piso, tipos[tipo].id_tipo_departamento, metros]);
         let dep = { id: id_departamento, numero, perfil, cuota: Number(tipos[tipo].cuota_mensual) };
         if (perfil !== 'sinDueno') {
-            let nombre = NOMBRES[(indice * 9 + i) % NOMBRES.length] + ' ' + elegir(APELLIDOS) + ' ' + elegir(APELLIDOS);
-            let partes = SIN_TILDES(nombre).split(' ');
-            let documento = String(entre(4000000, 9999999)) + ' SC';
-            let persona = await t.one('INSERT INTO persona (nombre, documento, telefono, correo) VALUES ($1, $2, $3, $4) RETURNING id_persona',
-                [nombre, documento, '7' + entre(1000000, 9999999), partes[0] + '.' + partes[1] + '@example.com']);
+            let persona = await crearPersona(t, NOMBRES[(indice * 9 + i) % NOMBRES.length] + ' ' + elegir(APELLIDOS) + ' ' + elegir(APELLIDOS));
             await t.none("INSERT INTO residente (id_departamento, id_persona, tipo_relacion, fecha_inicio) VALUES ($1, $2, 'propietario', $3)",
-                [id_departamento, persona.id_persona, entre(2018, 2025) + '-' + String(entre(1, 12)).padStart(2, '0') + '-01']);
-            dep.propietario = nombre;
-            dep.documento = documento;
+                [id_departamento, persona.id, entre(2018, 2024) + '-' + String(entre(1, 12)).padStart(2, '0') + '-01']);
+            dep.propietario = persona.nombre;
+            dep.documento = persona.documento;
         }
         departamentos.push(dep);
     }
-    return { id, departamentos };
+    // Quien compra un departamento en el traspaso de prueba (Edificio Mirador)
+    let comprador = indice === 2 ? await crearPersona(t, 'Roberto Égüez Salvatierra') : null;
+    return { id, departamentos, comprador };
 }
 
 // ===== Movimientos: se arma la lista de lo que pasó cada día y se ejecuta en orden de fecha =====
@@ -166,6 +189,7 @@ async function cargarMovimientos(datos, condominio, ids) {
     let C = condominio.id;
     let usuario = datos.tesorero && ids.tesorero ? ids.tesorero : ids.admin;
     let { agregar, ejecutar } = agenda();
+    const porNumero = (numero) => condominio.departamentos.find((dep) => dep.numero === numero);
     const pagar = (dep, monto, dia, concepto, extra = {}) => {
         let metodo = elegir(METODOS);
         return ingresoModel.GuardarIngreso(C, {
@@ -177,22 +201,33 @@ async function cargarMovimientos(datos, condominio, ids) {
     };
 
     MESES.forEach((periodo, m) => {
+        let ultimos = CANTIDAD_MESES - m;   // 1 = mes actual, 2 = el anterior...
         // Día 1: se emiten las expensas del mes (y el saldo a favor de quien pagó adelantado se aplica solo)
         agregar(fecha(periodo, 1), 0, () => cargoModel.GenerarExpensas(C, { periodo, dia_vencimiento: datos.dia }));
 
         // Pagos de expensas según el perfil de cada departamento
         for (let dep of condominio.departamentos) {
-            let concepto = 'Expensas de ' + nombreMes(periodo);
             let p = dep.perfil;
-            if (p === 'sinDueno' || (p === 'moroso' && m >= 3) || (p === 'adelantado' && (m === 1 || m === 2))) {
+            let plan = datos.planes.find((x) => x.numero === dep.numero);
+            let concepto = 'Expensas de ' + nombreMes(periodo);
+            if (plan && periodo > hace(plan.hace)) {
+                // Con un plan de pagos: cada mes paga su expensa más la cuota del plan (salvo si está atrasado este mes)
+                if (!(plan.atrasado && ultimos === 1)) {
+                    agregar(fecha(periodo, entre(1, datos.dia)), 1, (d) => pagar(dep, dep.cuota + plan.cuota, d, concepto + ' y cuota del plan de pagos'));
+                }
+                continue;
+            }
+            if (p === 'sinDueno' || (p === 'moroso' && ultimos <= 3) || (p === 'adelantado' && (m === 1 || m === 2))) {
                 continue;
             }
             let dia = p === 'tarde' ? fecha(periodo, datos.dia + entre(4, 16)) : fecha(periodo, entre(1, datos.dia));
             let monto = p === 'parcial' ? Math.round(dep.cuota / 2) : p === 'adelantado' && m === 0 ? dep.cuota * 3 : dep.cuota;
-            if (p === 'adelantado' && m === 0) {
+            if (p === 'parcial') {
+                concepto = 'Pago parcial de expensas de ' + nombreMes(periodo);
+            } else if (p === 'adelantado' && m === 0) {
                 concepto = 'Expensas de ' + nombreMes(periodo) + ' a ' + nombreMes(sumarMeses(periodo, 2)) + ' (adelantado)';
             }
-            agregar(dia, 1, (d) => pagar(dep, monto, d, p === 'parcial' ? 'Pago parcial de expensas de ' + nombreMes(periodo) : concepto));
+            agregar(dia, 1, (d) => pagar(dep, monto, d, concepto));
         }
 
         // Alquileres de áreas comunes a terceros (no pagan deudas de ningún departamento)
@@ -217,8 +252,8 @@ async function cargarMovimientos(datos, condominio, ids) {
                 fecha: d, metodo_pago: metodo, observacion: null
             }));
         }
-        for (let [hace, tipo, concepto, proveedor, monto, metodo] of datos.extras) {
-            if (5 - m === hace) {
+        for (let [mes, tipo, concepto, proveedor, monto, metodo] of datos.extras) {
+            if (periodo === hace(mes)) {
                 agregar(fecha(periodo, 28), 3, (d) => egresoModel.GuardarEgreso(C, {
                     id_usuario: usuario, id_tipo_egreso: ids.tiposGasto[tipo], concepto, proveedor, numero_documento: 'F-' + entre(1000, 99999),
                     monto, fecha: d, metodo_pago: metodo, observacion: null
@@ -237,74 +272,90 @@ async function cargarMovimientos(datos, condominio, ids) {
         });
     });
 
+    // Multas (cargos sueltos), que vencen a los 15 días
+    for (let [numero, mes, concepto, monto] of datos.multas) {
+        agregar(fecha(hace(mes), 12), 2, (d) => cargoModel.GuardarCargo(C, {
+            id_departamento: porNumero(numero).id, concepto, periodo: hace(mes), monto, vencimiento: fecha(hace(mes), 27)
+        }));
+    }
+
+    // Planes de pago: se piden y se aprueban; la primera cuota vence con la expensa del mes siguiente
+    for (let plan of datos.planes) {
+        let dep = porNumero(plan.numero);
+        agregar(fecha(hace(plan.hace), plan.dia), 7, async (d) => {
+            let solicitud = await planPagoModel.Solicitar(C, { id_departamento: dep.id, motivo: plan.motivo, fecha_solicitud: d, id_usuario: usuario });
+            await planPagoModel.Aprobar(C, { id_solicitud: solicitud.id_solicitud, numero_acta: entre(1, 12) + '/' + d.slice(0, 4),
+                cuota_mensual: plan.cuota, fecha_primera_cuota: fecha(hace(plan.hace - 1), datos.dia), id_usuario: ids.admin });
+        });
+    }
+
     if (datos.nombre === 'Torres del Sol') {
-        agregarCuotaConPlan(agregar, condominio, ids, pagar);
+        agregarCuotaEnCurso(agregar, condominio, ids, pagar);
         // Un recibo con el monto mal digitado: se anula y se registra bien
-        let dep = condominio.departamentos[0];
-        agregar(fecha(MESES[3], 26), 5, async (d) => {
-            let malo = await pagar(dep, 45, d, 'Expensas (monto mal digitado)');
+        agregar(fecha(hace(2), 26), 5, async (d) => {
+            let malo = await pagar(porNumero('101'), 45, d, 'Expensas (monto mal digitado)');
             await ingresoModel.AnularIngreso(C, { id_ingreso: malo.id_ingreso, motivo: 'Monto mal digitado: era otro departamento', id_usuario: usuario });
         });
     }
     if (datos.nombre === 'Residencial Los Pinos') {
         agregarCuotaCerrada(agregar, condominio, ids, pagar);
+        // Una solicitud de plan que la asamblea rechazó
+        agregar(fecha(hace(1), 12), 7, async (d) => {
+            let solicitud = await planPagoModel.Solicitar(C, { id_departamento: porNumero('C-05').id,
+                motivo: 'Pide pagar lo atrasado en 12 cuotas', fecha_solicitud: d, id_usuario: usuario });
+            await planPagoModel.Rechazar(C, { id_solicitud: solicitud.id_solicitud, id_usuario: ids.admin,
+                motivo: 'La asamblea pidió que primero abone al menos un mes de lo que debe' });
+        });
         // Un gasto registrado dos veces: se anula
-        agregar(fecha(MESES[4], 9), 5, async (d) => {
+        agregar(fecha(hace(1), 9), 5, async (d) => {
             let gasto = await egresoModel.GuardarEgreso(C, { id_usuario: usuario, id_tipo_egreso: ids.tiposGasto.Mantenimiento,
                 concepto: 'Compra de focos LED', proveedor: 'Ferretería Bolivia', numero_documento: 'F-5531', monto: 240, fecha: d,
                 metodo_pago: 'efectivo', observacion: null });
             await egresoModel.AnularEgreso(C, { id_egreso: gasto.id_egreso, motivo: 'Factura registrada dos veces', id_usuario: usuario });
         });
     }
+    if (datos.nombre === 'Edificio Mirador') {
+        // 1A se vendió: desde ahí paga el nuevo propietario
+        let vendido = porNumero('1A');
+        agregar(fecha(hace(4), 20), 5, async (d) => {
+            await traspasoModel.RealizarTraspaso(C, { id_departamento: vendido.id, id_propietario_nuevo: condominio.comprador.id, fecha: d,
+                observacion: 'Compraventa con minuta ante notario', confirmar_deuda: true, id_usuario: usuario });
+            vendido.propietario = condominio.comprador.nombre;
+            vendido.documento = condominio.comprador.documento;
+        });
+        // 2B dejó de pagar hace 3 meses y pidió un plan: la solicitud espera al administrador
+        agregar(fecha(hace(0), 20), 7, (d) => planPagoModel.Solicitar(C, { id_departamento: porNumero('2B').id,
+            motivo: 'Le redujeron el sueldo y pide pagar lo atrasado en cuotas', fecha_solicitud: d, id_usuario: usuario }));
+    }
     return ejecutar();
 }
 
 // Torres del Sol: cuota extraordinaria en curso de Bs 7.200 (Bs 600 por departamento). Casi todos pagan,
-// 301 dona Bs 100 de más como aporte voluntario, 102 la está pagando con un plan de pagos, 203 (moroso)
-// tiene su solicitud de plan pendiente y 303 todavía no pagó.
-function agregarCuotaConPlan(agregar, condominio, ids, pagar) {
+// 301 dona Bs 100 de más como aporte voluntario, 203 (moroso) la pasa a su plan de pagos y 303 todavía no pagó.
+function agregarCuotaEnCurso(agregar, condominio, ids, pagar) {
     let C = condominio.id;
     let deps = condominio.departamentos;
-    let emision = fecha(MESES[3], 3);
-    let limite = fecha(MESES[4], 25);
+    let emision = fecha(hace(2), 3);
     let cuota = {};
     agregar(emision, 2, async (d) => {
         let montos = repartir(7200, deps.map(() => 1));
         cuota = await cuotaModel.Emitir(C, { motivo: 'Cambio de la bomba de agua', descripcion: 'La bomba principal se quemó; '
             + 'se aprobó el cambio en la asamblea del ' + emision + '.', forma_reparto: 'iguales', monto_total: 7200, fecha_emision: d,
-            fecha_limite: limite, id_usuario: ids.admin, cargos: deps.map((dep, i) => ({ id_departamento: dep.id, monto: montos[i] })) });
+            fecha_limite: fecha(hace(1), 25), id_usuario: ids.admin, cargos: deps.map((dep, i) => ({ id_departamento: dep.id, monto: montos[i] })) });
     });
     const porNumero = (numero) => deps.find((dep) => dep.numero === numero);
     const concepto = 'Cuota extraordinaria: cambio de la bomba de agua';
     // Pagan su parte completa (algunos en dos veces)
-    for (let numero of ['101', '201', '202', '302', '401', '403']) {
-        agregar(fecha(MESES[3], entre(20, 28)), 6, (d) => pagar(porNumero(numero), 600, d, concepto));
+    for (let numero of ['101', '102', '201', '202', '302', '401', '403']) {
+        agregar(fecha(hace(2), entre(20, 28)), 6, (d) => pagar(porNumero(numero), 600, d, concepto));
     }
     for (let numero of ['103', '402']) {
-        agregar(fecha(MESES[3], 27), 6, (d) => pagar(porNumero(numero), 300, d, concepto + ' (1 de 2)'));
-        agregar(fecha(MESES[4], 24), 6, (d) => pagar(porNumero(numero), 300, d, concepto + ' (2 de 2)'));
+        agregar(fecha(hace(2), 27), 6, (d) => pagar(porNumero(numero), 300, d, concepto + ' (1 de 2)'));
+        agregar(fecha(hace(1), 24), 6, (d) => pagar(porNumero(numero), 300, d, concepto + ' (2 de 2)'));
     }
     // 301 paga Bs 700 y dona el excedente a la obra
-    agregar(fecha(MESES[4], 24), 6, (d) => pagar(porNumero('301'), 700, d, concepto,
+    agregar(fecha(hace(1), 24), 6, (d) => pagar(porNumero('301'), 700, d, concepto,
         { destino_excedente: 'aporte_voluntario', id_cuota_aporte: cuota.id_cuota_extraordinaria }));
-    // 102 abona Bs 200 y el resto lo paga con un plan de 4 cuotas
-    let conPlan = porNumero('102');
-    agregar(fecha(MESES[3], 24), 6, (d) => pagar(conPlan, 200, d, concepto + ' (a cuenta)'));
-    agregar(fecha(MESES[4], 5), 7, async (d) => {
-        let cargo = await db.one("SELECT id_cargo FROM cargo WHERE id_departamento = $1 AND tipo = 'cuota_extraordinaria'", [conPlan.id]);
-        let solicitud = await planPagoModel.Solicitar(C, { id_cargo: cargo.id_cargo, motivo: 'Tuvo gastos médicos este mes y pidió pagar en cuotas',
-            fecha_solicitud: d, id_usuario: ids.admin });
-        await planPagoModel.Aprobar(C, { id_solicitud: solicitud.id_solicitud, numero_acta: '07/' + d.slice(0, 4), cuotas: 4,
-            fecha_primera_cuota: fecha(MESES[4], 28), id_usuario: ids.admin });
-    });
-    agregar(fecha(MESES[4], 27), 8, (d) => pagar(conPlan, 100, d, 'Plan de pagos: cuota 1 de 4'));
-    agregar(fecha(MESES[5], 26), 8, (d) => pagar(conPlan, 100, d, 'Plan de pagos: cuota 2 de 4'));
-    // 203 (moroso) no pagó la cuota: su solicitud de plan espera la aprobación del administrador
-    agregar(fecha(MESES[5], 12), 9, async (d) => {
-        let cargo = await db.one("SELECT id_cargo FROM cargo WHERE id_departamento = $1 AND tipo = 'cuota_extraordinaria'", [porNumero('203').id]);
-        await planPagoModel.Solicitar(C, { id_cargo: cargo.id_cargo, motivo: 'Se quedó sin trabajo y pide pagar su parte en cuotas',
-            fecha_solicitud: d, id_usuario: ids.admin });
-    });
 }
 
 // Residencial Los Pinos: cuota de Bs 8.000 por m² para pintar la fachada. Todos se pusieron al día y la
@@ -312,25 +363,37 @@ function agregarCuotaConPlan(agregar, condominio, ids, pagar) {
 function agregarCuotaCerrada(agregar, condominio, ids, pagar) {
     let C = condominio.id;
     let deps = condominio.departamentos;
-    agregar(fecha(MESES[1], 2), 2, async (d) => {
+    agregar(fecha(hace(4), 2), 2, async (d) => {
         let previa = await cuotaModel.Previsualizar(C, { forma_reparto: 'm2', monto: 8000, departamentos: deps.map((dep) => dep.id) });
         await cuotaModel.Emitir(C, { motivo: 'Pintura de la fachada', descripcion: 'Pintura exterior de todas las casas, aprobada en asamblea.',
-            forma_reparto: 'm2', monto_total: 8000, fecha_emision: d, fecha_limite: fecha(MESES[2], 28), id_usuario: ids.admin,
+            forma_reparto: 'm2', monto_total: 8000, fecha_emision: d, fecha_limite: fecha(hace(3), 28), id_usuario: ids.admin,
             cargos: previa.Filas.map((f) => ({ id_departamento: f.id_departamento, monto: f.monto })) });
     });
     for (let dep of deps) {
-        // Paga toda su deuda de ese momento: la cuota y lo que tuviera atrasado
-        agregar(fecha(MESES[2], entre(20, 27)), 6, async (d) => {
-            let { deuda } = await db.one('SELECT deuda FROM v_departamento WHERE id_departamento = $1', [dep.id]);
+        // Paga todo lo que debe hasta ese día: la cuota y lo que tuviera atrasado (las cuotas futuras de un plan, no)
+        agregar(fecha(hace(3), entre(20, 27)), 6, async (d) => {
+            let { deuda } = await db.one('SELECT COALESCE(SUM(saldo), 0) AS deuda FROM v_cargo WHERE id_departamento = $1 AND vencimiento <= $2',
+                [dep.id, fecha(hace(3), 28)]);
             if (Number(deuda) > 0) {
                 await pagar(dep, Number(deuda), d, 'Cuota de pintura de la fachada y saldo pendiente');
             }
         });
     }
-    agregar(fecha(MESES[2], 28), 9, async () => {
+    agregar(fecha(hace(3), 28), 9, async () => {
         let cuota = await db.one("SELECT id_cuota_extraordinaria FROM cuota_extraordinaria WHERE id_condominio = $1", [C]);
         await cuotaModel.Cerrar(C, { id_cuota_extraordinaria: cuota.id_cuota_extraordinaria, id_usuario: ids.admin });
     });
+}
+
+// Busca los tipos de ingreso y de gasto por nombre (los que trae schema.sql)
+async function tiposPorNombre(tabla, columnaId, necesarios) {
+    let filas = await db.any('SELECT ' + columnaId + ' AS id, nombre FROM ' + tabla);
+    let tipos = Object.fromEntries(filas.map((x) => [x.nombre, x.id]));
+    let faltan = necesarios.filter((nombre) => !tipos[nombre]);
+    if (faltan.length > 0) {
+        throw new Error('Faltan los tipos ' + faltan.join(', ') + ' en ' + tabla + ' (los crea schema.sql)');
+    }
+    return tipos;
 }
 
 async function cargar() {
@@ -343,12 +406,10 @@ async function cargar() {
         throw new Error('No hay ningún administrador: ejecute primero npm run demo');
     }
     let tesorero = await db.oneOrNone("SELECT id_usuario FROM usuario WHERE correo = 'tesorero@condominio.com'");
-    let tipos = await db.any('SELECT id_tipo_ingreso, nombre FROM tipo_ingreso');
-    let tiposGasto = await db.any('SELECT id_tipo_egreso, nombre FROM tipo_egreso');
     let ids = {
         admin: admin.id_usuario, tesorero: tesorero ? tesorero.id_usuario : null,
-        tipos: Object.fromEntries(tipos.map((x) => [x.nombre, x.id_tipo_ingreso])),
-        tiposGasto: Object.fromEntries(tiposGasto.map((x) => [x.nombre, x.id_tipo_egreso]))
+        tipos: await tiposPorNombre('tipo_ingreso', 'id_tipo_ingreso', ['Expensas', 'Alquiler de área común']),
+        tiposGasto: await tiposPorNombre('tipo_egreso', 'id_tipo_egreso', ['Servicios', 'Sueldos', 'Mantenimiento', 'Reparaciones', 'Administrativos'])
     };
 
     for (let [i, datos] of CONDOMINIOS.entries()) {
@@ -364,7 +425,7 @@ async function cargar() {
 
 console.log('Cargando datos de prueba (' + MESES[0] + ' a ' + MES_ACTUAL + ')...');
 cargar()
-    .then(() => console.log('Listo. Ingrese como admin@condominio.com y vea Inicio → Todos los condominios.'))
+    .then(() => console.log('Listo. Ingrese como admin@condominio.com y vea el Resumen ejecutivo.'))
     .catch((error) => {
         console.error('No se terminaron de cargar los datos. Error: ' + error.message);
         process.exitCode = 1;

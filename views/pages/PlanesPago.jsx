@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import useCrud from '../hooks/useCrud';
 import { parametro } from '../ruta';
-import { coincide, dinero, formatoFecha, hoy, sumar } from '../formato';
+import { coincide, dinero, formatoFecha, hoy, sumar, cantidad } from '../formato';
+import { enlaceFicha } from '../logica/departamentos';
 import Encabezado from '../components/Encabezado';
 import Alerta from '../components/Alerta';
 import Resumen from '../components/Resumen';
@@ -19,7 +20,15 @@ import Icono from '../components/Icono';
 import ModalAnular from '../secciones/ModalAnular';
 import ModalAprobarPlan from '../secciones/ModalAprobarPlan';
 
-const textoCargo = (c) => c.departamento + ' · ' + c.propietario + ' — Cuota «' + c.cuota + '» — debe ' + dinero(c.saldo);
+const textoDepartamento = (d) => d.numero + ' · ' + d.propietario + ' — debe ' + dinero(d.deuda_vencida) + ' vencido';
+
+// Estado de un plan para la tabla: pagado, atrasado (tiene cuotas vencidas sin pagar) o al día
+function estadoPlan(plan) {
+    if (plan.estado === 'pagado') {
+        return { valor: 'pagado', texto: 'Pagado' };
+    }
+    return plan.cuotas_vencidas > 0 ? { valor: 'vencido', texto: 'Atrasado' } : { valor: 'en_curso', texto: 'Al día' };
+}
 
 // Planes de pago: bandeja de solicitudes (aprobar / rechazar) y planes con lo que lleva pagado.
 //   usuario: aprobar y rechazar son solo del administrador; registrar una solicitud, también del tesorero
@@ -36,25 +45,25 @@ export default function PlanesPago({ usuario }) {
     const esAdmin = usuario.rol === 'admin';
     const { Solicitudes: solicitudes, Planes: planes, Elegibles: elegibles } = crud.datos;
 
-    function nuevaSolicitud(idCargo) {
+    function nuevaSolicitud(idDepartamento) {
         if (elegibles.length === 0) {
-            crud.avisar('warning', 'No hay cargos de cuotas extraordinarias pendientes que puedan pasar a un plan de pagos');
+            crud.avisar('warning', 'Ningún departamento puede pedir un plan de pagos: hace falta tener deuda vencida, sin otro plan activo ni una solicitud pendiente');
             return;
         }
-        let cargo = elegibles.find((c) => c.id_cargo == idCargo) || elegibles[0];
-        setSolicitando({ id_cargo: cargo.id_cargo, motivo: '', fecha_solicitud: hoy(), error: '' });
+        let departamento = elegibles.find((d) => d.id_departamento == idDepartamento) || elegibles[0];
+        setSolicitando({ id_departamento: departamento.id_departamento, motivo: '', fecha_solicitud: hoy() });
     }
 
-    // Desde Cuentas por cobrar se llega con ?solicitar=ID_CARGO
-    const desdeCargo = useRef(parametro('solicitar'));
+    // Desde Cuentas por cobrar o la ficha del departamento se llega con ?departamento=ID
+    const desdeDepartamento = useRef(parametro('departamento'));
     useEffect(() => {
-        if (!crud.cargando && desdeCargo.current) {
-            if (elegibles.some((c) => c.id_cargo == desdeCargo.current)) {
-                nuevaSolicitud(desdeCargo.current);
+        if (!crud.cargando && desdeDepartamento.current) {
+            if (elegibles.some((d) => d.id_departamento == desdeDepartamento.current)) {
+                nuevaSolicitud(desdeDepartamento.current);
             } else {
-                crud.avisar('warning', 'Ese cargo no puede pasar a un plan de pagos: ya tiene una solicitud abierta, no tiene saldo o su cuota no está en curso');
+                crud.avisar('warning', 'Ese departamento no puede pedir un plan de pagos: no tiene deuda vencida, ya tiene un plan activo o una solicitud pendiente');
             }
-            desdeCargo.current = null;
+            desdeDepartamento.current = null;
             window.history.replaceState(null, '', '/plan-pago');
         }
     }, [crud.cargando]);
@@ -71,7 +80,7 @@ export default function PlanesPago({ usuario }) {
 
     async function aprobar(datos) {
         let error = await crud.ejecutar('/api/plan-pago/aprobarSolicitud', datos,
-            (data) => 'Plan de pagos N.º ' + data.id_plan_pago + ' aprobado: se crearon ' + data.cuotas + (data.cuotas === 1 ? ' cuota' : ' cuotas'));
+            (data) => 'Plan de pagos N.º ' + data.id_plan_pago + ' aprobado: se crearon ' + cantidad(data.cuotas, 'cuota', 'cuotas'));
         if (error) {
             return error;
         }
@@ -89,14 +98,15 @@ export default function PlanesPago({ usuario }) {
 
     const pendientes = solicitudes.filter((s) => s.estado === 'pendiente');
     const activos = planes.filter((p) => p.estado === 'activo');
-    const solicitudesFiltradas = solicitudes.filter((s) => coincide(busqueda, s.departamento, s.propietario, s.cuota, s.motivo));
-    const planesFiltrados = planes.filter((p) => coincide(busqueda, p.departamento, p.propietario, p.cuota));
-    const cargoElegido = solicitando ? elegibles.find((c) => c.id_cargo == solicitando.id_cargo) : null;
+    const atrasados = activos.filter((p) => p.cuotas_vencidas > 0);
+    const solicitudesFiltradas = solicitudes.filter((s) => coincide(busqueda, s.departamento, s.propietario, s.motivo));
+    const planesFiltrados = planes.filter((p) => coincide(busqueda, p.departamento, p.propietario));
+    const elegido = solicitando ? elegibles.find((d) => d.id_departamento == solicitando.id_departamento) : null;
 
     return (
         <>
             <Encabezado titulo="Planes de pago"
-                descripcion="Si un propietario no puede pagar de una vez su parte de una cuota, la paga en cuotas mensuales, sin intereses."
+                descripcion="Si un propietario acumuló una deuda grande, la paga en cuotas: cada mes paga su expensa más una cuota fija del plan, sin intereses."
                 textoBoton="Registrar solicitud" onAdicionar={() => nuevaSolicitud()} />
             <Alerta mensaje={crud.mensaje} onCerrar={crud.cerrarMensaje} />
 
@@ -104,8 +114,9 @@ export default function PlanesPago({ usuario }) {
                 { etiqueta: 'Solicitudes pendientes', valor: pendientes.length, tono: pendientes.length > 0 ? 'aviso' : undefined,
                     detalle: esAdmin && pendientes.length > 0 ? 'Esperan su aprobación' : undefined },
                 { etiqueta: 'Planes activos', valor: activos.length, detalle: planes.length + ' en total' },
-                { etiqueta: 'En planes activos', valor: dinero(sumar(activos)) },
-                { etiqueta: 'Falta cobrar', valor: dinero(sumar(activos, 'saldo')), ayuda: 'planPago' }
+                { etiqueta: 'Falta cobrar en planes', valor: dinero(sumar(activos, 'saldo')), ayuda: 'planPago' },
+                { etiqueta: 'Planes atrasados', valor: atrasados.length, tono: atrasados.length > 0 ? 'critico' : undefined,
+                    detalle: atrasados.length > 0 ? 'Tienen cuotas vencidas' : 'Todos al día' }
             ]} />
 
             <Pestanas activa={pestana} onCambiar={setPestana} pestanas={[
@@ -115,29 +126,32 @@ export default function PlanesPago({ usuario }) {
 
             {pestana === 'solicitudes' && (
                 <PanelTabla mostrados={solicitudesFiltradas.length} total={solicitudes.length}
-                    herramientas={<Buscador valor={busqueda} onCambiar={setBusqueda} placeholder="Buscar por departamento, propietario o cuota" />}>
+                    herramientas={<Buscador valor={busqueda} onCambiar={setBusqueda} placeholder="Buscar por departamento o propietario" />}>
                     <thead>
                         <tr>
                             <th>Fecha</th>
                             <th>Propietario</th>
-                            <th>Cuota</th>
-                            <th className="text-end">Debe</th>
+                            <th className="text-end">Deuda vencida</th>
                             <th>Motivo</th>
                             <th>Estado</th>
                             <th className="text-end columna-acciones">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {solicitudesFiltradas.length === 0 && <SinDatos columnas={7} cargando={crud.cargando} filtrado={solicitudes.length > 0}
+                        {solicitudesFiltradas.length === 0 && <SinDatos columnas={6} cargando={crud.cargando} filtrado={solicitudes.length > 0}
                             titulo="No hay solicitudes de plan de pagos"
-                            texto="Cuando un propietario no pueda pagar de una vez su parte de una cuota extraordinaria, registre aquí su solicitud."
+                            texto="Cuando un propietario con deuda atrasada pida pagarla en cuotas, registre aquí su solicitud."
                             accion={{ texto: 'Registrar una solicitud', onClick: () => nuevaSolicitud() }} />}
                         {solicitudesFiltradas.map((s) => (
                             <tr key={s.id_solicitud} className={s.estado === 'pendiente' ? 'fila-pendiente' : ''}>
                                 <td className="text-nowrap">{formatoFecha(s.fecha_solicitud)}<span className="secundario">por {s.registrada_por}</span></td>
-                                <td><span className="etiqueta">{s.departamento}</span> {s.propietario}</td>
-                                <td className="celda-concepto">«{s.cuota}»</td>
-                                <td className="text-end numero fw-semibold">{s.estado === 'pendiente' ? dinero(s.saldo) : '—'}</td>
+                                <td><a className="etiqueta enlace-etiqueta" href={enlaceFicha(s.id_departamento)}>{s.departamento}</a> {s.propietario}</td>
+                                <td className="text-end numero fw-semibold">
+                                    {dinero(s.estado === 'pendiente' ? s.deuda_actual : s.deuda)}
+                                    {s.estado === 'pendiente' && Number(s.deuda_actual) !== Number(s.deuda) && (
+                                        <span className="secundario">Al pedirlo: {dinero(s.deuda)}</span>
+                                    )}
+                                </td>
                                 <td className="celda-motivo">
                                     {s.motivo}
                                     {s.estado === 'rechazada' && <span className="secundario texto-deuda">Rechazada: {s.motivo_rechazo}</span>}
@@ -168,39 +182,47 @@ export default function PlanesPago({ usuario }) {
 
             {pestana === 'planes' && (
                 <PanelTabla mostrados={planesFiltrados.length} total={planes.length}
-                    herramientas={<Buscador valor={busqueda} onCambiar={setBusqueda} placeholder="Buscar por departamento, propietario o cuota" />}>
+                    herramientas={<Buscador valor={busqueda} onCambiar={setBusqueda} placeholder="Buscar por departamento o propietario" />}>
                     <thead>
                         <tr>
                             <th>Plan</th>
                             <th>Propietario</th>
-                            <th className="text-end">Monto</th>
+                            <th className="text-end">Deuda</th>
+                            <th className="text-end">Paga cada mes</th>
                             <th className="columna-progreso">Pagado</th>
                             <th className="text-end">Falta pagar</th>
                             <th>Estado</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {planesFiltrados.length === 0 && <SinDatos columnas={6} cargando={crud.cargando} filtrado={planes.length > 0}
+                        {planesFiltrados.length === 0 && <SinDatos columnas={7} cargando={crud.cargando} filtrado={planes.length > 0}
                             titulo="Todavía no hay planes de pago" texto="Se crean al aprobar una solicitud." />}
-                        {planesFiltrados.map((p) => (
-                            <tr key={p.id_plan_pago}>
-                                <td className="text-nowrap">
-                                    <span className="numero fw-semibold">N.º {p.id_plan_pago}</span>
-                                    <span className="secundario">{formatoFecha(p.fecha)}</span>
-                                </td>
-                                <td>
-                                    <span className="etiqueta">{p.departamento}</span> {p.propietario}
-                                    <span className="secundario">Cuota «{p.cuota}»</span>
-                                </td>
-                                <td className="text-end numero fw-semibold">{dinero(p.monto)}</td>
-                                <td className="columna-progreso">
-                                    <BarraProgreso valor={Number(p.pagado)} total={Number(p.monto)} />
-                                    <span className="secundario numero">{dinero(p.pagado)} · {p.cuotas_pagadas} de {p.cuotas} cuotas</span>
-                                </td>
-                                <td className={'text-end numero fw-semibold' + (Number(p.saldo) > 0 ? ' texto-deuda' : '')}>{dinero(p.saldo)}</td>
-                                <td><Estado valor={p.estado === 'activo' ? 'en_curso' : 'pagado'} texto={p.estado === 'activo' ? 'Activo' : 'Pagado'} /></td>
-                            </tr>
-                        ))}
+                        {planesFiltrados.map((p) => {
+                            let estado = estadoPlan(p);
+                            return (
+                                <tr key={p.id_plan_pago}>
+                                    <td className="text-nowrap">
+                                        <span className="numero fw-semibold">N.º {p.id_plan_pago}</span>
+                                        <span className="secundario">{formatoFecha(p.fecha_primera_cuota)} a {formatoFecha(p.fecha_ultima_cuota)}</span>
+                                    </td>
+                                    <td><a className="etiqueta enlace-etiqueta" href={enlaceFicha(p.id_departamento)}>{p.departamento}</a> {p.propietario}</td>
+                                    <td className="text-end numero">{dinero(p.monto)}</td>
+                                    <td className="text-end numero">
+                                        <span className="fw-semibold">{dinero(Number(p.expensa) + Number(p.cuota_mensual))}</span>
+                                        <span className="secundario">{dinero(p.expensa)} + {dinero(p.cuota_mensual)} del plan</span>
+                                    </td>
+                                    <td className="columna-progreso">
+                                        <BarraProgreso valor={Number(p.pagado)} total={Number(p.monto)} />
+                                        <span className="secundario numero">{dinero(p.pagado)} · {p.cuotas_pagadas} de {p.cuotas} cuotas</span>
+                                    </td>
+                                    <td className={'text-end numero fw-semibold' + (Number(p.saldo) > 0 ? ' texto-deuda' : '')}>{dinero(p.saldo)}</td>
+                                    <td>
+                                        <Estado valor={estado.valor} texto={estado.texto} />
+                                        {p.cuotas_vencidas > 0 && <span className="secundario texto-deuda">{cantidad(p.cuotas_vencidas, 'cuota vencida', 'cuotas vencidas')}</span>}
+                                    </td>
+                                </tr>
+                            );
+                        })}
                     </tbody>
                 </PanelTabla>
             )}
@@ -210,22 +232,23 @@ export default function PlanesPago({ usuario }) {
                     deshabilitado={solicitando.motivo.trim() === ''}
                     descripcion="Queda pendiente: después el administrador la verifica y la aprueba o la rechaza.">
                     <div className="row g-3">
-                        <Campo etiqueta="Cargo que no puede pagar de una vez" requerido>
-                            <select className="form-select" value={solicitando.id_cargo} onChange={(e) => setSolicitando({ ...solicitando, id_cargo: e.target.value })}>
-                                {elegibles.map((c) => <option key={c.id_cargo} value={c.id_cargo}>{textoCargo(c)}</option>)}
+                        <Campo etiqueta="Departamento con deuda vencida" requerido>
+                            <select className="form-select" value={solicitando.id_departamento}
+                                onChange={(e) => setSolicitando({ ...solicitando, id_departamento: e.target.value })}>
+                                {elegibles.map((d) => <option key={d.id_departamento} value={d.id_departamento}>{textoDepartamento(d)}</option>)}
                             </select>
                         </Campo>
-                        {cargoElegido && (
+                        {elegido && (
                             <div className="col-12">
                                 <div className="solicitud-resumen">
-                                    <div><span>Monto del cargo</span><strong className="numero">{dinero(cargoElegido.monto)}</strong></div>
-                                    <div><span>Ya pagó</span><strong className="numero">{dinero(cargoElegido.pagado)}</strong></div>
-                                    <div><span>Pasaría al plan</span><strong className="numero texto-deuda">{dinero(cargoElegido.saldo)}</strong></div>
+                                    <div><span>Deuda vencida</span><strong className="numero texto-deuda">{dinero(elegido.deuda_vencida)}</strong></div>
+                                    <div><span>Cargos atrasados</span><strong className="numero">{elegido.cargos_vencidos}</strong></div>
+                                    <div><span>Su expensa mensual</span><strong className="numero">{dinero(elegido.cuota_mensual)}</strong></div>
                                 </div>
                             </div>
                         )}
                         <Campo etiqueta="Motivo" requerido ancho="col-md-8">
-                            <textarea className="form-control" rows="2" maxLength="300" autoFocus placeholder="Ej. Perdió su empleo y no puede pagar todo este mes"
+                            <textarea className="form-control" rows="2" maxLength="300" autoFocus placeholder="Ej. Estuvo sin trabajo y no pudo pagar varios meses"
                                 value={solicitando.motivo} onChange={(e) => setSolicitando({ ...solicitando, motivo: e.target.value })} />
                         </Campo>
                         <Campo etiqueta="Fecha de la solicitud" requerido ancho="col-md-4">
@@ -234,8 +257,8 @@ export default function PlanesPago({ usuario }) {
                         </Campo>
                         <div className="col-12">
                             <Nota tono="info">
-                                Si se aprueba, lo que le falta pagar se divide en cuotas mensuales sin intereses, a su nombre.
-                                Nadie más paga su parte.
+                                Si se aprueba, toda su deuda vencida pasa al plan. Cada mes sigue pagando su expensa y, además, una cuota
+                                fija del plan, sin intereses, hasta cancelar la deuda. Nadie más paga su parte.
                             </Nota>
                         </div>
                     </div>
@@ -248,7 +271,7 @@ export default function PlanesPago({ usuario }) {
                 <ModalAnular titulo="Rechazar solicitud" etiqueta="Motivo del rechazo" placeholder="Ej. La asamblea no aprobó el plan de pagos"
                     descripcion="La solicitud queda en el historial como rechazada, con su motivo. Se puede registrar otra más adelante."
                     onCerrar={() => setARechazar(null)} onConfirmar={rechazar}>
-                    Solicitud de <b>{aRechazar.propietario}</b> ({aRechazar.departamento}) por {dinero(aRechazar.saldo)} de la cuota «{aRechazar.cuota}».
+                    Solicitud de <b>{aRechazar.propietario}</b> ({aRechazar.departamento}) por una deuda vencida de {dinero(aRechazar.deuda_actual)}.
                 </ModalAnular>
             )}
         </>

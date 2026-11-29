@@ -34,7 +34,7 @@ Requisitos: **Node.js 22.9 o superior** y **PostgreSQL**.
    ```
    npm run demo
    ```
-5. (Opcional) Cargar los datos de prueba, para ver el sistema con seis meses de movimientos:
+5. (Opcional) Cargar los datos de prueba, para ver el sistema con un año de movimientos:
    ```
    npm run datos
    ```
@@ -44,7 +44,7 @@ Requisitos: **Node.js 22.9 o superior** y **PostgreSQL**.
    ```
    y abrir <http://localhost:3000>.
 
-> **¿Ya tenía una base de una versión anterior?** No ejecute `schema.sql`: aplique en orden las migraciones que le falten, por ejemplo `npm run migrar -- database/migracion_fase5.sql`, hasta la fase 11.
+> **¿Ya tenía una base de una versión anterior?** No ejecute `schema.sql`: aplique en orden las migraciones que le falten, por ejemplo `npm run migrar -- database/migracion_fase5.sql`, hasta la fase 12.
 
 ---
 
@@ -61,13 +61,13 @@ Al crear la base con `schema.sql` el sistema ya trae:
 - Tipos de ingreso (Expensas, Multa, Alquiler de área común…) y de gasto (Servicios, Sueldos, Mantenimiento…).
 
 ### Datos de prueba (`npm run datos`)
-Para ver el sistema funcionando con registros. Se ejecuta **una sola vez**, sobre una base recién creada con `schema.sql` y después de `npm run demo`. Agrega tres condominios con seis meses de historia, hasta el mes actual:
+Para ver el sistema funcionando con registros. Se ejecuta **una sola vez**, después de `npm run demo`; los condominios que ya tenga la base no se tocan. Agrega tres condominios con un año de historia, hasta el mes actual:
 
 | Condominio | Departamentos | Qué tiene para mirar |
 |---|---|---|
-| **Torres del Sol** | 12 | Propietarios puntuales, atrasados, uno que paga la mitad, uno que pagó tres meses por adelantado y uno que dejó de pagar. Alquileres del salón de eventos. Una cuota extraordinaria en curso (cambio de la bomba de agua) con un aporte voluntario, un **plan de pagos** activo y una solicitud pendiente de aprobar. Un recibo anulado. |
-| **Residencial Los Pinos** | 8 | Alquileres de la churrasquera, una cuota extraordinaria por m² (pintura de la fachada) ya **cerrada** y un gasto anulado. |
-| **Edificio Mirador** | 6 | Un condominio chico, con un departamento todavía sin propietario. |
+| **Torres del Sol** | 12 | Propietarios puntuales, atrasados, uno que paga la mitad (303, con deuda vencida: listo para pedirle un plan), uno que pagó tres meses por adelantado y uno que dejó de pagar y ahora paga su deuda con un **plan de pagos** (203: expensa Bs 620 + plan Bs 310 al mes). Una multa, alquileres del salón de eventos, una cuota extraordinaria en curso (cambio de la bomba de agua) con un aporte voluntario y un recibo anulado. |
+| **Residencial Los Pinos** | 8 | Un plan de pagos **atrasado** (C-07 no pagó la cuota de este mes), una solicitud de plan **rechazada**, una multa, alquileres de la churrasquera, una cuota extraordinaria por m² (pintura de la fachada) ya **cerrada** y un gasto anulado. |
+| **Edificio Mirador** | 6 | Un condominio chico: un departamento sin propietario, un **traspaso** (1A se vendió) y una solicitud de plan **pendiente** de aprobar (2B). |
 
 Todos tienen expensas mensuales, pagos en efectivo, transferencia y QR, gastos fijos (sueldos, luz, agua, mantenimiento), alguna reparación y depósitos de la caja al banco. Los pagos se registran con las mismas reglas que en las pantallas, y los datos salen siempre iguales. El tesorero de prueba queda asignado a Torres del Sol y Los Pinos (además de Mi Condominio).
 
@@ -103,9 +103,16 @@ El sistema está pensado para alguien que nunca llevó las cuentas de un condomi
 Este recorrido muestra todo el sistema en unos 15 minutos. Siga los pasos en orden, ingresando como **administrador**. Si quiere, deje que la guía de cada pantalla se abra sola la primera vez.
 
 ### 1. Panel principal
-Si el usuario tiene más de un condominio, arriba hay dos pestañas: **el condominio en el que trabaja** y **Todos los condominios**. El panel general suma el disponible, el resultado del mes, lo por cobrar y la cobranza de todos, con un gráfico de ingresos y gastos de los últimos 6 meses y una tabla que compara los condominios; **Ver panel** entra al de cada uno. El administrador ve todos los condominios; un tesorero, solo los suyos.
+Muestra cómo está el condominio en el que trabaja: el dinero disponible (separado en caja y banco), el resultado del mes, lo que falta cobrar, cuántos departamentos tienen propietario y los departamentos con deuda. Si falta emitir las expensas del mes, aparece un aviso con el botón **Generar expensas**. En el condominio de ejemplo también aparece **Primeros pasos**, porque B-301 todavía no tiene propietario y aún no se registró ningún pago.
 
-El panel de un condominio muestra el dinero disponible (separado en caja y banco), el resultado del mes, lo que falta cobrar, cuántos departamentos tienen propietario y los departamentos con deuda. Si falta emitir las expensas del mes, aparece un aviso con el botón **Generar expensas**. En el condominio de ejemplo también aparece **Primeros pasos**, porque B-301 todavía no tiene propietario y aún no se registró ningún pago.
+### 1b. Resumen ejecutivo (todos los condominios)
+En el menú **Resumen ejecutivo** (o el botón **Todos los condominios** del panel principal) se ven todos los condominios que administra, juntos:
+- El disponible total (caja y banco), el resultado del mes comparado con el anterior, lo que falta cobrar y la **morosidad** (qué parte de los departamentos tiene deuda vencida).
+- Ingresos y gastos de los últimos 12 meses, sumados.
+- **Requiere atención**: planes de pago atrasados, solicitudes por aprobar, cuotas vencidas, expensas sin emitir y departamentos sin propietario. **Ver** pasa a ese condominio y abre la pantalla donde se resuelve.
+- Una tabla que compara los condominios con un semáforo: **Crítico** (disponible negativo o más del 30% en mora), **Atención** (más del 15% en mora, pérdida en el mes o planes atrasados) o **Saludable**. **Ver panel** entra al panel de cada uno.
+- Los mayores deudores de todos los condominios y los gastos por tipo del último año.
+- Se imprime para rendir cuentas. El administrador ve todos los condominios; un tesorero, solo los suyos.
 
 ### 2. Preparar el condominio (Configuración)
 - **Datos del condominio**: nombre, NIT, teléfono y el día del mes en que vencen las expensas. Salen en los recibos.
@@ -125,10 +132,10 @@ El panel de un condominio muestra el dinero disponible (separado en caja y banco
 ### 4b. Cuotas extraordinarias y planes de pago
 Para reunir dinero para una necesidad de la comunidad (una reparación, una mejora, un daño). Se cobra **solo a propietarios**.
 1. **Cuotas extraordinarias → Nueva cuota**: un asistente de 3 pasos. En *Datos* elija la forma de reparto (partes iguales, por m² o monto fijo a algunos departamentos); en *Departamentos*, a quién se cobra; en *Vista previa* puede ajustar a mano el monto de cada uno (la suma debe dar el total) y recién ahí **Emitir**. Los centavos del redondeo van al último cargo.
-2. Cada cuota se ve en una tarjeta con su avance: cobrado (verde), en planes de pago (azul) y lo que falta (gris). **Ver detalle** muestra los cargos de cada departamento, quién debe, los planes de pago y los aportes voluntarios.
+2. Cada cuota se ve en una tarjeta con su avance: cobrado (verde), en planes de pago (azul) y lo que falta (gris). **Ver detalle** muestra los cargos de cada departamento (con lo que pasó a un plan de pagos), quién debe y los aportes voluntarios.
 3. Al cobrar, si alguien paga de más, el formulario pregunta qué hacer con el excedente: **saldo a favor** (por defecto) o **aporte voluntario** a una cuota: una donación para la obra que no reduce la cuota de nadie.
-4. Si un propietario no puede pagar de una vez su parte: **Planes de pago → Registrar solicitud**. El administrador la revisa con **Revisar y aprobar**: antes de confirmar ve cuántas cuotas tendrá, cuánto es cada una y cuándo vence (sin intereses). Al aprobar, lo que le faltaba pagar pasa a esas cuotas, a su nombre, en una sola transacción. **Nadie más paga su parte.**
-5. Las cuotas del plan se cobran como cualquier otro cargo. Los planes activos se ven en **Planes de pago**, en el detalle de la cuota y en la ficha del departamento.
+4. Si un propietario acumuló una deuda grande (expensas, multas o cuotas vencidas): **Planes de pago → Registrar solicitud**. El administrador la revisa con **Revisar y aprobar**: elige cuánto paga de más cada mes y, antes de confirmar, ve qué cargos vencidos entran, cuántas cuotas tendrá y cuánto pagará cada mes con su expensa (sin intereses). Al aprobar, toda su deuda vencida pasa a esas cuotas, a su nombre, en una sola transacción. **Nadie más paga su parte.**
+5. Las cuotas del plan se cobran como cualquier otro cargo. Los planes se ven en **Planes de pago** y el activo, en la ficha del departamento.
 6. Una cuota solo se anula si nadie la pagó; se **cierra** (administrador) cuando no quedan cargos de la cuota pendientes, aunque haya planes de pago activos.
 
 ### 5. Cobrar (Ingresos)
@@ -163,7 +170,7 @@ En **Condominios** pulse **Nuevo condominio** (puede copiar los tipos de departa
 ### 12. Probar el rol de tesorero
 Cierre sesión (ícono de salida en el menú) e ingrese como **tesorero**:
 - No ve Configuración ni Usuarios.
-- Solo ve los condominios que tiene asignados: el de prueba tiene «Mi Condominio» (y, si cargó los datos de prueba, también Torres del Sol y Los Pinos). En **Inicio → Todos los condominios** ve solo esos.
+- Solo ve los condominios que tiene asignados: el de prueba tiene «Mi Condominio» (y, si cargó los datos de prueba, también Torres del Sol y Los Pinos). En **Resumen ejecutivo** ve solo esos.
 - El administrador asigna los condominios de cada tesorero en **Usuarios**.
 
 ---
@@ -177,7 +184,7 @@ Cierre sesión (ícono de salida en el menú) e ingrese como **tesorero**:
 - **El efectivo está en la caja; lo demás, en el banco.** Así se calculan los dos saldos.
 - No se aceptan pagos, gastos ni traspasos con fecha futura.
 - **Cuota extraordinaria:** sus cargos no se editan ni se borran (se anula la cuota entera) y toda operación que crea o cambia varios registros (emitir, anular, aprobar un plan de pagos) va en una sola transacción.
-- **Plan de pagos:** solo para la parte de un propietario en una cuota extraordinaria en curso. Divide lo que le faltaba pagar (lo abonado no se toca) en cuotas mensuales sin intereses, a su nombre. Nadie más paga su parte.
+- **Plan de pagos:** toda la deuda vencida del departamento (expensas, multas y cuotas extraordinarias; lo abonado no se toca) pasa al plan. Cada mes paga su expensa y, además, una cuota fija del plan, sin intereses, que vence el mismo día: por ejemplo Bs 200 + Bs 100 = Bs 300. Como máximo 60 cuotas y un plan activo por departamento. Los cargos que pasaron a un plan y las cuotas del plan no se editan ni se eliminan. Nadie más paga su parte.
 - **Traspaso:** las cuotas pendientes de un plan de pagos son deuda del departamento y pasan al nuevo propietario como cualquier cargo.
 
 ---
@@ -189,7 +196,7 @@ Cierre sesión (ícono de salida en el menú) e ingrese como **tesorero**:
 | `npm run dev` | Inicia el sistema y lo recompila al guardar cambios |
 | `npm start` | Compila e inicia el sistema (sin recompilar al guardar) |
 | `npm run demo` | Crea o restablece los usuarios de prueba |
-| `npm run datos` | Carga los datos de prueba (tres condominios con seis meses de movimientos), una sola vez |
+| `npm run datos` | Carga los datos de prueba (tres condominios con un año de movimientos), una sola vez |
 | `npm run admin -- correo contraseña` | Crea un administrador o le cambia la contraseña (sirve para recuperar el acceso) |
 | `npm run migrar -- archivo.sql` | Ejecuta un archivo SQL; si algo falla, no aplica ningún cambio |
 

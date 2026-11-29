@@ -34,6 +34,23 @@ const GUIAS = {
             texto: 'Cada pantalla tiene su propia guía en este botón. En «Ayuda», en el menú, está el paso a paso completo, las preguntas frecuentes y el significado de cada término.'
         }
     ],
+    '/resumen': () => [
+        {
+            objetivo: '[data-guia="indicadores"]',
+            titulo: 'Todos sus condominios juntos',
+            texto: 'El dinero disponible, el resultado del mes, lo que falta cobrar y la morosidad de todos los condominios que administra, sumados.'
+        },
+        {
+            objetivo: '.lista-avisos',
+            titulo: 'Lo que requiere atención',
+            texto: 'Planes de pago atrasados, solicitudes por aprobar, cuotas vencidas y expensas sin emitir. Con «Ver» pasa a ese condominio y abre la pantalla donde se resuelve.'
+        },
+        {
+            objetivo: '.tabla',
+            titulo: 'Cómo está cada uno',
+            texto: 'El semáforo resume la salud de cada condominio. Con «Ver panel» entra al panel principal de ese condominio.'
+        }
+    ],
     '/cargo': () => [
         {
             objetivo: '[data-guia="generar-expensas"]',
@@ -172,7 +189,7 @@ const GUIAS = {
         {
             objetivo: '.cuota-tarjeta',
             titulo: 'El avance de un vistazo',
-            texto: 'Verde: lo cobrado. Azul: lo que cubrió un préstamo de la comunidad. Gris: lo que falta. La cuota se cierra cuando no quedan cargos pendientes.'
+            texto: 'Verde: lo cobrado. Azul: lo que pasó a planes de pago de los propietarios. Gris: lo que falta. La cuota se cierra cuando no quedan cargos pendientes.'
         }
     ],
     '/cuota/nueva': () => [
@@ -191,24 +208,24 @@ const GUIAS = {
         {
             objetivo: '.cuota-avance',
             titulo: 'Cómo va la cuota',
-            texto: 'Cuánto se cobró, cuánto cubrieron los préstamos de la comunidad, cuánto falta y los aportes voluntarios recibidos.'
+            texto: 'Cuánto se cobró, cuánto pasó a planes de pago de los propietarios, cuánto falta y los aportes voluntarios recibidos.'
         },
         {
             objetivo: '.pestanas',
             titulo: 'Todo el detalle',
-            texto: 'Los cargos de cada departamento, quién debe todavía, los préstamos (con lo que falta recuperar y quiénes aportaron) y los aportes voluntarios.'
+            texto: 'Los cargos de cada departamento (con lo que pasó a un plan de pagos), quién debe todavía y los aportes voluntarios.'
         }
     ],
     '/plan-pago': () => [
         {
             objetivo: '[data-guia="accion-principal"]',
-            titulo: 'Cuando alguien no puede pagar de una vez',
-            texto: 'Registre la solicitud del propietario: queda pendiente hasta que el administrador la revise.'
+            titulo: 'Cuando alguien acumuló una deuda grande',
+            texto: 'Registre la solicitud del propietario: toda su deuda vencida podrá pagarse en cuotas. Queda pendiente hasta que el administrador la revise.'
         },
         {
             objetivo: '.pestanas',
             titulo: 'Solicitud, verificación, aprobación y aplicación',
-            texto: 'Al aprobar, se ve antes exactamente qué pasará: cuántas cuotas tendrá, cuánto es cada una y cuándo vence, sin intereses.'
+            texto: 'Al aprobar se elige cuánto paga de más cada mes y se ve antes exactamente qué pasará: qué cargos entran, cuántas cuotas tendrá y cuánto pagará cada mes con su expensa.'
         }
     ],
     '/propietario': () => [
