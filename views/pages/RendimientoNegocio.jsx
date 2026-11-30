@@ -9,24 +9,22 @@ import CifraAnimada from '../components/CifraAnimada';
 import BarraProgreso from '../components/BarraProgreso';
 import Opciones from '../components/Opciones';
 import { GraficoColumnas, BarrasHorizontales } from '../components/Graficos';
-import { dinero, dineroConSigno, formatoFecha, mesCorto, mesLargo, mesAbreviado, desplazarMes, capitalizar, sumar, cantidad } from '../formato';
+import { dinero, formatoFecha, mesCorto, mesLargo, mesAbreviado, desplazarMes, capitalizar, sumar, cantidad } from '../formato';
 import { PERIODOS_NEGOCIO } from '../opciones';
-import { variacion, margen, delCondominio, totales, porMes, porTipo, ordenar } from '../logica/negocio';
-import { porcentaje, irA } from '../logica/resumen';
+import { variacion, delCondominio, totales, porMes, porTipo, ordenar } from '../logica/negocio';
+import { porcentaje, irA, nombreResultado, resultadoConSigno } from '../logica/resumen';
 
 const SERIES = [
     { clave: 'ingresos', etiqueta: 'Ingresos', clase: 'serie-1' },
     { clave: 'gastos', etiqueta: 'Gastos', clase: 'serie-2' }
 ];
 
-// Columnas de la tabla de rendimiento que se pueden ordenar
+// Columnas de la tabla por condominio que se pueden ordenar
 const COLUMNAS = [
     { campo: 'nombre', texto: 'Condominio' },
     { campo: 'ingresos', texto: 'Ingresos', numero: true },
     { campo: 'egresos', texto: 'Gastos', numero: true },
-    { campo: 'resultado', texto: 'Resultado', numero: true },
-    { campo: 'margen', texto: 'Margen', numero: true },
-    { campo: 'aporte', texto: 'Aporte al total' }
+    { campo: 'resultado', texto: 'Superávit o déficit', numero: true }
 ];
 
 // '2025-12' a '2026-11' -> 'Dic 2025 a Nov 2026'; un solo mes -> 'Noviembre 2026'
@@ -34,27 +32,33 @@ function textoRango(primero, ultimo) {
     return primero === ultimo ? capitalizar(mesLargo(primero)) : mesAbreviado(primero) + ' a ' + mesAbreviado(ultimo);
 }
 
-// '12%' o '—' cuando no se puede calcular (por ejemplo, el margen sin ingresos)
+// '12%' o '—' cuando no se puede calcular
 const textoPorcentaje = (valor) => valor === null ? '—' : valor.toFixed(0) + '%';
 
-// Cómo cambió una cifra respecto al período anterior, con palabras y color (nunca solo color).
+// '+12%' o '−5%': cuánto cambió una cifra respecto al período anterior ('' si no hay con qué comparar)
+function textoVariacion(actual, anterior) {
+    let cambio = variacion(actual, anterior);
+    return cambio === null ? '' : (cambio >= 0 ? '+' : '−') + Math.abs(cambio).toFixed(0) + '%';
+}
+
+// Cómo cambió una cifra respecto al período anterior, corto y con color (el signo lo dice aunque no se vea el color).
 //   mejorSiSube: false para los gastos (que suban es malo)
 function Variacion({ actual, anterior, mejorSiSube = true }) {
-    let cambio = variacion(actual, anterior);
-    if (cambio === null) {
-        return <span className="indicador-detalle">Sin datos del período anterior para comparar</span>;
+    let texto = textoVariacion(actual, anterior);
+    if (texto === '') {
+        return <span className="indicador-detalle">Sin datos del período anterior</span>;
     }
-    let bueno = mejorSiSube ? cambio >= 0 : cambio <= 0;
+    let sube = Number(actual) >= Number(anterior);
     return (
         <span className="indicador-detalle">
-            <b className={bueno ? 'sube' : 'baja'}>{cambio >= 0 ? 'Sube' : 'Baja'} {Math.abs(cambio).toFixed(0)}%</b> respecto
-            al período anterior ({dineroConSigno(anterior)})
+            <b className={sube === mejorSiSube ? 'sube' : 'baja'}>{texto}</b> vs. anterior
         </span>
     );
 }
 
-// Rendimiento del negocio (solo el administrador): cuánto entró y salió en todos los condominios en un
-// período, el resultado y el margen, comparado con el período anterior del mismo largo.
+// Ingresos y gastos por período (solo el administrador): cuánto entró y salió en todos los condominios en un
+// período y el superávit o déficit, comparado con el período anterior del mismo largo. Un condominio no tiene
+// fines de lucro: no se habla de ganancia ni de margen.
 // El filtro de condominio cambia los indicadores, la evolución y los tipos; la tabla siempre compara a todos.
 export default function RendimientoNegocio() {
     const [periodo, setPeriodo] = useState('12m');
@@ -63,7 +67,7 @@ export default function RendimientoNegocio() {
     const [mensaje, setMensaje] = useState(null);
     const negocio = useDatos('/api/negocio/obtenerRendimiento?periodo=' + periodo, null);
     if (!negocio.datos) {
-        return <Cargando texto="Cargando el rendimiento del negocio..." error={negocio.error && 'No se pudo cargar: ' + negocio.error} />;
+        return <Cargando texto="Cargando los ingresos y gastos..." error={negocio.error && 'No se pudo cargar: ' + negocio.error} />;
     }
 
     const { Condominios: condominios, Meses, IngresosPorTipo, EgresosPorTipo, Rango: rango } = negocio.datos;
@@ -71,10 +75,9 @@ export default function RendimientoNegocio() {
     const t = totales(delCondominio(condominios, idCondominio));
     const resultado = t.ingresos - t.egresos;
     const resultadoAnterior = t.ingresos_anterior - t.egresos_anterior;
-    const margenActual = margen(t.ingresos, t.egresos);
-    const margenAnterior = margen(t.ingresos_anterior, t.egresos_anterior);
     const cantidadMeses = rango.meses.length;
     const totalIngresos = sumar(condominios, 'ingresos');
+    const totalEgresos = sumar(condominios, 'egresos');
 
     const primero = rango.meses[0];
     const ultimo = rango.meses[cantidadMeses - 1];
@@ -87,20 +90,19 @@ export default function RendimientoNegocio() {
 
     // Evolución mes a mes de lo elegido (todos sumados o un condominio)
     const meses = porMes(rango.meses, delCondominio(Meses, idCondominio)).map((f) => ({
-        clave: f.mes, etiqueta: mesCorto(f.mes), detalle: capitalizar(mesLargo(f.mes)),
+        clave: f.mes, etiqueta: capitalizar(mesCorto(f.mes)), detalle: capitalizar(mesLargo(f.mes)),
         valores: { ingresos: f.ingresos, gastos: f.egresos },
-        nota: (f.ingresos - f.egresos >= 0 ? 'Ganancia ' : 'Pérdida ') + dinero(Math.abs(f.ingresos - f.egresos))
+        nota: nombreResultado(f.ingresos - f.egresos) + ' ' + resultadoConSigno(f.ingresos - f.egresos)
     }));
-    // Ingresos y gastos de cada condominio, para compararlos
-    const comparacion = condominios.map((c) => ({
-        clave: String(c.id_condominio), etiqueta: c.nombre, detalle: c.nombre,
-        valores: { ingresos: Number(c.ingresos), gastos: Number(c.egresos) },
-        nota: 'Resultado ' + dineroConSigno(Number(c.ingresos) - Number(c.egresos))
-    }));
+    // Superávit o déficit de cada condominio, de mayor a menor (el déficit, en rojo y con signo menos)
+    const comparacion = ordenar(condominios, 'resultado', true).map((c) => {
+        let valor = Number(c.ingresos) - Number(c.egresos);
+        return { etiqueta: c.nombre, valor, clase: valor < 0 ? 'critico' : 'bueno' };
+    });
     const ingresosPorTipo = porTipo(delCondominio(IngresosPorTipo, idCondominio));
     const egresosPorTipo = porTipo(delCondominio(EgresosPorTipo, idCondominio));
     const conPorcentaje = (lista) => lista.map((d) => ({ ...d, etiqueta: d.etiqueta + ' · ' + textoPorcentaje(porcentaje(d.valor, sumar(lista, 'valor'))) }));
-    const ordenados = ordenar(condominios, orden.campo, orden.descendente, totalIngresos);
+    const ordenados = ordenar(condominios, orden.campo, orden.descendente);
 
     // Un clic en la misma columna invierte el orden; en otra, ordena por ella (los números de mayor a menor)
     function ordenarPor(campo) {
@@ -111,7 +113,7 @@ export default function RendimientoNegocio() {
         <>
             <div className="encabezado">
                 <div>
-                    <h1>Rendimiento del negocio</h1>
+                    <h1>Ingresos y gastos por período</h1>
                     <p>
                         {textoRango(primero, ultimo)}{rango.incluyeHoy && ' (hasta hoy)'} · comparado con {textoAnterior}
                         {elegido ? ' · ' + elegido.nombre : ' · ' + cantidad(condominios.length, 'condominio', 'condominios')}
@@ -139,29 +141,23 @@ export default function RendimientoNegocio() {
             )}
 
             <div className="row g-3 mb-4 indicadores" data-guia="indicadores">
-                <div className="col-sm-6 col-xl-3">
+                <div className="col-sm-6 col-xl-4">
                     <Indicador etiqueta="Ingresos" icono="ingresos" valor={<CifraAnimada valor={t.ingresos} formato={dinero} />}>
                         <Variacion actual={t.ingresos} anterior={t.ingresos_anterior} />
                     </Indicador>
                 </div>
-                <div className="col-sm-6 col-xl-3">
+                <div className="col-sm-6 col-xl-4">
                     <Indicador etiqueta="Gastos" icono="gastos" valor={<CifraAnimada valor={t.egresos} formato={dinero} />}>
                         <Variacion actual={t.egresos} anterior={t.egresos_anterior} mejorSiSube={false} />
                     </Indicador>
                 </div>
-                <div className="col-sm-6 col-xl-3">
-                    <Indicador etiqueta="Resultado" icono="balanza" tono={resultado < 0 ? 'critico' : ''}
-                        valor={<span className={resultado < 0 ? 'baja' : ''}><CifraAnimada valor={resultado} formato={dineroConSigno} /></span>}>
-                        <Variacion actual={resultado} anterior={resultadoAnterior} />
-                    </Indicador>
-                </div>
-                <div className="col-sm-6 col-xl-3">
-                    <Indicador etiqueta="Margen" ayuda="margen" icono="grafico" tono={margenActual !== null && margenActual < 0 ? 'critico' : ''}
-                        valor={textoPorcentaje(margenActual)}>
+                <div className="col-sm-12 col-xl-4">
+                    {/* Un resultado que pasa de déficit a superávit no se compara en %: se muestra el del período anterior */}
+                    <Indicador etiqueta={nombreResultado(resultado)} ayuda="resultadoMes" icono="balanza" tono={resultado < 0 ? 'critico' : ''}
+                        valor={<span className={resultado < 0 ? 'baja' : ''}><CifraAnimada valor={resultado} formato={resultadoConSigno} /></span>}>
                         <span className="indicador-detalle">
-                            {margenAnterior === null ? 'Sin datos del período anterior para comparar' : 'En el período anterior: ' + textoPorcentaje(margenAnterior)}
+                            <b className={resultadoAnterior < 0 ? 'baja' : 'sube'}>{resultadoConSigno(resultadoAnterior)}</b> en el anterior
                         </span>
-                        {margenActual !== null && <div className="medidor"><span style={{ width: Math.max(margenActual, 0) + '%' }}></span></div>}
                     </Indicador>
                 </div>
             </div>
@@ -170,11 +166,11 @@ export default function RendimientoNegocio() {
                 <div className="panel-cabecera">
                     <div>
                         <h2>Evolución mes a mes</h2>
-                        <p>{elegido ? elegido.nombre : 'Todos los condominios sumados'} · sin movimientos anulados</p>
+                        <p>{elegido ? elegido.nombre : 'Todos los condominios sumados'}</p>
                     </div>
                     <div className="text-end">
-                        <span className={'panel-total' + (resultado < 0 ? ' baja' : '')}>{dineroConSigno(resultado)}</span>
-                        <small className="secundario">{resultado >= 0 ? 'de ganancia' : 'de pérdida'} en el período</small>
+                        <span className={'panel-total' + (resultado < 0 ? ' baja' : '')}>{resultadoConSigno(resultado)}</span>
+                        <small className="secundario">{nombreResultado(resultado)} del período</small>
                     </div>
                 </div>
                 <div className="panel-cuerpo">
@@ -185,12 +181,12 @@ export default function RendimientoNegocio() {
             <section className="panel panel-tabla mb-4">
                 <div className="panel-cabecera">
                     <div>
-                        <h2>Rendimiento por condominio</h2>
-                        <p>Todos los condominios en el período · haga clic en un encabezado para ordenar</p>
+                        <h2>Superávit o déficit por condominio</h2>
+                        <p>Todos los condominios en el período</p>
                     </div>
                 </div>
                 <div className="panel-cuerpo">
-                    <GraficoColumnas datos={comparacion} series={SERIES} resaltarUltimo={false} columna="Condominio" />
+                    <BarrasHorizontales datos={comparacion} formato={resultadoConSigno} />
                 </div>
                 <div className="table-responsive">
                     <table className="table table-hover tabla">
@@ -214,8 +210,7 @@ export default function RendimientoNegocio() {
                             {ordenados.map((c) => {
                                 let ingresos = Number(c.ingresos);
                                 let resultadoC = ingresos - Number(c.egresos);
-                                let cambio = variacion(ingresos, c.ingresos_anterior);
-                                let aporte = porcentaje(ingresos, totalIngresos);
+                                let cambio = textoVariacion(ingresos, c.ingresos_anterior);
                                 return (
                                     <tr key={c.id_condominio} className={String(c.id_condominio) === idCondominio ? 'fila-elegida' : ''}>
                                         <td>
@@ -226,17 +221,12 @@ export default function RendimientoNegocio() {
                                         </td>
                                         <td className="text-end numero">
                                             {dinero(ingresos)}
-                                            {cambio !== null && (
-                                                <span className={'secundario ' + (cambio >= 0 ? 'sube' : 'baja')}>{cambio >= 0 ? 'Sube' : 'Baja'} {Math.abs(cambio).toFixed(0)}%</span>
+                                            {cambio !== '' && (
+                                                <span className={'secundario ' + (ingresos >= Number(c.ingresos_anterior) ? 'sube' : 'baja')}>{cambio} vs. anterior</span>
                                             )}
                                         </td>
                                         <td className="text-end numero">{dinero(c.egresos)}</td>
-                                        <td className={'text-end numero fw-semibold' + (resultadoC < 0 ? ' baja' : ' sube')}>{dineroConSigno(resultadoC)}</td>
-                                        <td className="text-end numero">{textoPorcentaje(margen(ingresos, c.egresos))}</td>
-                                        <td className="columna-progreso">
-                                            <BarraProgreso valor={ingresos} total={totalIngresos} />
-                                            <span className="secundario numero">{textoPorcentaje(aporte)} de los ingresos</span>
-                                        </td>
+                                        <td className={'text-end numero fw-semibold' + (resultadoC < 0 ? ' baja' : ' sube')}>{resultadoConSigno(resultadoC)}</td>
                                     </tr>
                                 );
                             })}
@@ -245,10 +235,8 @@ export default function RendimientoNegocio() {
                             <tr>
                                 <th>Total</th>
                                 <th className="text-end numero">{dinero(totalIngresos)}</th>
-                                <th className="text-end numero">{dinero(sumar(condominios, 'egresos'))}</th>
-                                <th className="text-end numero">{dineroConSigno(totalIngresos - sumar(condominios, 'egresos'))}</th>
-                                <th className="text-end numero">{textoPorcentaje(margen(totalIngresos, sumar(condominios, 'egresos')))}</th>
-                                <th className="numero">{totalIngresos > 0 ? '100%' : '—'}</th>
+                                <th className="text-end numero">{dinero(totalEgresos)}</th>
+                                <th className="text-end numero">{resultadoConSigno(totalIngresos - totalEgresos)}</th>
                             </tr>
                         </tfoot>
                     </table>
@@ -292,7 +280,7 @@ export default function RendimientoNegocio() {
                 <div className="panel-cabecera">
                     <div>
                         <h2>Indicadores por departamento</h2>
-                        <p>Promedios por mes del período · la cobranza es lo cobrado de los cargos emitidos en esos meses</p>
+                        <p>Ingreso y gasto promedio de cada departamento por mes</p>
                     </div>
                 </div>
                 <div className="table-responsive">
@@ -301,8 +289,8 @@ export default function RendimientoNegocio() {
                             <tr>
                                 <th>Condominio</th>
                                 <th className="text-end">Departamentos</th>
-                                <th className="text-end">Ingreso por departamento</th>
-                                <th className="text-end">Gasto por departamento</th>
+                                <th className="text-end">Ingreso</th>
+                                <th className="text-end">Gasto</th>
                                 <th className="columna-progreso">Cobranza del período</th>
                                 <th className="text-end">Morosidad hoy</th>
                             </tr>

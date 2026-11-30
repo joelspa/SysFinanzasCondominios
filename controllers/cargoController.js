@@ -1,5 +1,5 @@
 const cargoModel = require('../models/cargoModel');
-const { responder, rechazar, leerCampos, PERIODO, esDiaVencimiento } = require('./respuesta');
+const { responder, rechazar, leerCampos, esMonto, PERIODO, esDiaVencimiento } = require('./respuesta');
 const objCargoModel = new cargoModel();
 
 const CAMPOS = ['id_departamento', 'concepto', 'periodo', 'monto', 'vencimiento'];
@@ -12,6 +12,9 @@ module.exports = {
         let data = { id_cargo: req.body.id_cargo, ...leerCampos(req.body, CAMPOS) };
         if (data.periodo && !PERIODO.test(data.periodo)) {
             return rechazar(res, 'El período debe tener el formato AAAA-MM');
+        }
+        if (!esMonto(data.monto)) {
+            return rechazar(res, 'El monto debe ser mayor que 0 y con a lo sumo 2 decimales');
         }
         if (data.id_cargo == 0) {
             responder(res, objCargoModel.GuardarCargo(req.idCondominio, data).then((nuevo) => nuevo.id_cargo));

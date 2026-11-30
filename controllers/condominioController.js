@@ -18,9 +18,9 @@ module.exports = {
         }
         responder(res, objCondominioModel.ActualizarCondominio(req.idCondominio, data));
     },
-    // Todos los condominios que puede ver el usuario, con su resumen financiero
+    // Todos los condominios que puede ver el usuario, para administrarlos
     obtenerCondominios: (req, res) => {
-        responder(res, objCondominioModel.ObtenerResumen(req.usuario));
+        responder(res, objCondominioModel.ObtenerCondominios(req.usuario));
     },
     crearCondominio: (req, res) => {
         let data = leerCampos(req.body, CAMPOS_NUEVO);

@@ -1,6 +1,31 @@
 // Qué significa cada término del sistema, dicho en palabras simples.
 // Una sola fuente: la usan las ayudas «?» de las pantallas y el glosario de la página Ayuda.
+import { UMBRALES_MOROSIDAD } from './logica/resumen';
+
+const { atencion, critico } = UMBRALES_MOROSIDAD;
+
+// Definiciones únicas de la deuda (las mismas de models/deuda.js)
+const DEUDA_HOY = {
+    termino: 'Deuda de hoy',
+    texto: 'Todo lo que los departamentos deben hoy, vencido o no, sin contar las cuotas de los meses que vienen de un plan de pagos.'
+};
+const EN_MORA = {
+    termino: 'En mora',
+    texto: 'La parte de la deuda cuya fecha de vencimiento ya pasó sin que se pagara completa.'
+};
+
 export const GLOSARIO = {
+    deudaHoy: DEUDA_HOY,
+    enMora: EN_MORA,
+    morosidad: {
+        termino: 'Morosidad',
+        texto: 'Qué porcentaje de los departamentos activos tiene alguna deuda vencida: más del ' + atencion + '% pide atención y más del '
+            + critico + '% es crítico.'
+    },
+    // Claves anteriores que todavía usan algunas pantallas: tienen la misma definición
+    deudaTotal: DEUDA_HOY,
+    porCobrar: DEUDA_HOY,
+    mora: EN_MORA,
     expensa: {
         termino: 'Expensa',
         texto: 'Cuota mensual que paga cada departamento para cubrir los gastos comunes del condominio. El monto depende del tipo de departamento.'
@@ -8,6 +33,18 @@ export const GLOSARIO = {
     planPago: {
         termino: 'Plan de pagos',
         texto: 'Cuando un propietario acumuló una deuda grande, toda su deuda vencida pasa a un plan: cada mes paga su expensa más una cuota fija del plan (por ejemplo Bs 200 + Bs 100 = Bs 300), sin intereses, hasta cancelarla. Nadie más paga su parte.'
+    },
+    planIncumplido: {
+        termino: 'Plan incumplido',
+        texto: 'Plan de pagos que el propietario dejó de pagar: sus cuotas sin pagar se anulan y lo que faltaba vuelve a ser deuda vencida en los cargos originales.'
+    },
+    convenio: {
+        termino: 'Convenio de pago',
+        texto: 'Documento imprimible del plan de pagos aprobado, con sus cuotas y fechas, para que lo firmen el propietario y la administración.'
+    },
+    certificadoNoAdeudo: {
+        termino: 'Certificado de no adeudo',
+        texto: 'Documento que se imprime desde la ficha del departamento y certifica que a esa fecha no debe nada al condominio.'
     },
     aporteVoluntario: {
         termino: 'Aporte voluntario',
@@ -20,18 +57,6 @@ export const GLOSARIO = {
     cargo: {
         termino: 'Cargo',
         texto: 'Todo lo que se le cobra a un departamento: la expensa del mes, una multa o una cuota extraordinaria. Cada cargo tiene una fecha de vencimiento.'
-    },
-    porCobrar: {
-        termino: 'Por cobrar',
-        texto: 'Lo que los departamentos todavía deben y aún no venció.'
-    },
-    deudaTotal: {
-        termino: 'Total por cobrar',
-        texto: 'Todo lo que los departamentos deben hoy, esté vencido o no. La parte vencida es la que está en mora.'
-    },
-    mora: {
-        termino: 'En mora',
-        texto: 'Un departamento está en mora cuando tiene cargos cuya fecha de vencimiento ya pasó y no se pagaron completos.'
     },
     saldoFavor: {
         termino: 'Saldo a favor',
@@ -47,7 +72,7 @@ export const GLOSARIO = {
     },
     anular: {
         termino: 'Anular',
-        texto: 'Dejar sin efecto un pago, un gasto o un movimiento de caja. No se borra: queda en el historial con el motivo, quién lo anuló y cuándo.'
+        texto: 'Dejar sin efecto un pago, un gasto, un movimiento de caja o un plan de pagos aprobado por error. No se borra: queda en el historial con el motivo, quién lo anuló y cuándo.'
     },
     disponible: {
         termino: 'Disponible',
@@ -61,28 +86,21 @@ export const GLOSARIO = {
         termino: 'Banco',
         texto: 'Dinero en la cuenta del condominio: lo que entra o sale por transferencia, QR o tarjeta, más los depósitos de efectivo.'
     },
-    margen: {
-        termino: 'Margen',
-        texto: 'Qué parte de lo que entra queda después de pagar los gastos. Un margen de 20% quiere decir que de cada Bs 100 cobrados quedan Bs 20.'
-    },
     resultadoMes: {
-        termino: 'Resultado del mes',
-        texto: 'Lo cobrado en el mes menos lo gastado en el mes. Si es negativo, ese mes salió más dinero del que entró.'
+        termino: 'Superávit o déficit',
+        texto: 'Lo que entró menos lo que salió en el mes (o en el período elegido): si sobra es superávit y si falta es déficit, con signo menos.'
+    },
+    estadoCondominio: {
+        termino: 'Estado del condominio',
+        texto: 'Crítico: disponible negativo o morosidad de más del ' + critico + '%. Atención: morosidad de más del ' + atencion
+            + '%, déficit en el último mes cerrado o planes de pago atrasados. Saludable: todo lo demás.'
     },
     traspaso: {
         termino: 'Traspaso',
         texto: 'Cambio de dueño de un departamento. La deuda pertenece al departamento, no a la persona: quien lo compra asume lo que se debe.'
     },
-    responsable: {
-        termino: 'Responsable',
-        texto: 'Persona a cuyo nombre está un cargo: el propietario del departamento. Si el departamento se vende, los cargos pendientes pasan al nuevo dueño.'
-    },
     propietario: {
         termino: 'Propietario',
-        texto: 'Dueño de un departamento y responsable de sus expensas. Un departamento puede tener copropietarios y una misma persona puede ser dueña de varios. Al venderlo se registra un traspaso.'
-    },
-    tesorero: {
-        termino: 'Tesorero',
-        texto: 'Usuario que hace el trabajo diario (cobrar, registrar gastos, emitir expensas) en los condominios que tiene asignados. No entra a Configuración ni a Usuarios.'
+        texto: 'Dueño de un departamento y responsable de sus expensas: los cargos se emiten a su nombre (por eso figura como «responsable»). Puede haber copropietarios, y al venderlo se registra un traspaso que pasa lo pendiente al nuevo dueño.'
     }
 };

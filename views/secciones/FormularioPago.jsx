@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useId, Fragment } from 'react';
 import Campo from '../components/Campo';
 import EntradaMonto from '../components/EntradaMonto';
 import Casilla from '../components/Casilla';
@@ -8,18 +8,29 @@ import Icono from '../components/Icono';
 import VistaPreviaPago from './VistaPreviaPago';
 import { METODOS_PAGO, MAX_MESES_ADELANTO, CONCEPTO_EXPENSAS } from '../opciones';
 import { dinero, sumar, hoy, coincide } from '../formato';
-import { periodosAdelantados, simularPago, tipoSugerido, esCuotaFutura } from '../logica/pagos';
+import { periodosAdelantados, simularPago, tipoSugerido, esCuotaFutura, SIN_DEPARTAMENTO } from '../logica/pagos';
 import { textoDepartamento } from '../logica/departamentos';
 
 // Con más departamentos que estos se muestra un buscador sobre la lista
 const LISTA_LARGA = 15;
 
-// Campos del pago (izquierda) y cuenta del departamento con la vista previa (derecha)
+// Métodos de pago como botones, en el orden en que más se usan
+const ORDEN_METODOS = ['efectivo', 'QR', 'transferencia', 'tarjeta'];
+const BOTONES_METODO = ORDEN_METODOS.map((valor) => METODOS_PAGO.find((m) => m.valor === valor));
+
+// Campos del pago (izquierda) y cuenta del departamento con la vista previa (derecha).
+// Arriba lo que se llena en cada cobro (departamento, monto, método, fecha); el resto va plegado en «Más datos».
 //   pendientes: cargos con saldo de todos los departamentos (con las cuotas futuras de los planes de pago)
 //   cuotas: cuotas extraordinarias en curso (para donar el excedente como aporte voluntario)
 export default function FormularioPago({ formulario, cambiar, actualizar, departamentos, tipos, pendientes, cuotas = [] }) {
     const esNuevo = formulario.id_ingreso == 0;
     const aplica = formulario.aplica_deuda;
+    // Ingreso del condominio (sin departamento). Si id_departamento está vacío y no es esto, todavía no se eligió:
+    // la lista empieza vacía a propósito, para no cobrar al departamento equivocado
+    const sinDepartamento = formulario.id_departamento === '' && (formulario.sin_departamento || !esNuevo);
+    // «Más datos» va plegado al registrar; al corregir un recibo es casi lo único que se puede cambiar
+    const masDatosAbierto = !esNuevo || formulario.mas_datos;
+    const idMetodo = useId();
     const meses = Number(formulario.meses_adelantados) || 0;
     const departamento = departamentos.find((d) => d.id_departamento == formulario.id_departamento);
     const cuota = Number(departamento ? departamento.cuota_mensual : 0);
@@ -33,16 +44,21 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
     const deudaHoyDe = (idDepartamento) => sumar(pendientes.filter((c) => c.id_departamento == idDepartamento && !esCuotaFutura(c)), 'saldo');
     const listaDepartamentos = departamentos.filter((d) => d.id_departamento == formulario.id_departamento
         || coincide(buscarDepartamento, d.numero, d.propietario));
+    const conAdelanto = esNuevo && aplica && departamento;
+    // Lo que hay dentro de «Más datos», para verlo sin abrirlo
+    const tipo = tipos.find((t) => t.id_tipo_ingreso == formulario.id_tipo_ingreso);
+    const resumenMasDatos = [tipo ? tipo.nombre : '', formulario.concepto, formulario.pagador].filter((texto) => texto).join(' · ');
 
-    const adelantos = esNuevo && aplica && departamento
+    const adelantos = conAdelanto
         ? periodosAdelantados(departamento.ultima_expensa, meses)
             .map((periodo) => ({ clave: 'nuevo-' + periodo, concepto: CONCEPTO_EXPENSAS, periodo, saldo: cuota, nuevo: true }))
         : [];
-    const cargosVista = deudas.map((c) => ({ clave: 'cargo-' + c.id_cargo, concepto: c.concepto, periodo: c.periodo, saldo: c.saldo }))
-        .concat(adelantos);
+    const cargosVista = deudas.map((c) => ({
+        clave: 'cargo-' + c.id_cargo, id_cargo: c.id_cargo, concepto: c.concepto, periodo: c.periodo, vencimiento: c.vencimiento, saldo: c.saldo
+    })).concat(adelantos);
     const simulacion = simularPago(formulario.monto, saldoFavor, cargosVista);
     // Excedente de ESTE pago: lo que sobra después de cubrir las deudas (el saldo a favor anterior se usa primero)
-    const excedente = esNuevo && aplica && departamento ? Math.min(simulacion.aFavor, Number(formulario.monto) || 0) : 0;
+    const excedente = conAdelanto ? Math.min(simulacion.aFavor, Number(formulario.monto) || 0) : 0;
     const esAporte = excedente > 0 && formulario.destino_excedente === 'aporte_voluntario';
     const cuotaAporte = cuotas.find((c) => c.id_cuota_extraordinaria == formulario.id_cuota_aporte);
 
@@ -78,17 +94,17 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
     // Al pasar de un departamento a «Sin departamento» (o al revés) también cambian el tipo y el concepto
     // propuestos: un ingreso del condominio no es una expensa.
     function elegirDepartamento(valor) {
-        let veniaSinDepartamento = formulario.id_departamento === '';
-        let cambiaDeClase = (valor === '') !== veniaSinDepartamento;
+        let delCondominio = valor === SIN_DEPARTAMENTO;
+        let cambiaDeClase = delCondominio !== sinDepartamento;
         let elegido = departamentos.find((d) => d.id_departamento == valor);
         actualizar({
-            id_departamento: valor, meses_adelantados: 0,
-            aplica_deuda: valor === '' ? false : (veniaSinDepartamento || aplica),
+            id_departamento: delCondominio ? '' : valor, sin_departamento: delCondominio, meses_adelantados: 0,
+            aplica_deuda: delCondominio ? false : (sinDepartamento || aplica),
             pagador: elegido ? (elegido.propietario || '') : '',
             pagador_documento: elegido ? (elegido.documento_propietario || '') : '',
             ...(cambiaDeClase ? {
-                id_tipo_ingreso: tipoSugerido(tipos, valor !== ''),
-                concepto: valor === '' ? '' : 'Pago de expensas'
+                id_tipo_ingreso: tipoSugerido(tipos, !delCondominio),
+                concepto: delCondominio ? '' : 'Pago de expensas'
             } : {})
         });
     }
@@ -104,39 +120,27 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
                 <div className="row g-3">
                     {!esNuevo && (
                         <div className="col-12">
-                            <Nota tono="info" titulo="Un recibo emitido no cambia de monto, fecha ni departamento">
-                                Aquí se corrigen los demás datos. Si el error está en uno de esos tres, anule este recibo y registre uno nuevo.
-                            </Nota>
+                            <Nota tono="info">El monto, la fecha, el departamento y el método no se cambian: si hay un error, anule el pago.</Nota>
                         </div>
                     )}
                     {esNuevo && departamentos.length > LISTA_LARGA && (
-                        <Campo etiqueta="Buscar departamento" ayuda="Por número o por el nombre del propietario. Enter elige el primero que coincide.">
+                        <Campo etiqueta="Buscar departamento">
                             <input type="search" className="form-control" placeholder="Ej. 203 o Gutiérrez" value={buscarDepartamento}
                                 onChange={(e) => setBuscarDepartamento(e.target.value)} onKeyDown={teclaBuscar} />
                         </Campo>
                     )}
                     <Campo etiqueta="Departamento" requerido>
-                        <select name="id_departamento" className="form-select" value={formulario.id_departamento}
-                            disabled={!esNuevo} onChange={(e) => elegirDepartamento(e.target.value)}>
+                        <select name="id_departamento" className="form-select" disabled={!esNuevo}
+                            value={sinDepartamento ? SIN_DEPARTAMENTO : formulario.id_departamento}
+                            onChange={(e) => elegirDepartamento(e.target.value)}>
+                            <option value="" disabled>Elija un departamento…</option>
                             {listaDepartamentos.map((d) => (
                                 <option key={d.id_departamento} value={d.id_departamento}>{textoDepartamento(d, deudaHoyDe(d.id_departamento))}</option>
                             ))}
-                            <option value="">Sin departamento (ingreso del condominio)</option>
+                            <option value={SIN_DEPARTAMENTO}>Sin departamento (ingreso del condominio)</option>
                         </select>
                     </Campo>
-                    <Campo etiqueta="Tipo de ingreso" requerido>
-                        <select name="id_tipo_ingreso" className="form-select" value={formulario.id_tipo_ingreso} onChange={cambiar}>
-                            <Opciones lista={tipos} valor="id_tipo_ingreso" texto="nombre" />
-                        </select>
-                    </Campo>
-                    {esNuevo && departamento && (
-                        <div className="col-12">
-                            <Casilla etiqueta="Aplicar a la deuda del departamento" marcado={aplica}
-                                descripcion="Desactívelo para ingresos que no pagan cargos, como el alquiler del salón de eventos."
-                                onCambiar={(valor) => actualizar({ aplica_deuda: valor, meses_adelantados: 0 })} />
-                        </div>
-                    )}
-                    {esNuevo && aplica && (
+                    {conAdelanto && (
                         <Campo etiqueta="Meses por adelantado" ancho="col-sm-6" ayuda={cuota > 0 ? 'Cuota mensual ' + dinero(cuota) : undefined}>
                             <div className="contador">
                                 <button type="button" className="btn btn-light" aria-label="Quitar un mes"
@@ -152,9 +156,10 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
                             </div>
                         </Campo>
                     )}
-                    <Campo etiqueta="Monto recibido (Bs)" requerido ancho={esNuevo && aplica ? 'col-sm-6' : 'col-12'}>
-                        <EntradaMonto name="monto" className="monto-entrada" autoFocus={esNuevo} disabled={!esNuevo}
-                            valor={formulario.monto} onChange={cambiar} />
+                    <Campo etiqueta="Monto recibido (Bs)" requerido ancho={conAdelanto ? 'col-sm-6' : 'col-12'}>
+                        {/* Sin departamento elegido, el foco empieza en la lista de departamentos */}
+                        <EntradaMonto name="monto" className="monto-entrada" autoFocus={esNuevo && formulario.id_departamento !== ''}
+                            disabled={!esNuevo} valor={formulario.monto} onChange={cambiar} />
                     </Campo>
                     {esNuevo && aplica && (deuda - saldoFavor > 0 || deudaPlan > 0) && (
                         <div className="col-12 atajos">
@@ -189,7 +194,7 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
                                         onChange={() => actualizar({ destino_excedente: 'saldo_favor' })} />
                                     <span>
                                         <strong>Dejarlo como saldo a favor</strong> <span className="chip">Recomendado</span>
-                                        <small>Es crédito del propietario: se descuenta solo de sus próximos cargos.</small>
+                                        <small>Se descuenta solo de sus próximos cargos.</small>
                                     </span>
                                 </label>
                                 <label className={'excedente-opcion' + (esAporte ? ' elegida' : '') + (cuotas.length === 0 ? ' deshabilitada' : '')}>
@@ -202,7 +207,7 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
                                         <strong>Donarlo como aporte voluntario</strong>
                                         <small>
                                             {cuotas.length === 0 ? 'No hay cuotas extraordinarias en curso.'
-                                                : 'Solo si el propietario lo pide: entra a una cuota como donación y no reduce la cuota de los demás. No se devuelve.'}
+                                                : 'Solo si el propietario lo pide. No baja la cuota de los demás ni se devuelve.'}
                                         </small>
                                     </span>
                                 </label>
@@ -216,33 +221,68 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
                             </fieldset>
                         </div>
                     )}
-                    <Campo etiqueta="Fecha de pago" requerido ancho="col-sm-6">
-                        <input name="fecha" type="date" className="form-control" max={hoy()} disabled={!esNuevo}
-                            value={formulario.fecha} onChange={cambiar} />
-                    </Campo>
-                    <Campo etiqueta="Método de pago" requerido ancho="col-sm-6">
-                        <select name="metodo_pago" className="form-select" value={formulario.metodo_pago} onChange={cambiar}>
-                            <Opciones lista={METODOS_PAGO} />
-                        </select>
+                    <Campo etiqueta="Método de pago" requerido>
+                        {/* Botones en lugar de una lista: un solo clic (las flechas del teclado también lo cambian) */}
+                        <div className="metodos-pago" role="radiogroup" aria-label="Método de pago">
+                            {BOTONES_METODO.map((metodo) => (
+                                <Fragment key={metodo.valor}>
+                                    <input type="radio" className="btn-check" name="metodo_pago" id={idMetodo + metodo.valor} value={metodo.valor}
+                                        checked={formulario.metodo_pago === metodo.valor} disabled={!esNuevo} onChange={cambiar} />
+                                    <label className="btn btn-outline-primary" htmlFor={idMetodo + metodo.valor}>{metodo.texto}</label>
+                                </Fragment>
+                            ))}
+                        </div>
                     </Campo>
                     {formulario.metodo_pago !== 'efectivo' && (
-                        <Campo etiqueta="Nº de referencia" ayuda="El número de la transferencia o del QR, para ubicar el pago en el extracto del banco.">
+                        <Campo etiqueta="Nº de referencia" ancho="col-sm-6" ayuda="Para ubicarlo en el extracto del banco.">
                             <input name="referencia" className="form-control" maxLength="60" placeholder="Ej. 4587123"
                                 value={formulario.referencia} onChange={cambiar} />
                         </Campo>
                     )}
-                    <Campo etiqueta="Recibí de" ancho="col-sm-7" ayuda="Quien entrega el dinero. Puede ser otra persona.">
-                        <input name="pagador" className="form-control" maxLength="120" placeholder="Nombre de quien paga"
-                            value={formulario.pagador} onChange={cambiar} />
+                    <Campo etiqueta="Fecha de pago" requerido ancho="col-sm-6">
+                        <input name="fecha" type="date" className="form-control" max={hoy()} disabled={!esNuevo}
+                            value={formulario.fecha} onChange={cambiar} />
                     </Campo>
-                    <Campo etiqueta="CI o NIT" ancho="col-sm-5">
-                        <input name="pagador_documento" className="form-control" maxLength="20"
-                            value={formulario.pagador_documento} onChange={cambiar} />
-                    </Campo>
-                    <Campo etiqueta="Concepto" requerido>
-                        <input name="concepto" className="form-control" maxLength="180" placeholder="Ej. Pago de expensas"
-                            value={formulario.concepto} onChange={cambiar} />
-                    </Campo>
+
+                    {esNuevo && (
+                        <div className="col-12">
+                            <button type="button" className="mas-datos-boton" aria-expanded={masDatosAbierto}
+                                onClick={() => actualizar({ mas_datos: !masDatosAbierto })}>
+                                <Icono nombre="flecha" tamano={14} className={masDatosAbierto ? 'flecha-abajo' : ''} />
+                                <span>Más datos</span>
+                                {!masDatosAbierto && <span className="mas-datos-resumen">{resumenMasDatos}</span>}
+                            </button>
+                        </div>
+                    )}
+                    {/* Plegado se oculta sin quitarlo del formulario: la ventana sigue sabiendo si algo cambió */}
+                    <div className="col-12" hidden={!masDatosAbierto}>
+                        <div className="row g-3">
+                            <Campo etiqueta="Tipo de ingreso" requerido ancho="col-sm-6">
+                                <select name="id_tipo_ingreso" className="form-select" value={formulario.id_tipo_ingreso} onChange={cambiar}>
+                                    <Opciones lista={tipos} valor="id_tipo_ingreso" texto="nombre" />
+                                </select>
+                            </Campo>
+                            <Campo etiqueta="Concepto" requerido ancho="col-sm-6">
+                                <input name="concepto" className="form-control" maxLength="180" placeholder="Ej. Pago de expensas"
+                                    value={formulario.concepto} onChange={cambiar} />
+                            </Campo>
+                            <Campo etiqueta="Recibí de" ancho="col-sm-7" ayuda="Puede ser otra persona.">
+                                <input name="pagador" className="form-control" maxLength="120" placeholder="Nombre de quien paga"
+                                    value={formulario.pagador} onChange={cambiar} />
+                            </Campo>
+                            <Campo etiqueta="CI o NIT" ancho="col-sm-5">
+                                <input name="pagador_documento" className="form-control" maxLength="20"
+                                    value={formulario.pagador_documento} onChange={cambiar} />
+                            </Campo>
+                            {esNuevo && departamento && (
+                                <div className="col-12">
+                                    <Casilla etiqueta="Aplicar a la deuda del departamento" marcado={aplica}
+                                        descripcion="Desactívelo si no paga cargos (ej. alquiler del salón)."
+                                        onCambiar={(valor) => actualizar({ aplica_deuda: valor, meses_adelantados: 0 })} />
+                                </div>
+                            )}
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -266,11 +306,10 @@ export default function FormularioPago({ formulario, cambiar, actualizar, depart
                         </dl>
                     </div>
                 )}
-                {!departamento ? (
-                    <Nota tono="info" titulo="Ingreso del condominio">
-                        No pertenece a ningún departamento ni paga deudas. Úselo para el alquiler del salón a un tercero,
-                        los intereses del banco u otro dinero que entra al condominio.
-                    </Nota>
+                {sinDepartamento ? (
+                    <Nota tono="info">Ingreso sin departamento (alquiler a terceros, intereses).</Nota>
+                ) : !departamento ? (
+                    <Nota tono="info">Elija el departamento para ver su cuenta.</Nota>
                 ) : !aplica ? (
                     <Nota tono="info">Este ingreso se registra sin aplicarse a la deuda del departamento.</Nota>
                 ) : !esNuevo ? (

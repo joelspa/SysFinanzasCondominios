@@ -2,6 +2,7 @@ const dao = require('./dao');
 const { SQL_PERMITIDO } = require('../services/condominio');
 const { calcularSaldos } = require('../services/caja');
 const { CONCEPTO_EXPENSAS } = require('../config/config');
+const { sinCuotasFuturas } = require('./deuda');
 const objDao = new dao();
 
 // Resumen ejecutivo: cómo están HOY todos los condominios que puede ver el usuario (el administrador, todos;
@@ -20,14 +21,16 @@ const MES_ANTERIOR = " AND x.fecha >= DATE_TRUNC('month', CURRENT_DATE) - INTERV
 const cargos = (valor, condicion = '') => '(SELECT COALESCE(' + valor + ', 0) FROM v_cargo v '
     + 'JOIN departamento d ON d.id_departamento = v.id_departamento WHERE d.id_condominio = c.id_condominio' + condicion + ')';
 const DEL_MES = " AND v.periodo = DATE_TRUNC('month', CURRENT_DATE) AND v.estado <> 'anulado'";
-// Sin las cuotas de planes de pago de los meses que vienen: todavía no se cobran (igual que deuda_hoy en departamentoModel.js)
-const SIN_CUOTAS_FUTURAS = " AND NOT (v.tipo = 'cuota_plan_pago' AND v.periodo > DATE_TRUNC('month', CURRENT_DATE))";
+// Antigüedad de la deuda vencida: días desde que venció cada cargo
+const VENCIDO_HACE = (desde, hasta) => " AND v.estado = 'vencido' AND CURRENT_DATE - v.vencimiento BETWEEN " + desde + ' AND ' + hasta;
 
 // Un conteo sobre otra tabla del condominio c
 const contar = (desde, condicion) => '(SELECT COUNT(*) FROM ' + desde + ' WHERE y.id_condominio = c.id_condominio' + condicion + ')::int';
 
 // Una fila por condominio. Los totales de caja (ingresos, egresos, en efectivo, depósitos y retiros) son los
 // mismos que usa la pantalla Caja y banco: services/caja.js calcula con ellos el disponible, la caja y el banco.
+//   por_cobrar: la deuda de hoy (models/deuda.js); en_mora: lo vencido
+//   mora_30 / mora_90 / mora_mas_90: lo vencido según hace cuánto venció (1 a 30, 31 a 90, más de 90 días)
 //   emitido_mes / cobrado_mes: cobranza de los cargos de este mes (lo que pasó a un plan se cobra en sus cuotas)
 //   sin_expensa: departamentos activos a los que todavía no se les emitió la expensa de este mes ($3 = concepto)
 const SQL_CONDOMINIOS = 'SELECT c.id_condominio, c.nombre, c.direccion, '
@@ -39,8 +42,11 @@ const SQL_CONDOMINIOS = 'SELECT c.id_condominio, c.nombre, c.direccion, '
     + suma('movimiento_caja', " AND x.sentido = 'banco_a_caja'") + ' AS retirado, '
     + suma('ingreso', ESTE_MES) + ' AS ingresos_mes, ' + suma('egreso', ESTE_MES) + ' AS egresos_mes, '
     + suma('ingreso', MES_ANTERIOR) + ' AS ingresos_mes_anterior, ' + suma('egreso', MES_ANTERIOR) + ' AS egresos_mes_anterior, '
-    + cargos('SUM(v.saldo)', SIN_CUOTAS_FUTURAS) + ' AS por_cobrar, '
+    + cargos('SUM(v.saldo)', sinCuotasFuturas('v')) + ' AS por_cobrar, '
     + cargos('SUM(v.saldo)', " AND v.estado = 'vencido'") + ' AS en_mora, '
+    + cargos('SUM(v.saldo)', VENCIDO_HACE(1, 30)) + ' AS mora_30, '
+    + cargos('SUM(v.saldo)', VENCIDO_HACE(31, 90)) + ' AS mora_90, '
+    + cargos('SUM(v.saldo)', VENCIDO_HACE(91, 100000)) + ' AS mora_mas_90, '
     + cargos('COUNT(DISTINCT v.id_departamento)', " AND d.estado = 'activo' AND v.estado = 'vencido'") + '::int AS departamentos_en_mora, '
     + cargos('SUM(v.monto - v.en_plan)', DEL_MES) + ' AS emitido_mes, '
     + cargos('SUM(v.pagado)', DEL_MES) + ' AS cobrado_mes, '

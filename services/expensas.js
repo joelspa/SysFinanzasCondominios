@@ -13,8 +13,14 @@ const SQL_GENERAR = 'INSERT INTO cargo (id_departamento, id_responsable, concept
 
 // Emite la expensa del período ('YYYY-MM') para todos los departamentos activos del condominio
 // o solo para uno. Devuelve los departamentos a los que se les creó.
-function generarExpensas(t, idCondominio, periodo, diaVencimiento, idDepartamento = null) {
+// Antes bloquea los departamentos y a sus propietarios vigentes, en el mismo orden que la emisión de una cuota
+// y el traspaso: si a la vez se registra un traspaso, uno espera al otro y la expensa queda a nombre del
+// propietario correcto.
+async function generarExpensas(t, idCondominio, periodo, diaVencimiento, idDepartamento = null) {
     let vencimiento = periodo + '-' + String(diaVencimiento).padStart(2, '0');
+    let ids = (await t.any('SELECT id_departamento FROM departamento WHERE id_condominio = $1 AND ($2::int IS NULL OR id_departamento = $2) '
+        + 'ORDER BY id_departamento FOR NO KEY UPDATE', [idCondominio, idDepartamento])).map((d) => d.id_departamento);
+    await t.any("SELECT 1 FROM residente WHERE id_departamento = ANY($1::int[]) AND estado = 'activo' FOR UPDATE", [ids]);
     return t.any(SQL_GENERAR, [CONCEPTO_EXPENSAS, periodo + '-01', vencimiento, idCondominio, idDepartamento]);
 }
 

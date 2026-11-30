@@ -11,22 +11,20 @@ import { tieneGuia } from '../guias';
 import { abrirGuia } from './Guia';
 import { recordado, recordar } from '../recordar';
 
+//   tambien: otras secciones que se marcan en esta opción (Cuentas por cobrar reúne en pestañas los cargos,
+//            las cuotas extraordinarias y los planes de pago: views/secciones/PestanasCobro.jsx)
 const grupos = [
     {
         titulo: 'General', opciones: [
             { ruta: '/', texto: 'Panel principal', icono: 'inicio' },
             { ruta: '/resumen', texto: 'Resumen ejecutivo', icono: 'grafico' },
-            { ruta: '/negocio', texto: 'Rendimiento del negocio', icono: 'balanza' },
-            { ruta: '/condominio', texto: 'Condominios', icono: 'edificios' },
-            { ruta: '/ayuda', texto: 'Ayuda y glosario', icono: 'ayuda' }
+            { ruta: '/negocio', texto: 'Ingresos y gastos', icono: 'balanza' }
         ]
     },
     {
         // En el orden del trabajo de cada mes: emitir lo que se cobra, cobrar, gastar, depositar y rendir cuentas
         titulo: 'Finanzas', opciones: [
-            { ruta: '/cargo', texto: 'Cuentas por cobrar', icono: 'cargos' },
-            { ruta: '/cuota', texto: 'Cuotas extraordinarias', icono: 'cuota' },
-            { ruta: '/plan-pago', texto: 'Planes de pago', icono: 'plan' },
+            { ruta: '/cargo', texto: 'Cuentas por cobrar', icono: 'cargos', tambien: ['/cuota', '/plan-pago'] },
             { ruta: '/ingreso', texto: 'Ingresos', icono: 'ingresos' },
             { ruta: '/egreso', texto: 'Gastos', icono: 'gastos' },
             { ruta: '/caja', texto: 'Caja y banco', icono: 'caja' },
@@ -36,8 +34,7 @@ const grupos = [
     {
         titulo: 'Administración', opciones: [
             { ruta: '/departamento', texto: 'Departamentos', icono: 'departamentos' },
-            { ruta: '/propietario', texto: 'Propietarios', icono: 'residentes' },
-            { ruta: '/persona', texto: 'Personas', icono: 'personas' }
+            { ruta: '/propietario', texto: 'Propietarios', icono: 'residentes' }
         ]
     },
     {
@@ -48,18 +45,28 @@ const grupos = [
     }
 ];
 
-// Páginas de detalle: se marcan dentro de su sección del menú
+// Páginas de detalle y secciones dentro de otra opción: se marcan dentro de su opción del menú
 const subpaginas = {
     '/departamento/ficha': 'Ficha del departamento',
+    '/departamento/certificado': 'Certificado de no adeudo',
     '/ingreso/comprobante': 'Recibo',
     '/cargo/avisos': 'Avisos de cobranza',
+    '/cuota': 'Cuotas extraordinarias',
     '/cuota/nueva': 'Nueva cuota',
     '/cuota/detalle': 'Detalle de la cuota',
+    '/plan-pago': 'Planes de pago',
+    '/plan-pago/convenio': 'Convenio de pago',
     '/egreso/comprobante': 'Comprobante'
 };
 
+// Páginas de un registro de un condominio (una ficha, un recibo...): al cambiar de condominio se vuelve al listado
+const DE_UN_REGISTRO = ['/departamento/ficha', '/departamento/certificado', '/ingreso/comprobante', '/cuota/detalle',
+    '/plan-pago/convenio', '/egreso/comprobante'];
+
+const dentroDe = (ruta, base) => ruta === base || (base !== '/' && ruta.startsWith(base + '/'));
+
 function perteneceA(ruta, opcion) {
-    return ruta === opcion.ruta || (opcion.ruta !== '/' && ruta.startsWith(opcion.ruta + '/'));
+    return dentroDe(ruta, opcion.ruta) || (opcion.tambien || []).some((base) => dentroDe(ruta, base));
 }
 
 // Grupos del menú que puede ver el usuario: las páginas de RUTAS_ADMIN son solo del administrador
@@ -91,7 +98,7 @@ export default function Menu({ ruta, usuario }) {
             setMensaje({ tipo: 'danger', texto: resultado.Mensaje });
             return;
         }
-        window.location.href = subpaginas[ruta] && actual ? actual.ruta : window.location.pathname;
+        window.location.href = DE_UN_REGISTRO.includes(ruta) ? ruta.slice(0, ruta.lastIndexOf('/')) : window.location.pathname;
     }
 
     // La guía se abre sola solo en el panel principal. En las demás pantallas, mientras el usuario no vio
@@ -175,7 +182,7 @@ export default function Menu({ ruta, usuario }) {
                     {subpaginas[ruta] && actual ? (
                         <><a href={actual.ruta}>{actual.texto}</a> <span className="mx-1">/</span> <strong>{subpaginas[ruta]}</strong></>
                     ) : (
-                        <strong>{actual ? actual.texto : 'Panel principal'}</strong>
+                        <strong>{actual ? actual.texto : (ruta === '/ayuda' ? 'Ayuda' : 'Panel principal')}</strong>
                     )}
                 </div>
                 <div className="barra-rapida ms-auto">
@@ -183,11 +190,14 @@ export default function Menu({ ruta, usuario }) {
                     {tieneGuia(ruta) && (
                         <button type="button" className={'boton-guia' + (guiaNueva ? ' nueva' : '')} data-guia="boton-guia" onClick={verGuia}
                             aria-label="Guía de esta pantalla"
-                            title={guiaNueva ? 'Esta pantalla tiene una guía que todavía no vio' : 'Ver la guía de esta pantalla'}>
-                            <Icono nombre="ayuda" tamano={17} />
-                            <span>Guía de esta pantalla</span>
+                            title={guiaNueva ? 'Esta pantalla tiene una guía que todavía no vio' : 'Guía de esta pantalla'}>
+                            <Icono nombre="info" tamano={18} />
                         </button>
                     )}
+                    <a className={'boton-guia' + (ruta === '/ayuda' ? ' activo' : '')} href="/ayuda" data-guia="boton-ayuda"
+                        aria-label="Ayuda y glosario" title="Ayuda y glosario">
+                        <Icono nombre="ayuda" tamano={18} />
+                    </a>
                     {ruta !== '/ingreso' && (
                         <a className="btn btn-primary btn-sm boton-cobrar" href="/ingreso?nuevo=1">
                             <Icono nombre="mas" tamano={15} /> Registrar pago

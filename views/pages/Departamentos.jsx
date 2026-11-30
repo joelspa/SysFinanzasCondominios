@@ -81,7 +81,7 @@ export default function Departamentos() {
                 },
                 { etiqueta: 'Expensas mensuales', valor: dinero(sumar(activos, 'cuota_mensual')) },
                 {
-                    etiqueta: 'Deuda total', valor: dinero(sumar(departamentos, 'deuda_hoy')), ayuda: 'deudaTotal',
+                    etiqueta: 'Deuda de hoy', valor: dinero(sumar(departamentos, 'deuda_hoy')), ayuda: 'deudaHoy',
                     detalle: conDeuda.length + (conDeuda.length === 1 ? ' departamento con deuda' : ' departamentos con deuda'),
                     tono: conDeuda.length > 0 ? 'critico' : undefined
                 }

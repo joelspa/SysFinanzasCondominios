@@ -2,6 +2,7 @@ import { useState } from 'react';
 import useDatos from '../hooks/useDatos';
 import { dinero, dineroConSigno, formatoFecha, capitalizar, hoy, mesActual, mesLargo, sumar, numeroRecibo, cantidad } from '../formato';
 import { enlaceFicha } from '../logica/departamentos';
+import { nombreResultado, resultadoConSigno } from '../logica/resumen';
 import Encabezado from '../components/Encabezado';
 import Cargando from '../components/Cargando';
 import Membrete from '../components/Membrete';
@@ -34,6 +35,10 @@ export default function ReporteMensual() {
     const totalEgresos = sumar(egresos);
     const resultado = totalIngresos - totalEgresos;
     const nombreMes = mesLargo(mes);
+    // La cobranza se mide al cierre del mes (lo cobrado hasta su último día); el mes en curso, hasta hoy
+    const [anio, numeroMes] = mes.split('-').map(Number);
+    const cierre = new Date(anio, numeroMes, 0).toLocaleDateString('en-CA');
+    const esMesActual = mes === mesActual();
 
     return (
         <>
@@ -64,7 +69,7 @@ export default function ReporteMensual() {
                     { etiqueta: 'Gastos del mes', valor: dinero(totalEgresos), detalle: cantidad(egresos.length, 'gasto', 'gastos') },
                     {
                         etiqueta: 'Saldo al final del mes', valor: dineroConSigno(final.saldo),
-                        detalle: (resultado >= 0 ? 'Ganancia de ' : 'Pérdida de ') + dinero(Math.abs(resultado)) + ' en el mes',
+                        detalle: nombreResultado(resultado) + ' del mes: ' + resultadoConSigno(resultado),
                         tono: Number(final.saldo) < 0 ? 'critico' : 'bueno'
                     }
                 ]} />
@@ -171,7 +176,10 @@ export default function ReporteMensual() {
 
                 <section className="panel">
                     <div className="panel-cabecera">
-                        <div><h2>Cobranza de {nombreMes}</h2><p>Expensas y demás cargos emitidos para ese mes</p></div>
+                        <div>
+                            <h2>Cobranza de {nombreMes}, {esMesActual ? 'hasta hoy' : 'al cierre del mes'}</h2>
+                            <p>Lo cobrado hasta el {formatoFecha(esMesActual ? hoy() : cierre)} de los cargos emitidos para ese mes</p>
+                        </div>
                     </div>
                     <div className="panel-cuerpo">
                         {cobranza.cargos === 0 ? (
@@ -197,7 +205,10 @@ export default function ReporteMensual() {
 
                 <section className="panel panel-tabla">
                     <div className="panel-cabecera">
-                        <div><h2>Departamentos en mora</h2><p>Con cargos vencidos al {formatoFecha(hoy())}</p></div>
+                        <div>
+                            <h2>Departamentos con deuda vencida a hoy ({formatoFecha(hoy())})</h2>
+                            <p>Es la situación de hoy, no la del mes del reporte</p>
+                        </div>
                         {morosos.length > 0 && <span className="panel-total texto-deuda">{dinero(sumar(morosos, 'deuda'))}</span>}
                     </div>
                     {morosos.length === 0 ? (

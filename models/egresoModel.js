@@ -49,13 +49,14 @@ class egresoModel {
     }
 
     // Un comprobante emitido no cambia de monto ni de fecha: si hubo un error se anula y se registra
-    // otro. Solo se corrigen los datos que no mueven dinero, y solo en gastos no anulados.
+    // otro. Solo se corrigen los datos que no mueven dinero, y solo en gastos no anulados. El método de pago
+    // tampoco se cambia: decide si el dinero salió de la caja o del banco.
     async ActualizarEgreso(idCondominio, data) {
         let sql = 'UPDATE egreso SET id_tipo_egreso = $1, concepto = $2, proveedor = $3, numero_documento = $4, '
-            + 'metodo_pago = $5, observacion = $6 '
-            + "WHERE id_egreso = $7 AND id_condominio = $8 AND estado = 'registrado' RETURNING id_egreso";
+            + 'observacion = $5 '
+            + "WHERE id_egreso = $6 AND id_condominio = $7 AND estado = 'registrado' RETURNING id_egreso";
         let params = [data.id_tipo_egreso, data.concepto, data.proveedor, data.numero_documento,
-            data.metodo_pago, data.observacion, data.id_egreso, idCondominio];
+            data.observacion, data.id_egreso, idCondominio];
         let editado = await objDao.obtenerUno(sql, params);
         if (!editado) {
             throw new Error('Solo se pueden editar gastos registrados (no anulados)');

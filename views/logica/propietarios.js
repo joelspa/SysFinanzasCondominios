@@ -27,6 +27,13 @@ export function textoSalida(propietario) {
     return puedeTenerSalida(propietario) ? 'Sin fecha de salida' : 'Propiedad vigente';
 }
 
+// Estados que se pueden elegir en el formulario. Un propietario anterior no vuelve a ser vigente: si volvió
+// a comprar el departamento corresponde un traspaso (misma regla que models/residenteModel.js)
+export function estadosPermitidos(propietarios, formulario) {
+    let guardado = propietarios.find((r) => r.id_residente == formulario.id_residente);
+    return guardado && guardado.estado === 'inactivo' ? ESTADOS_PROPIEDAD.filter((e) => e.valor === 'inactivo') : ESTADOS_PROPIEDAD;
+}
+
 // 'activo' -> 'Vigente', 'inactivo' -> 'Anterior'
 export function textoEstadoPropiedad(estado) {
     return (ESTADOS_PROPIEDAD.find((e) => e.valor === estado) || { texto: estado }).texto;

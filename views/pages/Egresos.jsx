@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import useCrud from '../hooks/useCrud';
 import usePaginas from '../hooks/usePaginas';
+import { parametro } from '../ruta';
 import { coincide, dinero, dineroConSigno, formatoFecha, capitalizar, hoy, mesActual, mesLargo, sumar, numeroRecibo, textoAnulacion } from '../formato';
 import { ESTADOS_MOVIMIENTO, METODOS_PAGO, METODO_EFECTIVO } from '../opciones';
 import Encabezado from '../components/Encabezado';
@@ -42,6 +43,16 @@ export default function Egresos() {
         });
     }
 
+    // Con ?nuevo=1 en la dirección se abre el formulario de un gasto nuevo (cuando ya cargaron los tipos)
+    const abrirNuevo = useRef(parametro('nuevo') === '1');
+    useEffect(() => {
+        if (!crud.cargando && abrirNuevo.current) {
+            adicionar();
+            abrirNuevo.current = false;
+            window.history.replaceState(null, '', '/egreso');
+        }
+    }, [crud.cargando]);
+
     async function anular(motivo) {
         let error = await crud.ejecutar('/api/egreso/anularEgreso', { id_egreso: aAnular.id_egreso, motivo },
             'El gasto se anuló y su monto volvió al saldo disponible');
@@ -73,7 +84,7 @@ export default function Egresos() {
     return (
         <>
             <Encabezado titulo="Gastos"
-                descripcion="Pagos del condominio a proveedores y personal. En efectivo salen de la caja; con los demás métodos, del banco."
+                descripcion="Pagos a proveedores y personal."
                 textoBoton="Registrar gasto" onAdicionar={adicionar} />
             <Alerta mensaje={crud.mensaje} onCerrar={crud.cerrarMensaje} />
 
@@ -84,12 +95,12 @@ export default function Egresos() {
                     tono: saldo < 0 ? 'critico' : 'bueno'
                 },
                 { etiqueta: 'Gastado en ' + mesLargo(mesActual()), valor: dinero(caja.egresos_mes) },
+                // Negativo con signo (−Bs), nunca «pérdida» junto a un monto positivo
                 {
-                    etiqueta: resultadoMes >= 0 ? 'Ganancia del mes' : 'Pérdida del mes', valor: dinero(Math.abs(resultadoMes)),
-                    detalle: 'Ingresos ' + dinero(caja.ingresos_mes) + ' · Gastos ' + dinero(caja.egresos_mes),
+                    etiqueta: 'Resultado de ' + mesLargo(mesActual()), valor: dineroConSigno(resultadoMes),
+                    detalle: 'Ingresos ' + dinero(caja.ingresos_mes) + ' menos gastos',
                     tono: resultadoMes < 0 ? 'critico' : undefined
-                },
-                { etiqueta: 'Total gastado', valor: dinero(caja.egresos), detalle: 'Desde el inicio' }
+                }
             ]} />
 
             <PanelTabla mostrados={filtrados.length} total={egresos.length} paginas={paginas} herramientas={<>
@@ -157,14 +168,11 @@ export default function Egresos() {
             {formulario && (
                 <Modal titulo={esNuevo ? 'Registrar gasto' : 'Corregir comprobante Nº ' + numeroRecibo(formulario.numero)}
                     textoAceptar={esNuevo ? 'Registrar gasto' : 'Guardar cambios'}
-                    descripcion="Guarde el número de factura o recibo del proveedor como respaldo."
                     error={crud.error} onCerrar={crud.cerrarFormulario} onAceptar={crud.guardar}>
                     <div className="row g-3">
                         {!esNuevo && (
                             <div className="col-12">
-                                <Nota tono="info" titulo="Un comprobante emitido no cambia de monto ni de fecha">
-                                    Aquí se corrigen los demás datos. Si el error está en el monto o la fecha, anule este gasto y registre uno nuevo.
-                                </Nota>
+                                <Nota tono="info">El monto, la fecha y el método no se cambian: si hay un error, anule el gasto.</Nota>
                             </div>
                         )}
                         <Campo etiqueta="Tipo de gasto" requerido ancho="col-md-6" ayuda={tipoElegido ? tipoElegido.descripcion : undefined}>
@@ -192,7 +200,7 @@ export default function Egresos() {
                             <EntradaMonto name="monto" className="monto-entrada" disabled={!esNuevo} valor={formulario.monto} onChange={crud.cambiar} />
                         </Campo>
                         <Campo etiqueta="Método de pago" requerido ancho="col-md-6">
-                            <select name="metodo_pago" className="form-select" value={formulario.metodo_pago} onChange={crud.cambiar}>
+                            <select name="metodo_pago" className="form-select" value={formulario.metodo_pago} disabled={!esNuevo} onChange={crud.cambiar}>
                                 <Opciones lista={METODOS_PAGO} />
                             </select>
                         </Campo>
@@ -218,7 +226,7 @@ export default function Egresos() {
 
             {aAnular && (
                 <ModalAnular titulo="Anular gasto" placeholder="Ej. Se registró dos veces"
-                    descripcion="El gasto queda en el historial como anulado, con su motivo y quién lo anuló, y su monto vuelve al saldo disponible."
+                    descripcion="Queda en el historial como anulado y su monto vuelve al saldo disponible."
                     onCerrar={() => setAAnular(null)} onConfirmar={anular}>
                     Comprobante Nº <b>{numeroRecibo(aAnular.numero)}</b>: gasto de <b>{dinero(aAnular.monto)}</b> por <b>{aAnular.concepto}</b> del {formatoFecha(aAnular.fecha)}.
                 </ModalAnular>

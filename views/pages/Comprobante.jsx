@@ -70,7 +70,7 @@ export default function Comprobante() {
             {ingreso.estado === 'registrado' && ingreso.departamento && (
                 <p className="comprobante-pie">
                     {/* Es el saldo de hoy, no el del día del pago: si el recibo se reimprime después, la fecha lo aclara */}
-                    Saldo del departamento al {formatoFecha(hoy())}: deuda {dinero(ingreso.deuda)} · a favor {dinero(ingreso.saldo_favor)}
+                    Saldo del departamento al {formatoFecha(hoy())}: deuda de hoy {dinero(ingreso.deuda)} · a favor {dinero(ingreso.saldo_favor)}
                 </p>
             )}
         </DocumentoComprobante>

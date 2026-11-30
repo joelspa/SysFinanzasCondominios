@@ -2,17 +2,23 @@ import { useState } from 'react';
 import useDatos from '../hooks/useDatos';
 import Icono from '../components/Icono';
 import Alerta from '../components/Alerta';
+import Ayuda from '../components/Ayuda';
 import Indicador from '../components/Indicador';
 import Cargando from '../components/Cargando';
 import CifraAnimada from '../components/CifraAnimada';
 import BarraProgreso from '../components/BarraProgreso';
-import { dinero, dineroConSigno, formatoFecha, hoy, mesActual, desplazarMes, mesLargo, mesAbreviado, capitalizar, sumar, cantidad } from '../formato';
-import { porcentaje, morosidad, resultadoMes, resultadoMesAnterior, saludCondominio, avisosDe, irA } from '../logica/resumen';
+import { BarraEstados } from '../components/Graficos';
+import { dinero, dineroConSigno, formatoFecha, hoy, mesActual, desplazarMes, mesLargo, mesAbreviado, sumar, cantidad } from '../formato';
+import {
+    porcentaje, morosidad, tonoMorosidad, resultadoMes, resultadoMesAnterior, nombreResultado, resultadoConSigno,
+    saludCondominio, avisosDe, irA
+} from '../logica/resumen';
 
 // Resumen ejecutivo: cómo están HOY todos los condominios que administra el usuario, sumados y comparados,
-// con lo que requiere atención en cada uno. El panel de cada condominio sigue en Inicio; lo que entró y
-// salió en un período, en Rendimiento del negocio (solo el administrador).
-//   usuario: el administrador ve el botón hacia Rendimiento del negocio
+// con lo que requiere atención en cada uno. La tabla del final es el único lugar donde se comparan los
+// condominios («Ver panel» entra a trabajar en uno); lo que entró y salió en un período está en Ingresos y
+// gastos (solo el administrador).
+//   usuario: el administrador ve el botón hacia Ingresos y gastos
 export default function ResumenEjecutivo({ usuario }) {
     const resumen = useDatos('/api/resumen/obtenerResumen', null);
     const [mensaje, setMensaje] = useState(null);
@@ -25,13 +31,23 @@ export default function ResumenEjecutivo({ usuario }) {
     const disponible = sumar(condominios, 'saldo');
     const resultado = condominios.reduce((s, c) => s + resultadoMes(c), 0);
     const anterior = condominios.reduce((s, c) => s + resultadoMesAnterior(c), 0);
-    const porCobrar = sumar(condominios, 'por_cobrar');
+    const deudaHoy = sumar(condominios, 'por_cobrar');
     const enMora = sumar(condominios, 'en_mora');
     const departamentos = sumar(condominios, 'departamentos');
     const enMoraDepartamentos = sumar(condominios, 'departamentos_en_mora');
     const morosidadTotal = porcentaje(enMoraDepartamentos, departamentos);
     const cobranzaMes = porcentaje(sumar(condominios, 'cobrado_mes'), sumar(condominios, 'emitido_mes'));
     const avisos = avisosDe(condominios);
+
+    // Antigüedad de la deuda vencida: hace cuánto venció lo que está en mora (las tres partes suman en_mora)
+    const antiguedad = [
+        { clave: 'mora_30', etiqueta: '1 a 30 días', tono: 'aviso' },
+        { clave: 'mora_90', etiqueta: '31 a 90 días', tono: 'critico' },
+        { clave: 'mora_mas_90', etiqueta: 'Más de 90 días', tono: 'critico-oscuro' }
+    ].map((s) => {
+        let monto = sumar(condominios, s.clave);
+        return { ...s, monto, detalle: porcentaje(monto, enMora).toFixed(0) + '% de lo vencido' };
+    });
 
     return (
         <>
@@ -43,7 +59,7 @@ export default function ResumenEjecutivo({ usuario }) {
                 <div className="encabezado-acciones no-imprimir">
                     <button className="btn btn-light" onClick={() => window.print()}><Icono nombre="imprimir" tamano={16} /> Imprimir</button>
                     {usuario.rol === 'admin' && (
-                        <a className="btn btn-outline-primary" href="/negocio"><Icono nombre="balanza" tamano={16} /> Ver rendimiento del negocio</a>
+                        <a className="btn btn-outline-primary" href="/negocio"><Icono nombre="balanza" tamano={16} /> Ver ingresos y gastos</a>
                     )}
                 </div>
             </div>
@@ -56,23 +72,24 @@ export default function ResumenEjecutivo({ usuario }) {
                     </Indicador>
                 </div>
                 <div className="col-sm-6 col-xl-3">
-                    <Indicador etiqueta="Resultado del mes" ayuda="resultadoMes" icono="balanza" tono={resultado < 0 ? 'critico' : ''}
-                        valor={<span className={resultado < 0 ? 'baja' : ''}><CifraAnimada valor={resultado} formato={dineroConSigno} /></span>}>
+                    <Indicador etiqueta={nombreResultado(resultado) + ' del mes'} ayuda="resultadoMes" icono="balanza" tono={resultado < 0 ? 'critico' : ''}
+                        valor={<span className={resultado < 0 ? 'baja' : ''}><CifraAnimada valor={resultado} formato={resultadoConSigno} /></span>}>
                         <span className="indicador-detalle">
-                            {capitalizar(mesLargo(esteMes))} · en {mesLargo(desplazarMes(esteMes, -1))} fue{' '}
-                            <b className={anterior >= 0 ? 'sube' : 'baja'}>{dineroConSigno(anterior)}</b>
+                            En {mesLargo(desplazarMes(esteMes, -1))}:{' '}
+                            <b className={anterior >= 0 ? 'sube' : 'baja'}>{resultadoConSigno(anterior)}</b>
                         </span>
                     </Indicador>
                 </div>
                 <div className="col-sm-6 col-xl-3">
-                    <Indicador etiqueta="Por cobrar" ayuda="deudaTotal" icono="reloj" tono="aviso" valor={<CifraAnimada valor={porCobrar} formato={dinero} />}>
+                    <Indicador etiqueta="Deuda de hoy" ayuda="deudaHoy" icono="reloj" tono="aviso" valor={<CifraAnimada valor={deudaHoy} formato={dinero} />}>
                         <span className="indicador-detalle">
-                            {enMora === 0 ? 'Nada en mora' : <><b className="baja">{dinero(enMora)} en mora</b> · cobranza de {mesLargo(esteMes)}: {cobranzaMes.toFixed(0)}%</>}
+                            {enMora === 0 ? 'Nada en mora' : <b className="baja">{dinero(enMora)} en mora</b>}
+                            {' '}· cobranza de {mesLargo(esteMes)}: {cobranzaMes.toFixed(0)}%
                         </span>
                     </Indicador>
                 </div>
                 <div className="col-sm-6 col-xl-3">
-                    <Indicador etiqueta="Morosidad" icono="departamentos" tono={morosidadTotal > 15 ? 'critico' : ''} valor={morosidadTotal.toFixed(0) + '%'}>
+                    <Indicador etiqueta="Morosidad" ayuda="morosidad" icono="departamentos" tono={tonoMorosidad(morosidadTotal)} valor={morosidadTotal.toFixed(0) + '%'}>
                         <span className="indicador-detalle">{enMoraDepartamentos} de {departamentos} departamentos con deuda vencida</span>
                         <div className="medidor medidor-mora"><span style={{ width: morosidadTotal + '%' }}></span></div>
                     </Indicador>
@@ -80,7 +97,7 @@ export default function ResumenEjecutivo({ usuario }) {
             </div>
 
             <div className="row g-4 mb-4">
-                <div className="col-lg-6">
+                <div className="col-lg-6 col-xl-4">
                     <section className="panel h-100 d-flex flex-column">
                         <div className="panel-cabecera">
                             <div>
@@ -106,7 +123,23 @@ export default function ResumenEjecutivo({ usuario }) {
                         )}
                     </section>
                 </div>
-                <div className="col-lg-6">
+                <div className="col-lg-6 col-xl-4">
+                    <section className="panel h-100">
+                        <div className="panel-cabecera">
+                            <div>
+                                <h2>Antigüedad de la deuda vencida</h2>
+                                <p>Hace cuánto venció lo que está en mora</p>
+                            </div>
+                            {enMora > 0 && <span className="panel-total texto-deuda">{dinero(enMora)}</span>}
+                        </div>
+                        <div className="panel-cuerpo">
+                            {enMora === 0
+                                ? <div className="panel-vacio">Ningún departamento tiene deuda vencida.</div>
+                                : <BarraEstados segmentos={antiguedad} />}
+                        </div>
+                    </section>
+                </div>
+                <div className="col-lg-12 col-xl-4">
                     <section className="panel h-100 d-flex flex-column">
                         <div className="panel-cabecera">
                             <div>
@@ -139,8 +172,8 @@ export default function ResumenEjecutivo({ usuario }) {
             <section className="panel panel-tabla">
                 <div className="panel-cabecera">
                     <div>
-                        <h2>Comparación por condominio</h2>
-                        <p>Crítico: disponible negativo o más del 30% en mora · Atención: más del 15% en mora, pérdida en el mes o planes atrasados</p>
+                        <h2>Comparación por condominio<Ayuda termino="estadoCondominio" /></h2>
+                        <p>El estado sigue un semáforo · «Ver panel» pasa a trabajar en ese condominio</p>
                     </div>
                 </div>
                 <div className="table-responsive">
@@ -151,7 +184,7 @@ export default function ResumenEjecutivo({ usuario }) {
                                 <th>Estado</th>
                                 <th className="text-end">Disponible</th>
                                 <th className="text-end">Resultado del mes</th>
-                                <th className="text-end">Por cobrar</th>
+                                <th className="text-end">Deuda de hoy</th>
                                 <th className="text-end">Morosidad</th>
                                 <th className="columna-progreso">Cobranza del mes</th>
                             </tr>
@@ -160,6 +193,7 @@ export default function ResumenEjecutivo({ usuario }) {
                             {condominios.map((c) => {
                                 let salud = saludCondominio(c);
                                 let resultadoC = resultadoMes(c);
+                                let mora = Number(c.en_mora);
                                 return (
                                     <tr key={c.id_condominio}>
                                         <td>
@@ -177,10 +211,13 @@ export default function ResumenEjecutivo({ usuario }) {
                                         </td>
                                         <td className={'text-end numero fw-semibold' + (Number(c.saldo) < 0 ? ' baja' : '')}
                                             title={'Caja ' + dinero(c.efectivo) + ' · Banco ' + dinero(c.banco)}>{dineroConSigno(c.saldo)}</td>
-                                        <td className={'text-end numero' + (resultadoC < 0 ? ' baja' : ' sube')}>{dineroConSigno(resultadoC)}</td>
+                                        <td className={'text-end numero' + (resultadoC < 0 ? ' baja' : ' sube')}>{resultadoConSigno(resultadoC)}</td>
                                         <td className="text-end numero">
                                             {dinero(c.por_cobrar)}
-                                            {Number(c.en_mora) > 0 && <span className="secundario texto-deuda">{dinero(c.en_mora)} en mora</span>}
+                                            {mora > 0 && <span className="secundario texto-deuda">{dinero(mora)} en mora</span>}
+                                            {Number(c.mora_mas_90) > 0 && (
+                                                <span className="secundario">{porcentaje(c.mora_mas_90, mora).toFixed(0)}% con más de 90 días</span>
+                                            )}
                                         </td>
                                         <td className="text-end numero">
                                             {morosidad(c).toFixed(0)}%
@@ -201,8 +238,8 @@ export default function ResumenEjecutivo({ usuario }) {
                                 <th>Total</th>
                                 <th></th>
                                 <th className="text-end numero">{dineroConSigno(disponible)}</th>
-                                <th className="text-end numero">{dineroConSigno(resultado)}</th>
-                                <th className="text-end numero">{dinero(porCobrar)}</th>
+                                <th className="text-end numero">{resultadoConSigno(resultado)}</th>
+                                <th className="text-end numero">{dinero(deudaHoy)}</th>
                                 <th className="text-end numero">{morosidadTotal.toFixed(0)}%</th>
                                 <th className="numero">{cobranzaMes.toFixed(0)}% cobrado</th>
                             </tr>

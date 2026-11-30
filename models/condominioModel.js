@@ -5,15 +5,11 @@ const objDao = new dao();
 const SQL_CONDOMINIO = 'SELECT id_condominio, nombre, direccion, nit, telefono, correo, dia_vencimiento '
     + 'FROM condominio WHERE id_condominio = $1';
 
-// Movimientos registrados (no anulados) y cargos de cada condominio, para el resumen
-const cargosDe = (condicion) => '(SELECT COALESCE(SUM(v.saldo), 0) FROM v_cargo v '
-    + 'JOIN departamento d ON d.id_departamento = v.id_departamento WHERE d.id_condominio = c.id_condominio' + condicion + ')';
-const SQL_RESUMEN = 'SELECT c.id_condominio, c.nombre, c.direccion, '
-    + '(SELECT COUNT(*) FROM departamento d WHERE d.id_condominio = c.id_condominio)::int AS departamentos, '
-    + "(SELECT COALESCE(SUM(monto), 0) FROM ingreso i WHERE i.id_condominio = c.id_condominio AND i.estado = 'registrado') AS ingresos, "
-    + "(SELECT COALESCE(SUM(monto), 0) FROM egreso e WHERE e.id_condominio = c.id_condominio AND e.estado = 'registrado') AS egresos, "
-    + cargosDe('') + ' AS por_cobrar, ' + cargosDe(" AND v.estado = 'vencido'") + ' AS en_mora, '
-    // con_movimientos: ya tiene departamentos, pagos o gastos (no se puede eliminar)
+// Lista de condominios para administrarlos (Configuración → Condominios). Las cifras de cada uno
+// están en el Resumen ejecutivo (models/resumenModel.js), con una sola forma de calcularlas.
+//   con_movimientos: ya tiene departamentos, pagos o gastos (no se puede eliminar)
+const SQL_LISTA = 'SELECT c.id_condominio, c.nombre, c.direccion, c.dia_vencimiento, '
+    + "(SELECT COUNT(*) FROM departamento d WHERE d.id_condominio = c.id_condominio AND d.estado = 'activo')::int AS departamentos, "
     + '(EXISTS (SELECT 1 FROM departamento d WHERE d.id_condominio = c.id_condominio) '
     + 'OR EXISTS (SELECT 1 FROM ingreso i WHERE i.id_condominio = c.id_condominio) '
     + 'OR EXISTS (SELECT 1 FROM egreso e WHERE e.id_condominio = c.id_condominio)) AS con_movimientos '
@@ -32,9 +28,9 @@ class condominioModel {
         return objDao.consultar(sql, [usuario.rol, usuario.id_usuario]);
     }
 
-    // Resumen de cada condominio que puede ver el usuario: dinero disponible, por cobrar y en mora
-    ObtenerResumen(usuario) {
-        let sql = SQL_RESUMEN + 'WHERE ' + SQL_PERMITIDO + ' ORDER BY c.nombre, c.id_condominio';
+    // Condominios que puede ver el usuario, para administrarlos
+    ObtenerCondominios(usuario) {
+        let sql = SQL_LISTA + 'WHERE ' + SQL_PERMITIDO + ' ORDER BY c.nombre, c.id_condominio';
         return objDao.consultar(sql, [usuario.rol, usuario.id_usuario]);
     }
 
@@ -64,7 +60,7 @@ class condominioModel {
     // Sus tipos de departamento se van con él; los accesos de tesoreros se borran solos (ON DELETE CASCADE).
     EliminarCondominio(idCondominio) {
         return objDao.transaccion(async function (t) {
-            let condominio = await t.oneOrNone(SQL_RESUMEN + 'WHERE c.id_condominio = $1', [idCondominio]);
+            let condominio = await t.oneOrNone(SQL_LISTA + 'WHERE c.id_condominio = $1', [idCondominio]);
             if (!condominio) {
                 return;
             }

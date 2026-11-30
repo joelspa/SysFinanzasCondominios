@@ -6,7 +6,8 @@ import { recordado, recordar } from '../recordar';
 
 // Primeros pasos para dejar un condominio listo para cobrar. Cada paso se marca solo cuando los datos
 // ya existen, el siguiente pendiente se destaca y la lista desaparece cuando todo está listo.
-// El usuario puede ocultarla; se recuerda para ese condominio.
+// El usuario puede ocultarla; se recuerda para ese condominio. Mientras se ve, la guía del panel no se abre
+// sola (Guia.jsx busca el atributo data-primeros-pasos): el usuario nuevo no recibe todo a la vez.
 //   tipos, departamentos, cargos, ingresos: datos del condominio que ya cargó el panel
 export default function PrimerosPasos({ usuario, tipos, departamentos, cargos, ingresos }) {
     const oculta = 'primeros-pasos-oculto:' + usuario.id_condominio;
@@ -44,11 +45,10 @@ export default function PrimerosPasos({ usuario, tipos, departamentos, cargos, i
     }
 
     return (
-        <section className="panel primeros-pasos mb-4">
+        <section className="panel primeros-pasos mb-4" data-primeros-pasos>
             <div className="panel-cabecera">
                 <div>
                     <h2>Primeros pasos</h2>
-                    <p>Para dejar el condominio listo para cobrar. Se marcan solos a medida que avanza.</p>
                 </div>
                 <button type="button" className="boton-icono" title="Ocultar" aria-label="Ocultar los primeros pasos" onClick={ocultar}>
                     <Icono nombre="cerrar" tamano={16} />

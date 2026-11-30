@@ -1,10 +1,9 @@
 const cuotaModel = require('../models/cuotaModel');
-const { responder, rechazar, leerMotivo } = require('./respuesta');
+const { responder, rechazar, leerMotivo, esMonto, esFechaFutura } = require('./respuesta');
 const objCuotaModel = new cuotaModel();
 
 const FORMAS_REPARTO = ['iguales', 'm2', 'fijo'];
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-const MONTO = /^\d+(\.\d{1,2})?$/;   // positivo, con hasta 2 decimales
 
 // Lista de ids de departamento sin repetidos; null si no es válida
 function leerDepartamentos(lista) {
@@ -17,8 +16,6 @@ function leerDepartamentos(lista) {
     }
     return ids;
 }
-
-const esMonto = (valor) => MONTO.test(String(valor ?? '')) && Number(valor) > 0;
 
 module.exports = {
     obtenerCuotas: (req, res) => {
@@ -53,6 +50,9 @@ module.exports = {
         }
         if (!FECHA.test(b.fecha_emision || '') || !FECHA.test(b.fecha_limite || '')) {
             return rechazar(res, 'Indique la fecha de emisión y la fecha límite');
+        }
+        if (esFechaFutura(b.fecha_emision)) {
+            return rechazar(res, 'La fecha de emisión no puede ser posterior a hoy');
         }
         if (b.fecha_limite < b.fecha_emision) {
             return rechazar(res, 'La fecha límite no puede ser anterior a la fecha de emisión');

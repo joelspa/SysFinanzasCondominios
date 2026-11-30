@@ -1,9 +1,14 @@
 const planPagoModel = require('../models/planPagoModel');
 const { responder, rechazar, leerMotivo, esFechaFutura } = require('./respuesta');
 const { hoy } = require('../utils/fecha');
+const { sumarMesesFecha } = require('../services/planPago');
 const objPlanPagoModel = new planPagoModel();
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const MESES_PRIMERA_CUOTA = 3;   // la primera cuota vence, a más tardar, 3 meses después de hoy
+
+// Cierres posibles de un plan activo (services/planPago.js)
+const CIERRES = ['anulado', 'incumplido'];
 
 // Condiciones del plan en la aprobación (también las usa la vista previa). Devuelve el mensaje de error o null.
 function validarPlan(b) {
@@ -12,6 +17,9 @@ function validarPlan(b) {
     }
     if (!FECHA.test(b.fecha_primera_cuota || '') || b.fecha_primera_cuota < hoy()) {
         return 'La primera cuota del plan debe vencer hoy o una fecha futura';
+    }
+    if (b.fecha_primera_cuota > sumarMesesFecha(hoy(), MESES_PRIMERA_CUOTA)) {
+        return 'La primera cuota debe vencer dentro de los próximos ' + MESES_PRIMERA_CUOTA + ' meses';
     }
     return null;
 }
@@ -56,6 +64,23 @@ module.exports = {
         responder(res, objPlanPagoModel.Aprobar(req.idCondominio, {
             id_solicitud: b.id_solicitud, numero_acta: String(b.numero_acta || '').trim().slice(0, 50) || null,
             cuota_mensual: Number(b.cuota_mensual), fecha_primera_cuota: b.fecha_primera_cuota, id_usuario: req.usuario.id_usuario
+        }));
+    },
+    // Convenio imprimible de un plan
+    obtenerConvenio: (req, res) => {
+        responder(res, objPlanPagoModel.ObtenerConvenio(req.idCondominio, Number(req.query.id)));
+    },
+    // Anular un plan aprobado por error o darlo por incumplido
+    cerrarPlan: (req, res) => {
+        let motivo = leerMotivo(req.body);
+        if (!CIERRES.includes(req.body.tipo)) {
+            return rechazar(res, 'Indique si el plan se anula o se da por incumplido');
+        }
+        if (motivo === '') {
+            return rechazar(res, 'Indique el motivo');
+        }
+        responder(res, objPlanPagoModel.Cerrar(req.idCondominio, {
+            id_plan_pago: Number(req.body.id_plan_pago), tipo: req.body.tipo, motivo: motivo.slice(0, 200), id_usuario: req.usuario.id_usuario
         }));
     },
     rechazarSolicitud: (req, res) => {

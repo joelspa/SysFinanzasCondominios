@@ -33,6 +33,23 @@ function leerCampos(body, campos) {
     return data;
 }
 
+// Persona nueva que se registra junto con su propiedad (al asignar un propietario o en un traspaso):
+// { nombre, documento, telefono, correo }, o null si se eligió una persona que ya existe
+function leerPersonaNueva(body) {
+    let nueva = body.persona_nueva;
+    if (!nueva || typeof nueva !== 'object') {
+        return null;
+    }
+    let persona = leerCampos(nueva, ['nombre', 'documento', 'telefono', 'correo']);
+    persona.nombre = persona.nombre ? String(persona.nombre).trim() : null;
+    return persona;
+}
+
+// Monto con a lo sumo 2 decimales (centavos) y mayor que 0
+function esMonto(valor) {
+    return /^\d+(\.\d{1,2})?$/.test(String(valor ?? '').trim()) && Number(valor) > 0;
+}
+
 // Motivo de una anulación sin espacios a los lados ('' si no se escribió)
 function leerMotivo(body) {
     return String(body.motivo || '').trim();
@@ -51,4 +68,4 @@ function esFechaFutura(fecha) {
     return String(fecha) > hoy();
 }
 
-module.exports = { responder, rechazar, leerCampos, leerMotivo, PERIODO, esDiaVencimiento, esFechaFutura };
+module.exports = { responder, rechazar, leerCampos, leerMotivo, leerPersonaNueva, esMonto, PERIODO, esDiaVencimiento, esFechaFutura };

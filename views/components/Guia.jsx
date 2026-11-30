@@ -7,7 +7,7 @@ import { parametro } from '../ruta';
 const EVENTO = 'abrir-guia';
 const ESPERA_MAXIMA = 5000;   // ms que se espera a que la página termine de cargar
 
-// Abre la guía de la pantalla actual (la usa el botón «Guía de esta pantalla» de la barra superior)
+// Abre la guía de la pantalla actual (la usa el ícono de información de la barra superior)
 export function abrirGuia() {
     window.dispatchEvent(new Event(EVENTO));
 }
@@ -20,10 +20,11 @@ function paginaLista() {
 
 // Decide cuándo se muestra la guía de una pantalla:
 //   - sola, solo la primera vez que el usuario entra al panel principal (o en cualquier pantalla si la dirección
-//     trae ?guia=1). En las demás, el botón «Guía de esta pantalla» lleva un punto mientras no la vio (Menu.jsx);
-//   - cuando el usuario pulsa «Guía de esta pantalla».
+//     trae ?guia=1). En las demás, el ícono de la guía lleva un punto mientras no la vio (Menu.jsx);
+//   - cuando el usuario pulsa el ícono de la guía.
 // No se abre sola si se llegó con otros datos en la dirección (por ejemplo, para registrar un pago):
-// el usuario vino a hacer algo concreto.
+// el usuario vino a hacer algo concreto. Tampoco mientras el panel muestra «Primeros pasos» (data-primeros-pasos):
+// no se da por vista, así que se abre cuando esa lista ya no está.
 export default function Guia({ ruta, usuario }) {
     const [pasos, setPasos] = useState(null);
     const vista = 'guia:' + ruta;
@@ -51,7 +52,8 @@ export default function Guia({ ruta, usuario }) {
             let lista = paginaLista();
             if (lista || Date.now() - comienzo > ESPERA_MAXIMA) {
                 clearInterval(espera);
-                if (lista) {
+                let conPrimerosPasos = !pedida && document.querySelector('[data-primeros-pasos]') !== null;
+                if (lista && !conPrimerosPasos) {
                     recordar(usuario.id_usuario, vista);
                     iniciar();
                 }

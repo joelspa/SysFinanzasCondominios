@@ -14,6 +14,7 @@ import Modal from '../components/Modal';
 import Nota from '../components/Nota';
 import ModalAnular from '../secciones/ModalAnular';
 import TarjetaCuota from '../secciones/TarjetaCuota';
+import PestanasCobro from '../secciones/PestanasCobro';
 
 // Cuotas extraordinarias del condominio en tarjetas, con su avance de cobro.
 //   usuario: cerrar y anular son solo del administrador
@@ -66,9 +67,9 @@ export default function CuotasExtraordinarias({ usuario }) {
 
     return (
         <>
-            <Encabezado titulo="Cuotas extraordinarias"
-                descripcion="Cobros puntuales a los propietarios para reparaciones, mejoras u otras necesidades de la comunidad."
+            <Encabezado titulo="Cuentas por cobrar" descripcion="Cuotas extraordinarias para obras, reparaciones o mejoras."
                 textoBoton="Nueva cuota extraordinaria" onAdicionar={() => navegar('/cuota/nueva')} />
+            <PestanasCobro activa="/cuota" />
             <Alerta mensaje={crud.mensaje} onCerrar={crud.cerrarMensaje} />
 
             {crud.cargando ? <Cargando texto="Cargando las cuotas..." /> : (
@@ -138,7 +139,7 @@ export default function CuotasExtraordinarias({ usuario }) {
             {aAnular && (
                 <ModalAnular titulo="Anular cuota" placeholder="Ej. el monto aprobado en la asamblea era otro" onCerrar={() => setAAnular(null)}
                     onConfirmar={anular}
-                    descripcion="Sus cargos quedan anulados (no se borran) y la cuota pasa al historial con el motivo.">
+                    descripcion="Sus cargos quedan anulados y la cuota pasa al historial con el motivo.">
                     ¿Anular la cuota <b>{aAnular.motivo}</b> ({cantidad(aAnular.cargos, 'cargo', 'cargos')}, {dinero(aAnular.emitido)})?
                     Solo se puede si nadie la pagó todavía. Si un departamento tenía saldo a favor y se le aplicó a esta cuota,
                     lo recupera.

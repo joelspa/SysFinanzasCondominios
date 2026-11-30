@@ -4,6 +4,7 @@ const { adelantarExpensas } = require('../services/expensas');
 const { validarDepartamento } = require('../services/condominio');
 const { siguienteNumero } = require('../services/correlativo');
 const { CONCEPTO_EXPENSAS } = require('../config/config');
+const { deudaHoy } = require('./deuda');
 const objDao = new dao();
 
 // Cargos que cubre cada pago, como lista JSON: [{ id_cargo, concepto, periodo, monto, total }]
@@ -60,7 +61,8 @@ class ingresoModel {
             + "(SELECT TO_CHAR(MAX(c.periodo), 'YYYY-MM') FROM cargo c WHERE c.id_departamento = v.id_departamento "
             + 'AND c.concepto = $2) AS ultima_expensa FROM v_departamento v WHERE v.id_condominio = $1 ORDER BY v.numero';
         let sqlTipos = 'SELECT id_tipo_ingreso, nombre FROM tipo_ingreso ORDER BY id_tipo_ingreso';
-        let sqlPendientes = "SELECT c.id_cargo, c.id_departamento, c.concepto, TO_CHAR(c.periodo, 'YYYY-MM') AS periodo, c.monto, c.saldo, c.estado, c.tipo "
+        let sqlPendientes = "SELECT c.id_cargo, c.id_departamento, c.concepto, TO_CHAR(c.periodo, 'YYYY-MM') AS periodo, "
+            + "TO_CHAR(c.vencimiento, 'YYYY-MM-DD') AS vencimiento, c.monto, c.saldo, c.estado, c.tipo "
             + 'FROM v_cargo c JOIN departamento d ON d.id_departamento = c.id_departamento '
             + 'WHERE c.saldo > 0 AND d.id_condominio = $1 ORDER BY c.periodo, c.vencimiento, c.id_cargo';
         return Promise.all([
@@ -75,9 +77,9 @@ class ingresoModel {
         });
     }
 
-    // Datos para imprimir el recibo de un pago
+    // Datos para imprimir el recibo de un pago. La deuda es la de hoy (sin las cuotas futuras de un plan de pagos).
     async ObtenerComprobante(idCondominio, idIngreso) {
-        let sqlExtra = 'SELECT u.nombre AS usuario, v.propietario, v.deuda, v.saldo_favor FROM ingreso i '
+        let sqlExtra = 'SELECT u.nombre AS usuario, v.propietario, ' + deudaHoy('v') + ' AS deuda, v.saldo_favor FROM ingreso i '
             + 'JOIN usuario u ON u.id_usuario = i.id_usuario '
             + 'LEFT JOIN v_departamento v ON v.id_departamento = i.id_departamento WHERE i.id_ingreso = $1';
         let [ingreso, extra, condominio] = await Promise.all([
@@ -118,11 +120,12 @@ class ingresoModel {
     }
 
     // Un recibo emitido no cambia de monto, fecha ni departamento: si hubo un error se anula y se
-    // registra otro. Solo se corrigen los datos que no mueven dinero.
+    // registra otro. Solo se corrigen los datos que no mueven dinero: el método de pago tampoco se cambia,
+    // porque decide si el dinero está en la caja o en el banco.
     async ActualizarIngreso(idCondominio, data) {
-        let sql = 'UPDATE ingreso SET id_tipo_ingreso = $1, concepto = $2, metodo_pago = $3, pagador = $4, pagador_documento = $5, '
-            + "referencia = $6 WHERE id_ingreso = $7 AND id_condominio = $8 AND estado = 'registrado' RETURNING id_ingreso";
-        let params = [data.id_tipo_ingreso, data.concepto, data.metodo_pago, data.pagador, data.pagador_documento,
+        let sql = 'UPDATE ingreso SET id_tipo_ingreso = $1, concepto = $2, pagador = $3, pagador_documento = $4, '
+            + "referencia = $5 WHERE id_ingreso = $6 AND id_condominio = $7 AND estado = 'registrado' RETURNING id_ingreso";
+        let params = [data.id_tipo_ingreso, data.concepto, data.pagador, data.pagador_documento,
             data.referencia, data.id_ingreso, idCondominio];
         let editado = await objDao.obtenerUno(sql, params);
         if (!editado) {
@@ -137,11 +140,28 @@ class ingresoModel {
         let sql = "UPDATE ingreso SET estado = 'anulado', motivo_anulacion = $2, anulado_por = $3, fecha_anulacion = now() "
             + 'WHERE id_ingreso = $1';
         return objDao.transaccion(async function (t) {
-            // Primero se bloquea el pago y se comprueba que sea de este condominio y siga registrado
-            let ingreso = await t.oneOrNone("SELECT id_departamento FROM ingreso WHERE id_ingreso = $1 AND id_condominio = $2 "
+            // Primero el departamento y después el pago, en el mismo orden que la aplicación de pagos y el cierre de
+            // un plan (así no se esperan uno al otro en círculo). Se comprueba que sea de este condominio y siga registrado.
+            let previo = await t.oneOrNone('SELECT id_departamento FROM ingreso WHERE id_ingreso = $1 AND id_condominio = $2',
+                [data.id_ingreso, idCondominio]);
+            if (previo && previo.id_departamento) {
+                await t.one('SELECT id_departamento FROM departamento WHERE id_departamento = $1 FOR NO KEY UPDATE', [previo.id_departamento]);
+            }
+            let ingreso = await t.oneOrNone("SELECT id_departamento, fecha_registro FROM ingreso WHERE id_ingreso = $1 AND id_condominio = $2 "
                 + "AND estado = 'registrado' FOR UPDATE", [data.id_ingreso, idCondominio]);
             if (!ingreso) {
                 throw new Error('El pago no existe o ya estaba anulado');
+            }
+            // Una cuota extraordinaria cerrada ya rindió cuentas: un pago registrado antes de cerrarla que cubrió sus
+            // cargos, o un aporte a ella, no se anula. (Los pagos posteriores al cierre, por ejemplo de deuda que volvió
+            // de un plan de pagos cerrado, sí se pueden anular.)
+            let cerrada = await t.oneOrNone('SELECT q.motivo FROM cuota_extraordinaria q '
+                + "WHERE q.estado = 'cerrada' AND (($2 < q.fecha_cierre AND q.id_cuota_extraordinaria IN (SELECT c.id_cuota_extraordinaria "
+                + 'FROM ingreso_cargo ic JOIN cargo c ON c.id_cargo = ic.id_cargo WHERE ic.id_ingreso = $1)) '
+                + 'OR q.id_cuota_extraordinaria IN (SELECT a.id_cuota_extraordinaria FROM aporte_voluntario a WHERE a.id_ingreso = $1)) LIMIT 1',
+                [data.id_ingreso, ingreso.fecha_registro]);
+            if (cerrada) {
+                throw new Error('No se puede anular: el pago corresponde a la cuota extraordinaria «' + cerrada.motivo + '», que ya está cerrada');
             }
             await t.none(sql, [data.id_ingreso, data.motivo, data.id_usuario]);
             await t.none('DELETE FROM ingreso_cargo WHERE id_ingreso = $1', [data.id_ingreso]);

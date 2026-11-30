@@ -1,7 +1,7 @@
 const dao = require('./dao');
 const { aplicar } = require('../services/aplicarPagos');
 const { centavos } = require('../services/reparto');
-const { sumarMeses } = require('../utils/periodo');
+const { armarCuotas, cerrarPlan } = require('../services/planPago');
 const objDao = new dao();
 
 // Plan de pagos: un propietario con una deuda atrasada grande la paga en cuotas. Cada mes paga su expensa
@@ -11,8 +11,7 @@ const objDao = new dao();
 //      «en plan de pagos» por lo que le faltaba pagar (lo abonado no se toca)
 //   b) se crean las cuotas del plan: un cargo por mes, a su nombre, que vence el mismo día que la expensa
 // Nadie más paga su parte. Un departamento tiene a lo sumo un plan activo.
-
-const MAXIMO_CUOTAS = 60;
+// Si se aprobó por error o el propietario dejó de pagar, el plan se cierra (services/planPago.js).
 
 // Cargos vencidos del departamento ($1) que pasan al plan. Las cuotas de un plan no entran en otro.
 const SQL_ATRASADOS = "SELECT c.id_cargo, c.concepto, TO_CHAR(c.periodo, 'YYYY-MM') AS periodo, TO_CHAR(c.vencimiento, 'YYYY-MM-DD') AS vencimiento, "
@@ -44,21 +43,24 @@ const SQL_SOLICITUDES = "SELECT s.id_solicitud, s.estado, s.motivo, s.deuda, TO_
     + 'JOIN usuario ur ON ur.id_usuario = s.id_usuario LEFT JOIN usuario ua ON ua.id_usuario = s.resuelta_por '
     + 'LEFT JOIN plan_pago pl ON pl.id_solicitud = s.id_solicitud ';
 
+// Planes con su avance. El propietario que se muestra es el actual mientras el plan está activo (si el
+// departamento se vendió, el nuevo dueño asumió las cuotas); en un plan terminado, el que lo pidió.
+//   con_pagos: ya se pagaron cuotas del plan después de aprobarlo (entonces no se puede anular)
 const SQL_PLANES = "SELECT v.id_plan_pago, TO_CHAR(v.fecha_registro, 'YYYY-MM-DD') AS fecha, v.monto, v.cuota_mensual, v.cuotas, "
-    + "v.cuotas_pagadas, v.cuotas_vencidas, v.pagado, v.saldo, v.estado, v.numero_acta, TO_CHAR(v.fecha_primera_cuota, 'YYYY-MM-DD') AS fecha_primera_cuota, "
+    + "v.cuotas_pagadas, v.cuotas_vencidas, v.pagado, v.devuelto, v.saldo, v.estado, v.numero_acta, "
+    + "TO_CHAR(v.fecha_primera_cuota, 'YYYY-MM-DD') AS fecha_primera_cuota, "
     + "TO_CHAR(v.fecha_primera_cuota + (v.cuotas - 1) * INTERVAL '1 month', 'YYYY-MM-DD') AS fecha_ultima_cuota, "
-    + 'v.id_departamento, d.numero AS departamento, p.nombre AS propietario, t.cuota_mensual AS expensa '
+    + "v.motivo_cierre, TO_CHAR(v.fecha_cierre, 'YYYY-MM-DD') AS fecha_cierre, uc.nombre AS cerrado_por, "
+    + 'v.id_departamento, d.numero AS departamento, p.nombre AS propietario, p.documento AS propietario_documento, '
+    + 't.cuota_mensual AS expensa, '
+    + '(SELECT COUNT(*) FROM ingreso_cargo ic JOIN ingreso i ON i.id_ingreso = ic.id_ingreso JOIN cargo c ON c.id_cargo = ic.id_cargo '
+    + 'WHERE c.id_plan_pago = v.id_plan_pago AND i.fecha_registro >= v.fecha_registro) > 0 AS con_pagos '
     + 'FROM v_plan_pago v JOIN departamento d ON d.id_departamento = v.id_departamento '
-    + 'JOIN tipo_departamento t ON t.id_tipo_departamento = d.id_tipo_departamento JOIN persona p ON p.id_persona = v.id_persona ';
-
-// 'YYYY-MM-DD' + n meses, con el día ajustado al último del mes si no existe (31 de enero + 1 = 28/29 de febrero)
-function sumarMesesFecha(fecha, meses) {
-    let dia = Number(fecha.slice(8, 10));
-    let periodo = sumarMeses(fecha.slice(0, 7), meses);
-    let [a, m] = periodo.split('-').map(Number);
-    let ultimo = new Date(a, m, 0).getDate();
-    return periodo + '-' + String(Math.min(dia, ultimo)).padStart(2, '0');
-}
+    + 'JOIN tipo_departamento t ON t.id_tipo_departamento = d.id_tipo_departamento '
+    + "LEFT JOIN LATERAL (SELECT r.id_persona FROM residente r WHERE r.id_departamento = v.id_departamento AND r.estado = 'activo' "
+    + 'ORDER BY r.fecha_inicio DESC, r.id_residente DESC LIMIT 1) actual ON TRUE '
+    + "JOIN persona p ON p.id_persona = CASE WHEN v.estado = 'activo' AND actual.id_persona IS NOT NULL THEN actual.id_persona ELSE v.id_persona END "
+    + 'LEFT JOIN usuario uc ON uc.id_usuario = v.cerrado_por ';
 
 // Calcula todo lo que hará la aprobación, sin guardar nada (lo usan la vista previa y la aprobación).
 //   q: la transacción t (la de la aprobación, o una de solo lectura para la vista previa)
@@ -81,23 +83,7 @@ async function calcularPlan(q, idCondominio, idSolicitud, plan) {
         throw new Error('El departamento ya no tiene deuda vencida: no hace falta un plan de pagos');
     }
     let cuota = centavos(plan.cuota_mensual);
-    if (!(cuota > 0)) {
-        throw new Error('La cuota del plan debe ser de al menos Bs 0.01');
-    }
-    if (cuota > deuda) {
-        throw new Error('La cuota del plan no puede ser mayor que la deuda (Bs ' + (deuda / 100).toFixed(2) + ')');
-    }
-    let n = Math.ceil(deuda / cuota);
-    if (n > MAXIMO_CUOTAS) {
-        throw new Error('Con Bs ' + (cuota / 100).toFixed(2) + ' por mes serían ' + n + ' cuotas y el máximo es ' + MAXIMO_CUOTAS
-            + '. La cuota debe ser de al menos Bs ' + (Math.ceil(deuda / MAXIMO_CUOTAS) / 100).toFixed(2));
-    }
-    // Todas las cuotas son iguales menos la última, que es lo que falta
-    let cuotas = [];
-    for (let i = 0; i < n; i++) {
-        let monto = i < n - 1 ? cuota : deuda - cuota * (n - 1);
-        cuotas.push({ numero: i + 1, vencimiento: sumarMesesFecha(plan.fecha_primera_cuota, i), monto: (monto / 100).toFixed(2) });
-    }
+    let cuotas = armarCuotas(deuda, cuota, plan.fecha_primera_cuota);
     return { solicitud: s, cargos, deuda: (deuda / 100).toFixed(2), cuota_mensual: (cuota / 100).toFixed(2), cuotas };
 }
 
@@ -120,10 +106,26 @@ class planPagoModel {
         return objDao.consultar(SQL_PLANES + "WHERE v.id_departamento = $1 AND v.estado = 'activo'", [idDepartamento]);
     }
 
+    // Convenio imprimible: el plan, los cargos que pasaron a él y sus cuotas
+    async ObtenerConvenio(idCondominio, idPlan) {
+        let plan = await objDao.obtenerUno(SQL_PLANES + 'WHERE v.id_plan_pago = $1 AND v.id_condominio = $2', [idPlan, idCondominio]);
+        if (!plan) {
+            throw new Error('El plan de pagos no existe');
+        }
+        let sqlCargos = "SELECT c.concepto, TO_CHAR(c.periodo, 'YYYY-MM') AS periodo, TO_CHAR(c.vencimiento, 'YYYY-MM-DD') AS vencimiento, pc.monto "
+            + 'FROM plan_pago_cargo pc JOIN cargo c ON c.id_cargo = pc.id_cargo WHERE pc.id_plan_pago = $1 '
+            + 'ORDER BY c.periodo, c.vencimiento, c.id_cargo';
+        let sqlCuotas = "SELECT c.id_cargo, c.concepto, TO_CHAR(c.vencimiento, 'YYYY-MM-DD') AS vencimiento, c.monto, c.pagado, c.saldo, c.estado "
+            + 'FROM v_cargo c WHERE c.id_plan_pago = $1 ORDER BY c.vencimiento, c.id_cargo';
+        let [cargos, cuotas] = await Promise.all([objDao.consultar(sqlCargos, [idPlan]), objDao.consultar(sqlCuotas, [idPlan])]);
+        return { Plan: plan, Cargos: cargos, Cuotas: cuotas };
+    }
+
     // Registra la solicitud (pendiente) con la deuda vencida de ese momento. El propietario es el actual.
     Solicitar(idCondominio, data) {
         return objDao.transaccion(async function (t) {
-            await t.any('SELECT 1 FROM departamento WHERE id_departamento = $1 FOR NO KEY UPDATE', [data.id_departamento]);
+            await t.any('SELECT 1 FROM departamento WHERE id_departamento = $1 AND id_condominio = $2 FOR NO KEY UPDATE',
+                [data.id_departamento, idCondominio]);
             let elegible = await t.oneOrNone(SQL_ELEGIBLES + 'AND v.id_departamento = $2', [idCondominio, data.id_departamento]);
             if (!elegible) {
                 throw new Error('Ese departamento no puede pedir un plan de pagos: debe tener propietario y deuda vencida, '
@@ -193,6 +195,22 @@ class planPagoModel {
             await aplicar(t, s.id_departamento);
 
             return { id_plan_pago: idPlan, cuotas: plan.cuotas.length };
+        });
+    }
+
+    // Transacción: cierra un plan activo antes de terminar ('anulado' o 'incumplido', ver services/planPago.js)
+    //   data: { id_plan_pago, tipo, motivo, id_usuario }
+    Cerrar(idCondominio, data) {
+        return objDao.transaccion(async function (t) {
+            // Bloqueos: el plan (nadie lo cierra dos veces) y el departamento (mientras tanto no se le aplica ningún pago)
+            let fila = await t.oneOrNone('SELECT id_departamento FROM plan_pago WHERE id_plan_pago = $1 AND id_condominio = $2 FOR UPDATE',
+                [data.id_plan_pago, idCondominio]);
+            if (!fila) {
+                throw new Error('El plan de pagos no existe');
+            }
+            await t.one('SELECT id_departamento FROM departamento WHERE id_departamento = $1 FOR NO KEY UPDATE', [fila.id_departamento]);
+            let plan = await t.one('SELECT * FROM v_plan_pago WHERE id_plan_pago = $1', [data.id_plan_pago]);
+            await cerrarPlan(t, plan, data.tipo, data.motivo, data.id_usuario);
         });
     }
 

@@ -44,7 +44,7 @@ Requisitos: **Node.js 22.9 o superior** y **PostgreSQL**.
    ```
    y abrir <http://localhost:3000>.
 
-> **¿Ya tenía una base de una versión anterior?** No ejecute `schema.sql`: aplique en orden las migraciones que le falten, por ejemplo `npm run migrar -- database/migracion_fase5.sql`, hasta la fase 12.
+> **¿Ya tenía una base de una versión anterior?** No ejecute `schema.sql`: aplique en orden las migraciones que le falten, por ejemplo `npm run migrar -- database/migracion_fase5.sql`, hasta la fase 13.
 
 ---
 
@@ -90,10 +90,10 @@ En la carpeta [docs](docs) están los dos diagramas, como archivo de draw.io (se
 
 El sistema está pensado para alguien que nunca llevó las cuentas de un condominio, y se explica solo:
 
-- **Guía de cada pantalla.** La primera vez que entra a una pantalla, una guía corta resalta sus partes y explica para qué sirve cada una. Se avanza con **Siguiente** (o la flecha derecha) y se cierra con **Saltar guía** (o Escape). Para verla otra vez, pulse **Guía de esta pantalla** en la barra superior.
+- **Guía de cada pantalla.** La primera vez que entra a una pantalla, una guía corta resalta sus partes y explica para qué sirve cada una. Se avanza con **Siguiente** (o la flecha derecha) y se cierra con **Saltar guía** (o Escape). Para verla otra vez, pulse el ícono **ⓘ (Guía de esta pantalla)** en la barra superior.
 - **El «?» junto a las cifras.** Pase el mouse (o toque) el signo de pregunta para ver qué significa «Por cobrar», «Mora», «Saldo a favor», «Disponible» y otros términos.
 - **Primeros pasos.** En un condominio nuevo, el panel muestra la lista de lo que falta para empezar a cobrar (tipos y cuotas, departamentos, propietarios, expensas, primer pago). Cada paso tiene su botón **Hacerlo ahora** y se marca solo cuando está hecho.
-- **Ayuda y glosario** (menú General). Los pasos del trabajo, de la puesta en marcha al cierre del mes, con un enlace a la guía de cada pantalla; preguntas frecuentes («¿Qué pasa con la deuda si se vende un departamento?») y el glosario completo.
+- **Ayuda y glosario** (ícono **?** de la barra superior). Los pasos del trabajo, de la puesta en marcha al cierre del mes, con un enlace a la guía de cada pantalla; preguntas frecuentes («¿Qué pasa con la deuda si se vende un departamento?») y el glosario completo.
 - **Tablas vacías que dicen qué hacer.** Si una lista todavía no tiene datos, explica para qué sirve y ofrece el botón para registrar el primero. Después de registrar un pago, el aviso trae el enlace **Ver e imprimir el recibo**.
 
 ---
@@ -112,14 +112,16 @@ En el menú **Resumen ejecutivo** (o el botón **Todos los condominios** del pan
 - Una tabla que compara los condominios con un semáforo: **Crítico** (disponible negativo o más del 30% en mora), **Atención** (más del 15% en mora, pérdida en el mes o planes atrasados) o **Saludable**. **Ver panel** entra al panel de cada uno.
 - Los mayores deudores de todos los condominios, con el botón a su ficha.
 - Se imprime para rendir cuentas. El administrador ve todos los condominios; un tesorero, solo los suyos.
-- Muestra cómo está todo **hoy**. Lo que entró y salió en un período está en **Rendimiento del negocio** (paso 1c).
+- **Antigüedad de la deuda vencida**: cuánto se debe con 1 a 30, 31 a 90 y más de 90 días de atraso.
+- Muestra cómo está todo **hoy**. Lo que entró y salió en un período está en **Ingresos y gastos** (paso 1c).
+- Es el único lugar donde se comparan los condominios (la antigua pantalla Condominios ya no existe: crearlos y eliminarlos está en Configuración).
 
-### 1c. Rendimiento del negocio (solo el administrador)
-En el menú **Rendimiento del negocio** (o el botón **Ver rendimiento del negocio** del Resumen ejecutivo) el administrador ve cómo le fue a todo el negocio en un período:
+### 1c. Ingresos y gastos por período (solo el administrador)
+En el menú **Ingresos y gastos** el administrador ve cómo les fue a los condominios en un período. Un condominio no tiene fines de lucro: lo que sobra es **superávit** y lo que falta, **déficit** (no hay «margen» ni «ganancia»).
 - Arriba se elige el **período** (este mes, últimos 3 o 12 meses, este año o el año anterior) y el **condominio** (o todos). Todo se compara con el período anterior del mismo largo: si el período llega hasta hoy, el anterior se corta en el mismo día del mes (el 1 al 3 de noviembre se compara con el 1 al 3 de octubre, no con octubre entero).
-- **Ingresos, gastos, resultado y margen** (qué parte de lo cobrado queda después de los gastos), con cuánto subió o bajó cada uno.
+- **Ingresos, gastos y superávit o déficit**, con cuánto subió o bajó cada uno respecto al período anterior.
 - **Evolución mes a mes** de ingresos y gastos.
-- **Rendimiento por condominio**: gráfico y tabla con ingresos, gastos, resultado, margen y aporte al total de cada uno; se ordena con un clic en el encabezado.
+- **Por condominio**: barras con el resultado de cada uno y una tabla con ingresos, gastos y resultado; se ordena con un clic en el encabezado.
 - **De dónde viene y a dónde va el dinero**: ingresos y gastos por tipo, con su porcentaje.
 - **Indicadores por departamento**: ingreso y gasto mensual por departamento, cobranza del período y morosidad de hoy.
 
@@ -128,13 +130,14 @@ El tesorero no ve esta pantalla (ni en el menú ni escribiendo la dirección) y 
 ### 2. Preparar el condominio (Configuración)
 - **Datos del condominio**: nombre, NIT, teléfono y el día del mes en que vencen las expensas. Salen en los recibos.
 - **Tipos de departamento**: cada tipo define la cuota mensual. También se configuran los tipos de ingreso y de gasto.
+- **Condominios**: crear un condominio nuevo, pasar a trabajar en otro o eliminar uno vacío.
 
-### 3. Personas, departamentos y propietarios
-- **Personas**: registre a una persona nueva, con su CI o NIT (sale en los recibos).
-- **Departamentos**: cada uno tiene un tipo (y con él su cuota). Haga clic en el número de un departamento para abrir su **ficha**: estado de cuenta, pagos, propietarios y traspasos.
-- **Propietarios**: une a cada departamento con su dueño (o sus copropietarios). Solo se registran propietarios, no inquilinos: el responsable de las expensas es siempre el dueño. Cuando se vende, **Traspaso de propiedad** deja al anterior en el historial y pasa la deuda pendiente al nuevo.
+### 3. Departamentos y propietarios
+- **Departamentos**: cada uno tiene un tipo (y con él su cuota). Haga clic en el número de un departamento para abrir su **ficha**: estado de cuenta, pagos, propietarios, traspasos y el **certificado de no adeudo** (paso 10).
+- **Propietarios**: une a cada departamento con su dueño (o sus copropietarios). La persona se elige de la lista o se registra ahí mismo con **Persona nueva** (nombre, CI o NIT, teléfono y correo); su teléfono o correo se corrigen con el ícono de la fila. Solo se registran propietarios, no inquilinos: el responsable de las expensas es siempre el dueño. Cuando se vende, **Traspaso de propiedad** deja al anterior en el historial y pasa la deuda pendiente al nuevo. Un tesorero ve solo las personas de sus condominios.
 
 ### 4. Emitir lo que se cobra (Cuentas por cobrar)
+Cuentas por cobrar tiene tres pestañas: **Cargos**, **Cuotas extraordinarias** y **Planes de pago**.
 - **Generar expensas**: elija un mes y el sistema crea la expensa de cada departamento activo con la cuota de su tipo. No duplica las que ya existen.
 - **Nuevo cargo**: para cobros sueltos de un departamento, como una multa.
 - Las cuotas para toda la comunidad se emiten en **Cuotas extraordinarias** (paso 4b).
@@ -146,20 +149,24 @@ Para reunir dinero para una necesidad de la comunidad (una reparación, una mejo
 2. Cada cuota se ve en una tarjeta con su avance: cobrado (verde), en planes de pago (azul) y lo que falta (gris). **Ver detalle** muestra los cargos de cada departamento (con lo que pasó a un plan de pagos), quién debe y los aportes voluntarios.
 3. Al cobrar, si alguien paga de más, el formulario pregunta qué hacer con el excedente: **saldo a favor** (por defecto) o **aporte voluntario** a una cuota: una donación para la obra que no reduce la cuota de nadie.
 4. Si un propietario acumuló una deuda grande (expensas, multas o cuotas vencidas): **Planes de pago → Registrar solicitud**. El administrador la revisa con **Revisar y aprobar**: elige cuánto paga de más cada mes y, antes de confirmar, ve qué cargos vencidos entran, cuántas cuotas tendrá y cuánto pagará cada mes con su expensa (sin intereses). Al aprobar, toda su deuda vencida pasa a esas cuotas, a su nombre, en una sola transacción. **Nadie más paga su parte.**
-5. Las cuotas del plan se cobran como cualquier otro cargo. Los planes se ven en **Planes de pago** y el activo, en la ficha del departamento.
-6. Una cuota solo se anula si nadie la pagó; se **cierra** (administrador) cuando no quedan cargos de la cuota pendientes, aunque haya planes de pago activos.
+5. Las cuotas del plan se cobran como cualquier otro cargo. Los planes se ven en **Planes de pago** y el activo, en la ficha del departamento. **Convenio** imprime el acuerdo (deuda, cuotas con sus fechas y firmas) para que el propietario lo firme.
+6. Si algo sale mal, el administrador cierra el plan con un motivo (queda quién y cuándo):
+   - **Anular**: se aprobó por error y todavía nadie pagó sus cuotas. Las cuotas se anulan y la deuda vuelve exactamente como estaba.
+   - **Dar por incumplido**: el propietario dejó de pagar (tiene cuotas vencidas). Las cuotas sin ningún pago se anulan y lo que falta vuelve a los cargos originales como deuda vencida; lo pagado se respeta. Después puede pedir un plan nuevo. Pruébelo con el plan atrasado de **C-07** (Los Pinos).
+7. Una cuota solo se anula si nadie la pagó (si parte de ella pasó a un plan, primero se anula el plan); se **cierra** (administrador) cuando no quedan cargos de la cuota pendientes, aunque haya planes de pago activos.
 
 ### 5. Cobrar (Ingresos)
-1. En Cuentas por cobrar, pulse el ícono **Cobrar** de la fila de A-101 (o vaya a Ingresos → Registrar pago).
-2. Antes de guardar, la parte derecha muestra **cómo se aplicará el pago**: cubre primero la deuda más antigua.
+1. En Cuentas por cobrar, pulse **Cobrar** en la fila de A-101 (o **Registrar pago** en la barra superior y elija el departamento: nunca viene uno elegido de antemano).
+2. Escriba el monto y elija el método (Efectivo, QR, Transferencia o Tarjeta). Antes de guardar, la parte derecha muestra **cómo se aplicará el pago**: cubre primero la deuda más antigua.
 3. Pruebe pagar de más (lo que sobra queda como saldo a favor) o usar **Meses por adelantado**.
-4. Con QR o transferencia se pide el número de referencia. «Recibí de» se propone con el propietario, pero puede ser otra persona (por ejemplo, quien alquila el departamento).
-5. Pulse el ícono de recibo de la fila: verá el **recibo numerado**, con el monto en letras, listo para imprimir.
+4. Con QR o transferencia se pide el número de referencia. En **Más datos** están el tipo, el concepto y «Recibí de», que se propone con el propietario pero puede ser otra persona (por ejemplo, quien alquila el departamento).
+5. **Registrar e imprimir recibo** guarda y abre el **recibo numerado**, con el monto en letras, listo para imprimir. (**Registrar y cobrar otro** deja el formulario listo para el siguiente.)
 
 También se registran **ingresos sin departamento** (alquiler del salón a un tercero, intereses del banco) eligiendo «Sin departamento».
 
 ### 6. Corregir o anular un pago
-- **Editar** solo cambia datos que no mueven dinero (concepto, método, quién pagó): el monto, la fecha y el departamento quedan bloqueados.
+- **Editar** solo cambia datos que no mueven dinero (tipo, concepto, quién pagó, referencia): el monto, la fecha, el departamento y el método de pago quedan bloqueados (el método decide si el dinero está en la caja o en el banco).
+- Un pago de una cuota extraordinaria ya **cerrada** no se anula: esa cuota ya rindió cuentas.
 - **Anular** pide un motivo y guarda quién anuló y cuándo. El recibo queda en el historial marcado como ANULADO y lo que cubría vuelve a quedar pendiente.
 
 ### 7. Gastos
@@ -172,11 +179,12 @@ Muestra cuánto hay en efectivo y cuánto en el banco. Cuando se deposita el efe
 Abra la ficha de A-101 y pulse **Traspasar propiedad**. Elija al nuevo propietario: si el departamento tiene deuda, el sistema pide confirmar que **el nuevo propietario la asume**. Después, en el estado de cuenta, los cargos pendientes figuran a su nombre y el historial guarda el traspaso.
 
 ### 10. Reportes
-- **Reporte mensual** (menú Finanzas): la rendición de cuentas del mes con saldo inicial, ingresos y gastos por tipo, saldo final en caja y banco, cobranza y departamentos en mora. Se imprime o se guarda como PDF.
+- **Reporte mensual** (menú Finanzas): la rendición de cuentas del mes con saldo inicial, ingresos y gastos por tipo, saldo final en caja y banco, cobranza y departamentos en mora. La cobranza se mide **al cierre del mes** (lo cobrado hasta su último día), así el reporte de un mes pasado sale siempre igual aunque después se cobre lo atrasado; la lista de morosos es la de hoy. Se imprime o se guarda como PDF.
 - **Avisos de cobranza** (botón en Cuentas por cobrar): una hoja por departamento con deuda, con el detalle de lo que debe, para repartir a los propietarios.
+- **Certificado de no adeudo** (botón en la ficha del departamento): lo pide el notario en cada venta. Solo se emite si el departamento no debe nada; si debe, muestra cuánto y el botón para cobrar.
 
 ### 11. Varios condominios
-En **Condominios** pulse **Nuevo condominio** (puede copiar los tipos de departamento del actual). Aparece un selector **Trabajando en** en el menú: al cambiar de condominio, todas las pantallas muestran solo sus datos. La tabla compara el disponible, lo por cobrar y la mora de cada condominio.
+En **Configuración → Condominios** pulse **Nuevo condominio** (puede copiar los tipos de departamento del actual). Aparece un selector **Trabajando en** en el menú: al cambiar de condominio, todas las pantallas muestran solo sus datos. Para comparar los condominios use el **Resumen ejecutivo**.
 
 ### 12. Probar el rol de tesorero
 Cierre sesión (ícono de salida en el menú) e ingrese como **tesorero**:
@@ -191,12 +199,14 @@ Cierre sesión (ícono de salida en el menú) e ingrese como **tesorero**:
 - **Los pagos cubren primero la deuda más antigua.** Lo que sobra queda como saldo a favor y se aplica solo cuando se emite el siguiente cargo.
 - **La deuda es del departamento.** En un traspaso, los cargos pendientes pasan al nuevo propietario; los ya pagados quedan a nombre del anterior.
 - **Un recibo emitido no cambia.** Si hay un error se anula (con motivo, quién y cuándo) y se registra otro. Cada condominio numera sus recibos y sus comprobantes de gasto por separado.
-- **Nada se borra si tiene historial.** Pagos y gastos se anulan; los departamentos y usuarios con movimientos se marcan como inactivos, y una persona con historial no se puede eliminar.
+- **Nada se borra si tiene historial.** Pagos y gastos se anulan; los departamentos y usuarios con movimientos se marcan como inactivos, y una persona con historial no se puede eliminar. Un departamento con deuda o con un plan de pagos activo no se marca como inactivo.
+- **Deuda de hoy y en mora.** Todas las pantallas usan las mismas dos cifras: la *deuda de hoy* es todo lo que se debe sin las cuotas futuras de un plan de pagos; *en mora* es lo vencido. La *morosidad* es la parte de los departamentos activos con deuda vencida.
+- **Cada dato es de un solo condominio.** La base de datos impide que un pago, un plan o un aporte apunte a un departamento de otro condominio.
 - **El efectivo está en la caja; lo demás, en el banco.** Así se calculan los dos saldos.
 - No se aceptan pagos, gastos ni traspasos con fecha futura.
 - **Cuota extraordinaria:** sus cargos no se editan ni se borran (se anula la cuota entera) y toda operación que crea o cambia varios registros (emitir, anular, aprobar un plan de pagos) va en una sola transacción.
-- **Plan de pagos:** toda la deuda vencida del departamento (expensas, multas y cuotas extraordinarias; lo abonado no se toca) pasa al plan. Cada mes paga su expensa y, además, una cuota fija del plan, sin intereses, que vence el mismo día: por ejemplo Bs 200 + Bs 100 = Bs 300. Como máximo 60 cuotas y un plan activo por departamento. Los cargos que pasaron a un plan y las cuotas del plan no se editan ni se eliminan. Nadie más paga su parte.
-- **Traspaso:** las cuotas pendientes de un plan de pagos son deuda del departamento y pasan al nuevo propietario como cualquier cargo.
+- **Plan de pagos:** toda la deuda vencida del departamento (expensas, multas y cuotas extraordinarias; lo abonado no se toca) pasa al plan. Cada mes paga su expensa y, además, una cuota fija del plan, sin intereses, que vence el mismo día: por ejemplo Bs 200 + Bs 100 = Bs 300. Como máximo 60 cuotas, la primera dentro de los próximos 3 meses, y un plan activo por departamento. Si la última cuota quedaría muy chica (menos de la mitad de una cuota), se suma a la anterior. Los cargos que pasaron a un plan y las cuotas del plan no se editan ni se eliminan. Nadie más paga su parte. Un plan se puede **anular** (sin pagos) o **dar por incumplido** (con cuotas vencidas): la deuda que no se cobró vuelve a los cargos originales, en una sola transacción.
+- **Traspaso:** las cuotas pendientes de un plan de pagos son deuda del departamento y pasan al nuevo propietario como cualquier cargo. Una solicitud de plan pendiente la pidió el dueño anterior: el traspaso la rechaza y el nuevo propietario puede pedir la suya.
 
 ---
 
@@ -235,6 +245,7 @@ Las reglas visuales del sistema están en [DESIGN.md](DESIGN.md).
 
 - **«Falta SESSION_SECRET»** al iniciar: agregue esa variable en `.env.local` (paso 2 de la instalación).
 - **No puedo ingresar**: ejecute `npm run demo` o `npm run admin -- correo contraseña`. Un tesorero que olvidó su contraseña le pide al administrador que le asigne una nueva desde **Usuarios**.
-- **La guía ya no aparece sola**: es normal, se muestra sola solo la primera vez. Ábrala con **Guía de esta pantalla**.
+- **La guía ya no aparece sola**: es normal, se muestra sola solo la primera vez. Ábrala con el ícono **ⓘ** de la barra superior.
+- **En producción (`NODE_ENV=production`) no se puede iniciar sesión**: en ese modo la cookie de sesión solo viaja por HTTPS. Sirva el sistema con HTTPS o no use `NODE_ENV=production` en pruebas locales.
 - **«No se pudo conectar con el servidor»**: el sistema no está iniciado; ejecute `npm run dev`.
 - **Errores al cargar los datos de una pantalla**: revise que PostgreSQL esté encendido y que los datos de `.env.local` sean correctos.

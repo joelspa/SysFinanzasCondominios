@@ -169,7 +169,9 @@ class cuotaModel {
             let otros = await t.one('SELECT '
                 + '(SELECT COUNT(*) FROM aporte_voluntario a JOIN ingreso i ON i.id_ingreso = a.id_ingreso '
                 + "WHERE a.id_cuota_extraordinaria = $1 AND i.estado = 'registrado')::int AS aportes, "
-                + '(SELECT COUNT(*) FROM plan_pago_cargo pc JOIN cargo c ON c.id_cargo = pc.id_cargo WHERE c.id_cuota_extraordinaria = $1)::int AS en_plan',
+                // (lo que volvió de un plan cerrado ya no está en él)
+                + '(SELECT COUNT(*) FROM plan_pago_cargo pc JOIN cargo c ON c.id_cargo = pc.id_cargo '
+                + 'WHERE c.id_cuota_extraordinaria = $1 AND pc.monto > pc.devuelto)::int AS en_plan',
                 [data.id_cuota_extraordinaria]);
             if (otros.aportes > 0) {
                 throw new Error('No se puede anular: la cuota recibió aportes voluntarios. Anule primero esos pagos en Ingresos');

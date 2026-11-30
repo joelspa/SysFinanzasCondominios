@@ -23,9 +23,10 @@ async function validarAdministradores(t, idUsuario, sigueSiendoAdmin) {
     if (!actual || actual.rol !== 'admin' || !actual.activo || sigueSiendoAdmin) {
         return;
     }
-    let { otros } = await t.one("SELECT COUNT(*)::int AS otros FROM usuario WHERE rol = 'admin' AND activo AND id_usuario <> $1",
-        [idUsuario]);
-    if (otros === 0) {
+    // FOR UPDATE de todos los administradores, siempre en el mismo orden: si dos se quitan el rol a la vez,
+    // el segundo espera y ve que ya no queda otro
+    let admins = await t.any("SELECT id_usuario FROM usuario WHERE rol = 'admin' AND activo ORDER BY id_usuario FOR UPDATE");
+    if (admins.filter((a) => a.id_usuario !== Number(idUsuario)).length === 0) {
         throw new Error('Debe quedar al menos un administrador activo en el sistema');
     }
 }

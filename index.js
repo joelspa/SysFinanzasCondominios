@@ -32,6 +32,12 @@ const negocioRouter = require('./routers/negocioRouter');
 const app = express();
 const port = process.env.PORT || 3000;
 
+// En producción el sistema va detrás de un servidor con HTTPS (proxy): así Express sabe que la conexión es
+// segura y envía la cookie de sesión, que en producción es solo para HTTPS (config/sesion.js)
+if (process.env.NODE_ENV === 'production') {
+    app.set('trust proxy', 1);
+}
+
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use('/public', express.static(path.join(__dirname, 'public')));

@@ -10,10 +10,15 @@ const objDao = new dao();
 const suma = (tabla, desde, hasta) => '(SELECT COALESCE(SUM(x.monto), 0) FROM ' + tabla + ' x WHERE x.id_condominio = c.id_condominio '
     + "AND x.estado = 'registrado' AND x.fecha >= " + desde + ' AND x.fecha < ' + hasta + ')';
 
-// Un valor calculado sobre los cargos del condominio c emitidos para los meses del período (sin anulados).
-// Lo que pasó a un plan de pagos no se cuenta en el cargo original: se cobra en las cuotas del plan.
-const cargosDelPeriodo = (valor) => '(SELECT COALESCE(' + valor + ', 0) FROM v_cargo v JOIN departamento d ON d.id_departamento = v.id_departamento '
-    + "WHERE d.id_condominio = c.id_condominio AND v.estado <> 'anulado' AND v.periodo >= $1 AND v.periodo < $2)";
+// Un valor calculado sobre los cargos del condominio c emitidos para los meses del período, con lo cobrado
+// de cada uno hasta el final del período (la misma regla que el Reporte mensual: models/reporteModel.js).
+// Los cargos anulados cuentan solo si se anularon después del período. Las cuotas de un plan de pagos no cuentan:
+// son deuda ya contada en su cargo original.
+const cargosDelPeriodo = (valor) => '(SELECT COALESCE(' + valor + ', 0) FROM cargo v JOIN departamento d ON d.id_departamento = v.id_departamento '
+    + 'LEFT JOIN (SELECT ic.id_cargo, SUM(ic.monto) AS cobrado FROM ingreso_cargo ic JOIN ingreso i ON i.id_ingreso = ic.id_ingreso '
+    + "WHERE i.estado = 'registrado' AND i.fecha < $2 GROUP BY ic.id_cargo) p ON p.id_cargo = v.id_cargo "
+    + 'WHERE d.id_condominio = c.id_condominio AND v.periodo >= $1 AND v.periodo < $2 '
+    + "AND (v.estado_cierre IS NULL OR v.fecha_cierre >= $2) AND v.tipo IS DISTINCT FROM 'cuota_plan_pago')";
 
 // Una fila por condominio
 //   emitido / cobrado: cobranza de los cargos de los meses del período (cobranza efectiva = cobrado / emitido)
@@ -22,7 +27,7 @@ const SQL_CONDOMINIOS = 'SELECT c.id_condominio, c.nombre, '
     + "(SELECT COUNT(*) FROM departamento d WHERE d.id_condominio = c.id_condominio AND d.estado = 'activo')::int AS departamentos, "
     + suma('ingreso', '$1', '$2') + ' AS ingresos, ' + suma('egreso', '$1', '$2') + ' AS egresos, '
     + suma('ingreso', '$3', '$4') + ' AS ingresos_anterior, ' + suma('egreso', '$3', '$4') + ' AS egresos_anterior, '
-    + cargosDelPeriodo('SUM(v.monto - v.en_plan)') + ' AS emitido, ' + cargosDelPeriodo('SUM(v.pagado)') + ' AS cobrado, '
+    + cargosDelPeriodo('SUM(v.monto)') + ' AS emitido, ' + cargosDelPeriodo('SUM(p.cobrado)') + ' AS cobrado, '
     + '(SELECT COUNT(DISTINCT v.id_departamento) FROM v_cargo v JOIN departamento d ON d.id_departamento = v.id_departamento '
     + "WHERE d.id_condominio = c.id_condominio AND d.estado = 'activo' AND v.estado = 'vencido')::int AS departamentos_en_mora "
     + 'FROM condominio c ORDER BY c.nombre, c.id_condominio';

@@ -1,6 +1,6 @@
 const ingresoModel = require('../models/ingresoModel');
-const { MAX_MESES_ADELANTO } = require('../config/config');
-const { responder, rechazar, leerCampos, leerMotivo, esFechaFutura } = require('./respuesta');
+const { MAX_MESES_ADELANTO, METODOS_PAGO } = require('../config/config');
+const { responder, rechazar, leerCampos, leerMotivo, esMonto, esFechaFutura } = require('./respuesta');
 const objIngresoModel = new ingresoModel();
 
 const CAMPOS = ['id_departamento', 'id_tipo_ingreso', 'concepto', 'monto', 'fecha', 'metodo_pago', 'aplica_deuda',
@@ -22,6 +22,12 @@ module.exports = {
         // Sin departamento es un ingreso del condominio: no hay deuda a la que aplicarlo
         if (!data.id_departamento && data.aplica_deuda) {
             return rechazar(res, 'Un ingreso sin departamento no puede aplicarse a una deuda');
+        }
+        if (!esMonto(data.monto)) {
+            return rechazar(res, 'El monto debe ser mayor que 0 y con a lo sumo 2 decimales');
+        }
+        if (!METODOS_PAGO.includes(data.metodo_pago)) {
+            return rechazar(res, 'Elija el método de pago');
         }
         if (data.fecha && esFechaFutura(data.fecha)) {
             return rechazar(res, 'La fecha del pago no puede ser posterior a hoy');

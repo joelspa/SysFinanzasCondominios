@@ -29,7 +29,8 @@ function deudaPorResponsable(cargos) {
     return Object.entries(grupos).map(([nombre, deuda]) => ({ nombre, deuda }));
 }
 
-export default function FichaDepartamento() {
+//   usuario: el administrador también puede anular un plan de pagos o darlo por incumplido
+export default function FichaDepartamento({ usuario }) {
     const idDepartamento = parametro('id');
     const ficha = useDatos('/api/departamento/obtenerFicha?id_departamento=' + idDepartamento, null);
     // Departamentos y personas para el formulario de traspaso
@@ -48,6 +49,11 @@ export default function FichaDepartamento() {
         setMensaje({ tipo: 'success', texto: 'El traspaso se registró correctamente' });
         ficha.recargar();
         datosTraspaso.recargar();
+    }
+
+    function planCerrado(texto) {
+        setMensaje({ tipo: 'success', texto });
+        ficha.recargar();
     }
 
     if (!ficha.datos) {
@@ -87,6 +93,9 @@ export default function FichaDepartamento() {
                     <button className="btn btn-light" onClick={() => window.print()}>
                         <Icono nombre="imprimir" tamano={16} /> Imprimir
                     </button>
+                    <a className="btn btn-light" href={'/departamento/certificado?id=' + departamento.id_departamento}>
+                        <Icono nombre="recibo" tamano={16} /> Certificado de no adeudo
+                    </a>
                     {puedePedirPlan && (
                         <a className="btn btn-outline-primary" href={'/plan-pago?departamento=' + departamento.id_departamento}>
                             <Icono nombre="plan" tamano={16} /> Plan de pagos
@@ -116,7 +125,7 @@ export default function FichaDepartamento() {
                 }
             ]} />
 
-            <PlanesDepartamento planes={planes} />
+            <PlanesDepartamento planes={planes} esAdmin={usuario.rol === 'admin'} onCerrado={planCerrado} />
 
             <div className="no-imprimir">
                 <Pestanas activa={pestana} onCambiar={setPestana} pestanas={[

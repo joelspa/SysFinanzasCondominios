@@ -9,16 +9,16 @@ import Login from './pages/Login';
 import ErrorInicio from './pages/ErrorInicio';
 import CentroAyuda from './pages/CentroAyuda';
 import Inicio from './pages/Inicio';
-import Condominios from './pages/Condominios';
-import Personas from './pages/Personas';
 import Departamentos from './pages/Departamentos';
 import FichaDepartamento from './pages/FichaDepartamento';
+import CertificadoNoAdeudo from './pages/CertificadoNoAdeudo';
 import Propietarios from './pages/Propietarios';
 import Cargos from './pages/Cargos';
 import CuotasExtraordinarias from './pages/CuotasExtraordinarias';
 import NuevaCuota from './pages/NuevaCuota';
 import CuotaDetalle from './pages/CuotaDetalle';
 import PlanesPago from './pages/PlanesPago';
+import ConvenioPlan from './pages/ConvenioPlan';
 import Ingresos from './pages/Ingresos';
 import Comprobante from './pages/Comprobante';
 import Egresos from './pages/Egresos';
@@ -36,11 +36,10 @@ const paginas = {
     '/': Inicio,
     '/resumen': ResumenEjecutivo,
     '/negocio': RendimientoNegocio,
-    '/condominio': Condominios,
     '/ayuda': CentroAyuda,
-    '/persona': Personas,
     '/departamento': Departamentos,
     '/departamento/ficha': FichaDepartamento,
+    '/departamento/certificado': CertificadoNoAdeudo,
     '/propietario': Propietarios,
     '/cargo': Cargos,
     '/cargo/avisos': AvisosCobranza,
@@ -48,6 +47,7 @@ const paginas = {
     '/cuota/nueva': NuevaCuota,
     '/cuota/detalle': CuotaDetalle,
     '/plan-pago': PlanesPago,
+    '/plan-pago/convenio': ConvenioPlan,
     '/reporte': ReporteMensual,
     '/ingreso': Ingresos,
     '/ingreso/comprobante': Comprobante,

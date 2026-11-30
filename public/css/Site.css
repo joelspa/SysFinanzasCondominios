@@ -654,7 +654,6 @@ body {
     text-align: center;
     font-size: 0.78rem;
     color: var(--texto-3);
-    text-transform: capitalize;
 }
 
 .gc-etiquetas .actual {
@@ -4012,4 +4011,136 @@ a.enlace-etiqueta:hover {
 /* El condominio elegido en el filtro, resaltado en las tablas */
 .fila-elegida td {
     background: var(--brand-suave);
+}
+
+/* Ayuda y guía de la barra superior: solo el ícono (fase 13) */
+.barra-rapida .boton-guia {
+    padding: 0.45rem;
+}
+
+.boton-guia.activo {
+    border-color: #b9cdf0;
+    background: var(--brand-suave);
+    color: var(--brand);
+}
+
+/* ===== Fase 13: flujo de cobro ===== */
+/* Método de pago como botones (formulario de pago) */
+.metodos-pago {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.metodos-pago .btn {
+    flex: 1 1 0;
+    min-width: 6.5rem;
+}
+
+/* «Más datos»: abre los campos que no se llenan en cada cobro */
+.mas-datos-boton {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    width: 100%;
+    padding: 0.5rem 0;
+    border: 0;
+    border-top: 1px solid var(--borde);
+    background: none;
+    color: var(--brand);
+    font-weight: 600;
+    text-align: left;
+}
+
+.mas-datos-boton svg {
+    flex-shrink: 0;
+    transition: transform var(--duracion-rapida) var(--curva-llegada);
+}
+
+.mas-datos-resumen {
+    overflow: hidden;
+    color: var(--texto-3);
+    font-weight: 400;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* ===== Fase 13: plan de pagos y documentos ===== */
+/* Acciones de la tarjeta del plan en la ficha (convenio, anular, dar por incumplido) */
+.plan-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.35rem;
+}
+
+/* Convenio y certificado */
+.documento-titulo {
+    margin: 0 0 1.25rem;
+    font-size: 1.3rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.documento-subtitulo {
+    margin: 1.5rem 0 0.6rem;
+    font-size: 0.95rem;
+    font-weight: 650;
+}
+
+.documento-texto {
+    margin: 1rem 0 0;
+    line-height: 1.6;
+}
+
+/* Una sola línea de firma, centrada */
+.comprobante-firmas.firma-unica {
+    grid-template-columns: minmax(0, 280px);
+    justify-content: center;
+}
+
+@media print {
+    /* El convenio puede ocupar más de una hoja: se parte entre filas, nunca dentro de una fila ni en las firmas */
+    .documento-largo {
+        break-inside: auto;
+    }
+
+    .documento-largo tr,
+    .documento-largo .comprobante-firmas {
+        break-inside: avoid;
+    }
+
+    .documento-largo .sello-anulado {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}
+
+/* ===== Fase 13: indicadores ===== */
+/* Antigüedad de la deuda vencida (más de 90 días) y lo que pasó a un plan de pagos, en la barra de estados */
+.critico-oscuro {
+    background: #8c1f1f;
+}
+
+.tono-plan {
+    background: var(--serie);
+}
+
+/* Superávit en verde y déficit en rojo en las barras horizontales (Ingresos y gastos por condominio) */
+.bh-pista span.bueno {
+    background: var(--bueno);
+}
+
+.bh-pista span.critico {
+    background: var(--critico);
+}
+
+/* La barra de estados también se imprime con sus colores */
+@media print {
+    .be-segmento,
+    .be-leyenda .punto {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
 }

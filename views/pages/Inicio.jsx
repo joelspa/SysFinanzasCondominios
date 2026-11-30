@@ -8,8 +8,9 @@ import CifraAnimada from '../components/CifraAnimada';
 import PrimerosPasos from '../secciones/PrimerosPasos';
 import { GraficoColumnas, BarraEstados, BarrasHorizontales } from '../components/Graficos';
 import { dinero, dineroConSigno, formatoFecha, hoy, mesActual, desplazarMes, mesCorto, mesLargo, capitalizar, sumar, cantidad } from '../formato';
-import { sinPropietario, enlaceFicha } from '../logica/departamentos';
+import { enlaceFicha } from '../logica/departamentos';
 import { esCuotaFutura } from '../logica/pagos';
+import { porcentaje, nombreResultado, resultadoConSigno } from '../logica/resumen';
 import { CONCEPTO_EXPENSAS } from '../opciones';
 
 const SERIES = [
@@ -23,18 +24,6 @@ function saludo() {
         return 'Buenos días';
     }
     return hora < 19 ? 'Buenas tardes' : 'Buenas noches';
-}
-
-// Cifra y detalle del indicador de propietarios (un condominio recién creado todavía no tiene departamentos)
-function textoPropiedad(activos, sinDueno, porcentaje) {
-    if (activos === 0) {
-        return { valor: '—', detalle: 'Todavía no hay departamentos registrados' };
-    }
-    return {
-        valor: porcentaje.toFixed(0) + '%',
-        detalle: (activos - sinDueno) + ' de ' + activos + ' con propietario'
-            + (sinDueno > 0 ? ' · ' + cantidad(sinDueno, 'sin registrar', 'sin registrar') : '')
-    };
 }
 
 // Pagos y gastos juntos, del más reciente al más antiguo
@@ -51,6 +40,7 @@ function ultimosMovimientos(ingresos, egresos, cantidad) {
 
 // Panel principal del condominio en el que se trabaja: indicadores calculados con los datos de cargos,
 // ingresos, gastos y departamentos. El resumen de todos los condominios está en Resumen ejecutivo.
+// Las cifras usan las mismas palabras y reglas que el Resumen ejecutivo (deuda de hoy, en mora, cobranza del mes).
 export default function Inicio({ usuario }) {
     const cargos = useDatos('/api/cargo/obtenerCargos', { Cargos: [], Departamentos: [] });
     const ingresos = useDatos('/api/ingreso/obtenerIngresos', { Ingresos: [], Departamentos: [], Tipos: [], Pendientes: [] });
@@ -74,7 +64,9 @@ export default function Inicio({ usuario }) {
     const delMes = (lista, mes) => lista.filter((m) => m.fecha.startsWith(mes));
 
     const saldoCaja = Number(caja.saldo);
-    const resultadoMes = sumar(delMes(pagos, esteMes)) - sumar(delMes(gastos, esteMes));
+    const entradaMes = sumar(delMes(pagos, esteMes));
+    const salidaMes = sumar(delMes(gastos, esteMes));
+    const resultadoMes = entradaMes - salidaMes;
 
     const meses = [5, 4, 3, 2, 1, 0].map((n) => {
         let clave = desplazarMes(esteMes, -n);
@@ -82,45 +74,47 @@ export default function Inicio({ usuario }) {
         let salida = sumar(delMes(gastos, clave));
         let resultado = entrada - salida;
         return {
-            clave, etiqueta: mesCorto(clave), detalle: capitalizar(mesLargo(clave)),
+            clave, etiqueta: capitalizar(mesCorto(clave)), detalle: capitalizar(mesLargo(clave)),
             valores: { ingresos: entrada, gastos: salida },
-            nota: (resultado >= 0 ? 'Ganancia ' : 'Pérdida ') + dinero(Math.abs(resultado))
+            nota: nombreResultado(resultado) + ' ' + resultadoConSigno(resultado)
         };
     });
     const resultadoPeriodo = meses.reduce((suma, m) => suma + m.valores.ingresos - m.valores.gastos, 0);
 
+    // Gastos por tipo de los mismos 6 meses del gráfico
+    const desde = meses[0].clave;
+    const gastosRecientes = gastos.filter((e) => e.fecha.slice(0, 7) >= desde);
     const gastosPorTipo = egresos.datos.Tipos
-        .map((t) => ({ etiqueta: t.nombre, valor: sumar(gastos.filter((e) => e.id_tipo_egreso == t.id_tipo_egreso)) }))
+        .map((t) => ({ etiqueta: t.nombre, valor: sumar(gastosRecientes.filter((e) => e.id_tipo_egreso == t.id_tipo_egreso)) }))
         .filter((t) => t.valor > 0)
         .sort((a, b) => b.valor - a.valor);
 
-    // Cobranza: lo cobrado de los cargos, lo que falta (sin vencer) y lo vencido
-    // Lo que se cobra hasta este mes; las cuotas de un plan de pagos de los meses que vienen se muestran aparte
+    // Deuda de hoy: lo que se debe sin las cuotas de un plan de pagos de los meses que vienen (se muestran aparte).
+    // En mora: la parte vencida.
     const actuales = listaCargos.filter((c) => !esCuotaFutura(c));
     const enPlanesAFuturo = sumar(listaCargos.filter(esCuotaFutura), 'saldo');
-    const porCobrar = actuales.filter((c) => c.estado === 'pendiente' || c.estado === 'parcial');
     const vencidos = actuales.filter((c) => c.estado === 'vencido');
-    // Emitido = cobrado + lo que falta (así lo que pasó a un plan de pagos no se cuenta dos veces: está en sus cuotas)
-    const cobrado = sumar(actuales, 'pagado');
-    const emitido = cobrado + sumar(actuales, 'saldo');
-    const porcentajeCobrado = emitido > 0 ? cobrado / emitido * 100 : 0;
+    const deudaHoy = sumar(actuales, 'saldo');
     const departamentosEnMora = new Set(vencidos.map((c) => c.id_departamento));
-    const deudaTotal = sumar(porCobrar, 'saldo') + sumar(vencidos, 'saldo');
 
-    // Departamentos con propietario registrado (a su nombre se emiten las expensas)
-    const activos = listaDepartamentos.filter((d) => d.estado === 'activo');
-    const sinDueno = activos.filter(sinPropietario);
-    const conDueno = activos.length > 0 ? (activos.length - sinDueno.length) / activos.length * 100 : 0;
-    const textoDueno = textoPropiedad(activos.length, sinDueno.length, conDueno);
+    // Cobranza del mes, con la misma regla que el Resumen ejecutivo: de los cargos de este mes (sin los anulados),
+    // emitido = monto menos lo que pasó a un plan de pagos (se cobra en las cuotas del plan) y cobrado = lo pagado
+    const cargosDelMes = listaCargos.filter((c) => c.periodo === esteMes && c.estado !== 'anulado');
+    const cobrado = sumar(cargosDelMes, 'pagado');
+    const enPlan = sumar(cargosDelMes, 'en_plan');
+    const pendiente = sumar(cargosDelMes, 'saldo');
+    const emitido = sumar(cargosDelMes) - enPlan;
+    const porcentajeCobrado = porcentaje(cobrado, emitido);
 
     // Departamentos activos que todavía no tienen la expensa de este mes (falta emitirla)
+    const activos = listaDepartamentos.filter((d) => d.estado === 'activo');
     const conExpensa = new Set(listaCargos.filter((c) => c.concepto === CONCEPTO_EXPENSAS && c.periodo === esteMes)
         .map((c) => c.id_departamento));
     const sinExpensa = activos.filter((d) => !conExpensa.has(d.id_departamento)).length;
 
-    // Lo que debe hoy cada departamento (sin las cuotas futuras de su plan de pagos)
+    // Los departamentos que más deben hoy (deuda_hoy viene del servidor: models/deuda.js)
     const morosos = listaDepartamentos
-        .map((d) => ({ ...d, deuda: sumar(actuales.filter((c) => c.id_departamento === d.id_departamento), 'saldo') }))
+        .map((d) => ({ ...d, deuda: Number(d.deuda_hoy) }))
         .filter((d) => d.deuda > 0)
         .sort((a, b) => b.deuda - a.deuda).slice(0, 6);
     const movimientos = ultimosMovimientos(ingresos.datos.Ingresos, egresos.datos.Egresos, 6);
@@ -132,12 +126,12 @@ export default function Inicio({ usuario }) {
                     <h1>{saludo()}, {usuario.nombre.split(' ')[0]}</h1>
                     <p>Resumen financiero del condominio al {formatoFecha(hoy())}.</p>
                 </div>
+                {/* «Registrar pago» ya está en la barra superior de todas las pantallas */}
                 <div className="encabezado-acciones">
                     {usuario.condominios.length > 1 && (
                         <a className="btn btn-light" href="/resumen"><Icono nombre="grafico" tamano={16} /> Todos los condominios</a>
                     )}
-                    <a className="btn btn-outline-primary" href="/egreso"><Icono nombre="gastos" tamano={16} /> Registrar gasto</a>
-                    <a className="btn btn-primary" href="/ingreso"><Icono nombre="mas" tamano={16} /> Registrar pago</a>
+                    <a className="btn btn-outline-primary" href="/egreso?nuevo=1"><Icono nombre="gastos" tamano={16} /> Registrar gasto</a>
                 </div>
             </div>
 
@@ -147,9 +141,7 @@ export default function Inicio({ usuario }) {
             {/* Si todavía no hay ningún cargo, esto ya lo indica «Primeros pasos» */}
             {sinExpensa > 0 && listaCargos.length > 0 && (
                 <div className="mb-3">
-                    <Nota tono="aviso" titulo={'Falta emitir las expensas de ' + mesLargo(esteMes)}>
-                        {cantidad(sinExpensa, 'departamento activo todavía no tiene', 'departamentos activos todavía no tienen')} su
-                        expensa de este mes, así que no aparece en lo que hay por cobrar.
+                    <Nota tono="aviso" titulo={(sinExpensa === 1 ? 'Falta ' : 'Faltan ') + cantidad(sinExpensa, 'expensa', 'expensas') + ' de ' + mesLargo(esteMes)}>
                         <div className="mt-2">
                             <a className="btn btn-sm btn-outline-primary" href="/cargo?generar=1">
                                 <Icono nombre="generar" tamano={14} /> Generar expensas
@@ -160,7 +152,7 @@ export default function Inicio({ usuario }) {
             )}
 
             <div className="row g-3 mb-4 indicadores" data-guia="indicadores">
-                <div className="col-sm-6 col-xl-3">
+                <div className="col-sm-6 col-xl-4">
                     <Indicador etiqueta="Disponible" ayuda="disponible" icono="caja" tono={saldoCaja < 0 ? 'critico' : ''}
                         valor={<CifraAnimada valor={saldoCaja} formato={dineroConSigno} />}>
                         <a className="indicador-detalle enlace" href="/caja">
@@ -168,29 +160,22 @@ export default function Inicio({ usuario }) {
                         </a>
                     </Indicador>
                 </div>
-                <div className="col-sm-6 col-xl-3">
-                    <Indicador etiqueta="Resultado del mes" ayuda="resultadoMes" icono="balanza" tono={resultadoMes < 0 ? 'critico' : ''}
-                        valor={<span className={resultadoMes < 0 ? 'baja' : ''}><CifraAnimada valor={resultadoMes} formato={dineroConSigno} /></span>}>
+                <div className="col-sm-6 col-xl-4">
+                    <Indicador etiqueta={nombreResultado(resultadoMes) + ' del mes'} ayuda="resultadoMes" icono="balanza" tono={resultadoMes < 0 ? 'critico' : ''}
+                        valor={<span className={resultadoMes < 0 ? 'baja' : ''}><CifraAnimada valor={resultadoMes} formato={resultadoConSigno} /></span>}>
                         <span className="indicador-detalle">
-                            <b className={resultadoMes >= 0 ? 'sube' : 'baja'}>{resultadoMes >= 0 ? 'Ganancia' : 'Pérdida'}</b>
-                            {' '}en {mesLargo(esteMes)} · cobrado {dinero(sumar(delMes(pagos, esteMes)))}
+                            {capitalizar(mesLargo(esteMes))} · entró {dinero(entradaMes)} · salió {dinero(salidaMes)}
                         </span>
                     </Indicador>
                 </div>
-                <div className="col-sm-6 col-xl-3">
-                    <Indicador etiqueta="Total por cobrar" ayuda="deudaTotal" icono="reloj" tono="aviso"
-                        valor={<CifraAnimada valor={deudaTotal} formato={dinero} />}>
+                <div className="col-sm-12 col-xl-4">
+                    <Indicador etiqueta="Deuda de hoy" ayuda="deudaHoy" icono="reloj" tono="aviso"
+                        valor={<CifraAnimada valor={deudaHoy} formato={dinero} />}>
                         <span className="indicador-detalle">
-                            {departamentosEnMora.size === 0 ? 'Ningún departamento en mora'
-                                : <><b className="baja">{dinero(sumar(vencidos, 'saldo'))} en mora</b> · {departamentosEnMora.size} {departamentosEnMora.size === 1 ? 'departamento' : 'departamentos'}</>}
+                            {departamentosEnMora.size === 0 ? 'Nada en mora'
+                                : <><b className="baja">{dinero(sumar(vencidos, 'saldo'))} en mora</b> · {cantidad(departamentosEnMora.size, 'departamento', 'departamentos')}</>}
                             {enPlanesAFuturo > 0 && <> · {dinero(enPlanesAFuturo)} en planes de pago, a futuro</>}
                         </span>
-                    </Indicador>
-                </div>
-                <div className="col-sm-6 col-xl-3">
-                    <Indicador etiqueta="Con propietario" icono="departamentos" valor={textoDueno.valor}>
-                        <span className="indicador-detalle">{textoDueno.detalle}</span>
-                        <div className="medidor"><span style={{ width: conDueno + '%' }}></span></div>
                     </Indicador>
                 </div>
             </div>
@@ -201,11 +186,10 @@ export default function Inicio({ usuario }) {
                         <div className="panel-cabecera">
                             <div>
                                 <h2>Ingresos y gastos de los últimos 6 meses</h2>
-                                <p>Movimientos registrados por mes (no incluye anulados)</p>
                             </div>
                             <div className="text-end">
-                                <span className={'panel-total' + (resultadoPeriodo < 0 ? ' baja' : '')}>{dineroConSigno(resultadoPeriodo)}</span>
-                                <small className="secundario">{resultadoPeriodo >= 0 ? 'de ganancia' : 'de pérdida'} en el período</small>
+                                <span className={'panel-total' + (resultadoPeriodo < 0 ? ' baja' : '')}>{resultadoConSigno(resultadoPeriodo)}</span>
+                                <small className="secundario">{nombreResultado(resultadoPeriodo)} de los 6 meses</small>
                             </div>
                         </div>
                         <div className="panel-cuerpo">
@@ -217,23 +201,24 @@ export default function Inicio({ usuario }) {
                     <section className="panel h-100">
                         <div className="panel-cabecera">
                             <div>
-                                <h2>Estado de cobranza</h2>
-                                <p>Del total emitido a los departamentos</p>
+                                <h2>Cobranza de {mesLargo(esteMes)}</h2>
+                                <p>De los cargos emitidos para este mes</p>
                             </div>
                         </div>
                         <div className="panel-cuerpo">
-                            {emitido === 0 ? (
-                                <div className="panel-vacio">Aún no hay cargos emitidos.</div>
+                            {cargosDelMes.length === 0 ? (
+                                <div className="panel-vacio">Todavía no hay cargos de {mesLargo(esteMes)}.</div>
                             ) : (
                                 <>
                                     <div className="cifra-grande">
                                         {porcentajeCobrado.toFixed(0)}%<small>cobrado</small>
                                     </div>
                                     <p className="secundario mb-3">{dinero(cobrado)} de {dinero(emitido)}</p>
+                                    {/* Lo que pasó a un plan de pagos no se cuenta en lo emitido: se cobra en las cuotas del plan */}
                                     <BarraEstados segmentos={[
-                                        { clave: 'pagado', etiqueta: 'Cobrado', tono: 'bueno', cantidad: actuales.filter((c) => c.estado === 'pagado').length, monto: cobrado },
-                                        { clave: 'pendiente', etiqueta: 'Por cobrar', tono: 'aviso', cantidad: porCobrar.length, monto: sumar(porCobrar, 'saldo') },
-                                        { clave: 'vencido', etiqueta: 'Vencido', tono: 'critico', cantidad: vencidos.length, monto: sumar(vencidos, 'saldo') }
+                                        { clave: 'cobrado', etiqueta: 'Cobrado', tono: 'bueno', monto: cobrado },
+                                        ...(enPlan > 0 ? [{ clave: 'plan', etiqueta: 'En plan de pagos', tono: 'tono-plan', monto: enPlan, detalle: 'Se cobra en las cuotas del plan' }] : []),
+                                        { clave: 'pendiente', etiqueta: 'Pendiente', tono: 'aviso', monto: pendiente }
                                     ]} />
                                 </>
                             )}
@@ -248,7 +233,7 @@ export default function Inicio({ usuario }) {
                         <div className="panel-cabecera">
                             <div>
                                 <h2>Departamentos con deuda</h2>
-                                <p>De mayor a menor deuda</p>
+                                <p>De mayor a menor deuda de hoy</p>
                             </div>
                         </div>
                         {morosos.length === 0 ? (
@@ -311,12 +296,12 @@ export default function Inicio({ usuario }) {
                         <div className="panel-cabecera">
                             <div>
                                 <h2>Gastos por tipo</h2>
-                                <p>Total histórico registrado</p>
+                                <p>Últimos 6 meses</p>
                             </div>
                         </div>
                         <div className="panel-cuerpo">
                             {gastosPorTipo.length === 0
-                                ? <div className="panel-vacio">Aún no hay gastos registrados.</div>
+                                ? <div className="panel-vacio">No hubo gastos en los últimos 6 meses.</div>
                                 : <BarrasHorizontales datos={gastosPorTipo} clase="serie-2" />}
                         </div>
                     </section>

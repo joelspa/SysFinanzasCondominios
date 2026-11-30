@@ -1,14 +1,9 @@
-// Reglas del Rendimiento del negocio (views/pages/RendimientoNegocio.jsx). Los datos vienen de models/negocioModel.js.
+// Reglas de Ingresos y gastos por período (views/pages/RendimientoNegocio.jsx). Los datos vienen de models/negocioModel.js.
 import { sumar } from '../formato';
 
 // Variación de una cifra respecto al período anterior, en %. null si el anterior es 0 (no hay con qué comparar).
 export function variacion(actual, anterior) {
     return Number(anterior) !== 0 ? (Number(actual) - Number(anterior)) / Math.abs(Number(anterior)) * 100 : null;
-}
-
-// Margen: qué parte de lo que entra queda después de pagar los gastos, en %. null si no entró nada.
-export function margen(ingresos, egresos) {
-    return Number(ingresos) > 0 ? (Number(ingresos) - Number(egresos)) / Number(ingresos) * 100 : null;
 }
 
 // Filas de un condominio, o todas si idCondominio es '' (Todos los condominios)
@@ -18,7 +13,7 @@ export function delCondominio(filas, idCondominio) {
 
 // Totales de varios condominios (con uno solo, son sus propias cifras)
 export function totales(condominios) {
-    let campos = ['departamentos', 'ingresos', 'egresos', 'ingresos_anterior', 'egresos_anterior', 'emitido', 'cobrado', 'departamentos_en_mora'];
+    let campos = ['ingresos', 'egresos', 'ingresos_anterior', 'egresos_anterior'];
     return Object.fromEntries(campos.map((campo) => [campo, sumar(condominios, campo)]));
 }
 
@@ -40,24 +35,18 @@ export function porTipo(filas) {
     return Object.entries(grupos).map(([etiqueta, valor]) => ({ etiqueta, valor })).sort((a, b) => b.valor - a.valor);
 }
 
-// Valor de un condominio para ordenar la tabla por esa columna
-export function valorDe(condominio, campo, totalIngresos) {
-    let ingresos = Number(condominio.ingresos);
-    let egresos = Number(condominio.egresos);
-    switch (campo) {
-        case 'nombre': return condominio.nombre;
-        case 'resultado': return ingresos - egresos;
-        case 'margen': return margen(ingresos, egresos) ?? -Infinity;
-        case 'aporte': return totalIngresos > 0 ? ingresos / totalIngresos : 0;
-        default: return Number(condominio[campo]);
-    }
-}
-
-// Lista ordenada por una columna: el texto alfabéticamente y los números de mayor a menor (o al revés)
-export function ordenar(lista, campo, descendente, totalIngresos) {
+// Lista de condominios ordenada por una columna: el nombre alfabéticamente y los montos de mayor a menor (o al revés).
+// 'resultado' es ingresos menos egresos; las demás columnas son campos del condominio.
+export function ordenar(lista, campo, descendente) {
+    const valor = (c) => {
+        if (campo === 'nombre') {
+            return c.nombre;
+        }
+        return campo === 'resultado' ? Number(c.ingresos) - Number(c.egresos) : Number(c[campo]);
+    };
     return [...lista].sort((a, b) => {
-        let x = valorDe(a, campo, totalIngresos);
-        let y = valorDe(b, campo, totalIngresos);
+        let x = valor(a);
+        let y = valor(b);
         let orden = typeof x === 'string' ? x.localeCompare(y) : x - y;
         return descendente ? -orden : orden;
     });

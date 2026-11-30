@@ -22,6 +22,7 @@ import Campo from '../components/Campo';
 import EntradaMonto from '../components/EntradaMonto';
 import Icono from '../components/Icono';
 import ModalGenerarExpensas from '../secciones/ModalGenerarExpensas';
+import PestanasCobro from '../secciones/PestanasCobro';
 
 export default function Cargos() {
     const crud = useCrud({
@@ -59,8 +60,9 @@ export default function Cargos() {
             return;
         }
         let periodo = mesActual();
+        // El departamento no se propone: es fácil cargar al equivocado
         crud.abrirFormulario({
-            id_cargo: 0, id_departamento: activos[0].id_departamento, concepto: '', periodo,
+            id_cargo: 0, id_departamento: '', concepto: '', periodo,
             vencimiento: vencimientoDe(periodo), monto: ''
         });
     }
@@ -72,6 +74,13 @@ export default function Cargos() {
             cambios.vencimiento = vencimientoDe(e.target.value);
         }
         crud.actualizarFormulario(cambios);
+    }
+
+    function guardarCargo() {
+        if (formulario.id_departamento === '') {
+            return 'Elija el departamento al que se carga.';
+        }
+        return crud.guardar();
     }
 
     async function generar(periodo, dia) {
@@ -94,7 +103,8 @@ export default function Cargos() {
         && (filtroPeriodo === '' || c.periodo === filtroPeriodo)
         && coincide(busqueda, c.departamento, c.concepto, c.responsable));
     const vencidos = actuales.filter((c) => c.estado === 'vencido');
-    const porCobrar = actuales.filter((c) => c.estado === 'pendiente' || c.estado === 'parcial');
+    const delMes = actuales.filter((c) => c.periodo === mesActual());
+    const enPlanes = sumar(futuras, 'saldo');
     const paginas = usePaginas(filtrados);
 
     // Al ocultar las cuotas futuras, si el mes filtrado solo tenía cuotas futuras se quita el filtro
@@ -108,8 +118,7 @@ export default function Cargos() {
 
     return (
         <>
-            <Encabezado titulo="Cuentas por cobrar"
-                descripcion="Expensas, multas y demás cargos de cada departamento."
+            <Encabezado titulo="Cuentas por cobrar" descripcion="Expensas, multas y demás cargos de cada departamento."
                 textoBoton="Nuevo cargo" onAdicionar={adicionar}>
                 <a className="btn btn-light" href="/cargo/avisos">
                     <Icono nombre="imprimir" tamano={16} /> Avisos de cobranza
@@ -118,17 +127,21 @@ export default function Cargos() {
                     <Icono nombre="generar" tamano={16} /> Generar expensas
                 </button>
             </Encabezado>
+            <PestanasCobro activa="/cargo" />
             <Alerta mensaje={crud.mensaje} onCerrar={crud.cerrarMensaje} />
 
             <Resumen items={[
-                // Emitido = cobrado + lo que falta (lo que pasó a un plan de pagos se cuenta en las cuotas del plan)
-                { etiqueta: 'Total emitido', valor: dinero(sumar(actuales, 'pagado') + sumar(actuales, 'saldo')), detalle: cantidad(actuales.length, 'cargo', 'cargos') },
+                // Lo emitido este mes = cobrado + lo que falta (lo que pasó a un plan de pagos se cuenta en las cuotas del plan)
                 {
-                    etiqueta: 'Cobrado', valor: dinero(sumar(actuales, 'pagado')), tono: 'bueno',
-                    detalle: sumar(futuras, 'saldo') > 0 ? dinero(sumar(futuras, 'saldo')) + ' en planes de pago, a futuro' : undefined
+                    etiqueta: 'Emitido en ' + mesLargo(mesActual()), valor: dinero(sumar(delMes, 'pagado') + sumar(delMes, 'saldo')),
+                    detalle: 'Ya cobrado ' + dinero(sumar(delMes, 'pagado'))
                 },
-                { etiqueta: 'Por cobrar', valor: dinero(sumar(porCobrar, 'saldo')), detalle: porCobrar.length + ' cargos sin vencer', tono: 'aviso', ayuda: 'porCobrar' },
-                { etiqueta: 'En mora', valor: dinero(sumar(vencidos, 'saldo')), detalle: cantidad(vencidos.length, 'cargo vencido', 'cargos vencidos'), tono: vencidos.length > 0 ? 'critico' : undefined, ayuda: 'mora' }
+                // Deuda de hoy: todo lo que se debe, vencido o no, sin las cuotas futuras de los planes de pago
+                {
+                    etiqueta: 'Deuda de hoy', valor: dinero(sumar(actuales, 'saldo')), ayuda: 'deudaHoy', tono: 'aviso',
+                    detalle: enPlanes > 0 ? 'Aparte, ' + dinero(enPlanes) + ' en planes de pago, a futuro' : undefined
+                },
+                { etiqueta: 'En mora', valor: dinero(sumar(vencidos, 'saldo')), detalle: cantidad(vencidos.length, 'cargo vencido', 'cargos vencidos'), tono: vencidos.length > 0 ? 'critico' : undefined, ayuda: 'enMora' }
             ]} />
 
             {filtroCuota !== '' && (
@@ -161,7 +174,7 @@ export default function Cargos() {
                         <th>Período</th>
                         <th>Departamento</th>
                         <th>Concepto</th>
-                        <th className="d-none d-xxl-table-cell">Responsable</th>
+                        <th className="d-none d-xl-table-cell">Responsable</th>
                         <th className="text-end">Monto</th>
                         <th className="text-end">Saldo</th>
                         <th>Estado</th>
@@ -187,7 +200,7 @@ export default function Cargos() {
                                     {!cargo.tipo && cargo.concepto}
                                     <span className="secundario">Vence {formatoFecha(cargo.vencimiento)}</span>
                                 </td>
-                                <td className="d-none d-xxl-table-cell">{cargo.responsable || <span className="text-body-tertiary">Sin responsable</span>}</td>
+                                <td className="d-none d-xl-table-cell">{cargo.responsable || <span className="text-body-tertiary">Sin responsable</span>}</td>
                                 <td className="text-end numero">
                                     {dinero(cargo.monto)}
                                     {Number(cargo.pagado) > 0 && Number(cargo.saldo) > 0 && <span className="secundario">pagó {dinero(cargo.pagado)}</span>}
@@ -213,19 +226,20 @@ export default function Cargos() {
 
             {formulario && (
                 <Modal titulo={formulario.id_cargo == 0 ? 'Nuevo cargo' : 'Editar cargo'}
-                    descripcion="Si el departamento tiene saldo a favor, se aplica automáticamente a este cargo."
-                    error={crud.error} onCerrar={crud.cerrarFormulario} onAceptar={crud.guardar}>
+                    descripcion="Si el departamento tiene saldo a favor, se descuenta de este cargo."
+                    error={crud.error} onCerrar={crud.cerrarFormulario} onAceptar={guardarCargo}>
                     <div className="row g-3">
                         <Campo etiqueta="Departamento" requerido ancho="col-md-6"
                             ayuda={formulario.id_cargo != 0 ? 'El departamento de un cargo no se puede cambiar' : undefined}>
                             <select name="id_departamento" className="form-select" value={formulario.id_departamento}
-                                disabled={formulario.id_cargo != 0} onChange={cambiar}>
+                                autoFocus={formulario.id_cargo == 0} disabled={formulario.id_cargo != 0} onChange={cambiar}>
+                                <option value="" disabled>Elija un departamento…</option>
                                 {departamentos.map((d) => <option key={d.id_departamento} value={d.id_departamento}>{textoDepartamento(d)}</option>)}
                             </select>
                         </Campo>
                         <Campo etiqueta="Concepto" requerido ancho="col-md-6">
                             <input name="concepto" className="form-control" maxLength="180" list="conceptos-cargo" placeholder="Ej. Multa"
-                                autoFocus value={formulario.concepto} onChange={cambiar} />
+                                autoFocus={formulario.id_cargo != 0} value={formulario.concepto} onChange={cambiar} />
                         </Campo>
                         <datalist id="conceptos-cargo">
                             {CONCEPTOS_CARGO.map((concepto) => <option key={concepto} value={concepto} />)}

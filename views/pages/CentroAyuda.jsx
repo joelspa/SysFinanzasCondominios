@@ -5,6 +5,7 @@ import { tieneGuia } from '../guias';
 import { RUTAS_ADMIN } from '../opciones';
 
 // El trabajo en el mismo orden que el diagrama docs/flujo-de-uso.drawio
+//   ruta: pantalla a la que lleva «Ir» (puede traer la pestaña, ej. '/configuracion#condominios')
 const ETAPAS = [
     {
         titulo: 'Para empezar',
@@ -12,9 +13,8 @@ const ETAPAS = [
         pasos: [
             { texto: 'Completar los datos del condominio y la cuota mensual de cada tipo de departamento', ruta: '/configuracion', pantalla: 'Configuración' },
             { texto: 'Registrar los departamentos', ruta: '/departamento', pantalla: 'Departamentos' },
-            { texto: 'Registrar a los propietarios, con su CI o NIT', ruta: '/persona', pantalla: 'Personas' },
-            { texto: 'Indicar quién es el propietario de cada departamento', ruta: '/propietario', pantalla: 'Propietarios' },
-            { texto: 'Crear un usuario para cada tesorero', ruta: '/usuario', pantalla: 'Usuarios' }
+            { texto: 'Registrar a cada propietario, con su CI o NIT, en su departamento', ruta: '/propietario', pantalla: 'Propietarios' },
+            { texto: 'Crear un usuario para cada persona que use el sistema', ruta: '/usuario', pantalla: 'Usuarios' }
         ]
     },
     {
@@ -36,12 +36,16 @@ const ETAPAS = [
             { texto: 'Se vende un departamento: abrir su ficha y registrar el traspaso', ruta: '/departamento', pantalla: 'Departamentos' },
             { texto: 'Hay un error en un recibo o en un gasto: anularlo y registrarlo de nuevo', ruta: '/ingreso', pantalla: 'Ingresos o Gastos' },
             { texto: 'Hay que cobrar una multa: crear un cargo nuevo para ese departamento', ruta: '/cargo', pantalla: 'Cuentas por cobrar' },
-            { texto: 'La comunidad necesita reunir dinero para una reparación o mejora: emitir una cuota extraordinaria', ruta: '/cuota', pantalla: 'Cuotas extraordinarias' },
-            { texto: 'Un propietario acumuló una deuda grande: registrar su solicitud de plan de pagos', ruta: '/plan-pago', pantalla: 'Planes de pago' },
+            { texto: 'La comunidad necesita dinero para una obra: emitir una cuota extraordinaria', ruta: '/cuota', pantalla: 'Cuentas por cobrar › Cuotas extraordinarias' },
+            { texto: 'Un propietario acumuló una deuda grande: registrar su solicitud de plan de pagos', ruta: '/plan-pago', pantalla: 'Cuentas por cobrar › Planes de pago' },
+            { texto: 'Imprimir el convenio de un plan aprobado para que lo firme el propietario', ruta: '/plan-pago', pantalla: 'Cuentas por cobrar › Planes de pago' },
+            { texto: 'Un plan se aprobó por error y no tiene pagos: anularlo y la deuda vuelve como estaba', ruta: '/plan-pago', pantalla: 'Cuentas por cobrar › Planes de pago' },
+            { texto: 'El propietario dejó de pagar su plan: darlo por incumplido y lo que falta vuelve a ser deuda vencida', ruta: '/plan-pago', pantalla: 'Cuentas por cobrar › Planes de pago' },
+            { texto: 'Un propietario pide constancia de que no debe: imprimir el certificado de no adeudo desde su ficha', ruta: '/departamento', pantalla: 'Departamentos' },
             { texto: 'Entra dinero que no es de un departamento: registrarlo como ingreso sin departamento', ruta: '/ingreso', pantalla: 'Ingresos' },
-            { texto: 'Se administra otro condominio: crearlo y elegirlo para trabajar en él', ruta: '/condominio', pantalla: 'Condominios' },
-            { texto: 'Hay que rendir cuentas de todos los condominios juntos (por ejemplo, a los dueños): ver e imprimir el resumen ejecutivo', ruta: '/resumen', pantalla: 'Resumen ejecutivo' },
-            { texto: 'Ver cómo le va al negocio en un período (ingresos, gastos, margen y qué condominio rinde más; solo el administrador)', ruta: '/negocio', pantalla: 'Rendimiento del negocio' }
+            { texto: 'Se administra otro condominio: crearlo y elegirlo para trabajar en él', ruta: '/configuracion#condominios', pantalla: 'Configuración › Condominios' },
+            { texto: 'Rendir cuentas de todos los condominios juntos: imprimir el resumen ejecutivo', ruta: '/resumen', pantalla: 'Resumen ejecutivo' },
+            { texto: 'Ver lo que entró y salió en un período y comparar los condominios', ruta: '/negocio', pantalla: 'Ingresos y gastos' }
         ]
     }
 ];
@@ -49,51 +53,58 @@ const ETAPAS = [
 const PREGUNTAS = [
     {
         pregunta: '¿Qué pasa si un vecino paga menos de lo que debe?',
-        respuesta: 'El pago cubre primero su deuda más antigua y lo que falta queda pendiente. Si pasa la fecha de vencimiento, el departamento aparece en mora. Antes de guardar el pago, el formulario muestra exactamente a qué meses se aplica.'
+        respuesta: 'El pago cubre primero su deuda más antigua, lo que falta queda pendiente y, si pasa su fecha de vencimiento, queda en mora.'
     },
     {
         pregunta: '¿Y si paga de más o quiere adelantar meses?',
-        respuesta: 'Lo que sobra queda como saldo a favor del departamento y se descuenta solo de su próxima expensa. Para adelantar, use «Meses por adelantado» al registrar el pago: el sistema emite esas expensas y las da por pagadas.'
+        respuesta: 'Lo que sobra queda como saldo a favor y se descuenta solo de la próxima expensa; para adelantar meses, use «Meses por adelantado» al registrar el pago.'
     },
     {
         pregunta: 'Me equivoqué en un recibo, ¿cómo lo corrijo?',
-        respuesta: 'Con el lápiz se corrigen el concepto, el método de pago y quién pagó. El monto, la fecha y el departamento no cambian porque el recibo ya se entregó: anúlelo indicando el motivo y registre uno nuevo.'
+        respuesta: 'Con el lápiz se corrigen el concepto, el método y quién pagó; si el error está en el monto, la fecha o el departamento, anúlelo y registre uno nuevo.'
     },
     {
         pregunta: '¿Por qué no puedo eliminar un pago o un gasto?',
-        respuesta: 'Para que las cuentas siempre se puedan revisar. Se anulan: dejan de contar en los saldos, pero quedan en el historial con el motivo, quién los anuló y cuándo.'
+        respuesta: 'Para que las cuentas se puedan revisar: se anulan, dejan de contar y quedan en el historial con el motivo, quién y cuándo.'
     },
     {
         pregunta: '¿Qué pasa con la deuda cuando se vende un departamento?',
-        respuesta: 'La deuda pertenece al departamento, no a la persona: quien lo compra la asume. Al registrar el traspaso, los cargos pendientes pasan a nombre del nuevo propietario; lo ya pagado queda a nombre del anterior. El saldo a favor, si había, también se queda en el departamento.'
+        respuesta: 'La deuda es del departamento, no de la persona: con el traspaso, lo pendiente pasa al nuevo propietario y lo pagado queda a nombre del anterior.'
     },
     {
         pregunta: '¿Cómo sé qué departamentos deben?',
-        respuesta: 'En el panel principal, en «Departamentos con deuda». En Cuentas por cobrar puede filtrar por estado «Vencido», y el reporte mensual trae la lista de departamentos en mora.'
+        respuesta: 'En el panel principal («Departamentos con deuda»), en Cuentas por cobrar con el filtro «Vencido» y al final del reporte mensual.'
     },
     {
         pregunta: '¿Por qué la caja y el banco tienen saldos distintos?',
-        respuesta: 'Lo cobrado en efectivo queda en la caja y lo que llega por transferencia, QR o tarjeta, en el banco. Cuando lleve el efectivo al banco, registre el depósito en Caja y banco para que los dos saldos coincidan con la realidad.'
+        respuesta: 'El efectivo queda en la caja y lo demás en el banco; al llevar efectivo al banco, registre el depósito en Caja y banco.'
     },
     {
-        pregunta: '¿Qué puede hacer un tesorero?',
-        respuesta: 'Todo el trabajo diario (emitir expensas, cobrar, registrar gastos y depósitos, ver reportes) en los condominios que tiene asignados. La configuración, los usuarios y la creación de condominios son del administrador.'
+        pregunta: '¿Qué puede hacer un usuario que no es administrador?',
+        respuesta: 'Todo el trabajo diario en los condominios que tiene asignados; la configuración, los usuarios e Ingresos y gastos son del administrador.'
     },
     {
         pregunta: 'Olvidé mi contraseña',
-        respuesta: 'Pídale al administrador que le asigne una nueva desde Usuarios. Después puede cambiarla usted mismo con el ícono de llave, abajo en el menú.'
+        respuesta: 'Pídale al administrador una nueva y después cámbiela con el ícono de llave, abajo en el menú.'
     },
     {
         pregunta: '¿Puedo volver a ver la guía de una pantalla?',
-        respuesta: 'Sí: pulse «Guía de esta pantalla», arriba a la derecha, o «Ver guía» junto a cada paso de esta página.'
+        respuesta: 'Sí: pulse el ícono de información de la barra superior o «Ver guía» junto a cada paso de esta página.'
     }
 ];
+
+// '/configuracion#condominios' -> { base: '/configuracion', guia: '/configuracion?guia=1#condominios' }
+function partesRuta(ruta) {
+    let [base, pestana] = ruta.split('#');
+    return { base, guia: base + '?guia=1' + (pestana ? '#' + pestana : '') };
+}
 
 // Centro de ayuda: el trabajo paso a paso (cada paso lleva a su pantalla y a su guía),
 // las preguntas frecuentes y el glosario
 export default function CentroAyuda({ usuario }) {
     const esAdmin = usuario.rol === 'admin';
-    const glosario = Object.values(GLOSARIO).sort((a, b) => a.termino.localeCompare(b.termino, 'es'));
+    // Algunas claves antiguas comparten la definición con otra (ej. porCobrar y deudaHoy): cada término va una vez
+    const glosario = [...new Set(Object.values(GLOSARIO))].sort((a, b) => a.termino.localeCompare(b.termino, 'es'));
     let numero = 0;
 
     return (
@@ -116,7 +127,8 @@ export default function CentroAyuda({ usuario }) {
                             </div>
                             <ol className="ayuda-pasos">
                                 {etapa.pasos.map((paso) => {
-                                    let soloAdmin = RUTAS_ADMIN.includes(paso.ruta);
+                                    let { base, guia } = partesRuta(paso.ruta);
+                                    let soloAdmin = RUTAS_ADMIN.includes(base);
                                     numero += 1;
                                     return (
                                         <li key={paso.texto}>
@@ -129,7 +141,7 @@ export default function CentroAyuda({ usuario }) {
                                             </div>
                                             {(esAdmin || !soloAdmin) && (
                                                 <div className="ayuda-enlaces">
-                                                    {tieneGuia(paso.ruta) && <a className="btn btn-sm btn-light" href={paso.ruta + '?guia=1'}>Ver guía</a>}
+                                                    {tieneGuia(base) && <a className="btn btn-sm btn-light" href={guia}>Ver guía</a>}
                                                     <a className="btn btn-sm btn-outline-primary" href={paso.ruta} aria-label={'Ir a ' + paso.pantalla}>
                                                         Ir <Icono nombre="flecha" tamano={14} />
                                                     </a>

@@ -23,7 +23,8 @@ CREATE TABLE tipo_departamento (
     nombre               VARCHAR(60) NOT NULL,
     descripcion          VARCHAR(200),
     cuota_mensual        DECIMAL(18,2) NOT NULL CHECK (cuota_mensual >= 0),
-    UNIQUE (id_condominio, nombre)                 -- el nombre se puede repetir en otro condominio
+    UNIQUE (id_condominio, nombre),                -- el nombre se puede repetir en otro condominio
+    CONSTRAINT tipo_departamento_condominio_key UNIQUE (id_tipo_departamento, id_condominio)
 );
 
 CREATE TABLE departamento (
@@ -35,7 +36,12 @@ CREATE TABLE departamento (
                          CHECK (estado IN ('activo', 'inactivo')),
     id_tipo_departamento INT NOT NULL REFERENCES tipo_departamento(id_tipo_departamento),
     metros_cuadrados     DECIMAL(8,2) NOT NULL CHECK (metros_cuadrados > 0),
-    UNIQUE (id_condominio, numero)
+    UNIQUE (id_condominio, numero),
+    -- Las claves con el condominio impiden mezclar datos de dos condominios (fase 13): el tipo del
+    -- departamento es de su mismo condominio, y lo mismo el departamento de un pago, plan o aporte
+    CONSTRAINT departamento_condominio_key UNIQUE (id_departamento, id_condominio),
+    CONSTRAINT departamento_tipo_condominio_fkey FOREIGN KEY (id_tipo_departamento, id_condominio)
+        REFERENCES tipo_departamento (id_tipo_departamento, id_condominio)
 );
 
 CREATE TABLE persona (
@@ -59,7 +65,8 @@ CREATE TABLE residente (
     fecha_fin       DATE,                          -- hasta (la registra el traspaso)
     estado          VARCHAR(15) NOT NULL DEFAULT 'activo'
                     CHECK (estado IN ('activo', 'inactivo')),
-    CHECK (fecha_fin IS NULL OR fecha_fin >= fecha_inicio)
+    CHECK (fecha_fin IS NULL OR fecha_fin >= fecha_inicio),
+    CONSTRAINT residente_vigente_check CHECK (estado <> 'activo' OR fecha_fin IS NULL)   -- vigente: todavía sin fecha de salida
 );
 -- Una persona no puede figurar dos veces como propietaria vigente del mismo departamento
 CREATE UNIQUE INDEX residente_activo_unico ON residente (id_departamento, id_persona) WHERE estado = 'activo';
@@ -76,7 +83,7 @@ CREATE TABLE usuario (
     nombre        VARCHAR(120) NOT NULL,
     correo        VARCHAR(120) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
-    rol           VARCHAR(30) NOT NULL DEFAULT 'admin'
+    rol           VARCHAR(30) NOT NULL DEFAULT 'tesorero'
                   CHECK (rol IN ('admin', 'tesorero')),
     activo        BOOLEAN NOT NULL DEFAULT TRUE   -- false: no puede iniciar sesión
 );
@@ -140,8 +147,15 @@ CREATE TABLE ingreso (
     anulado_por       INT REFERENCES usuario(id_usuario),
     fecha_anulacion   TIMESTAMP,
     UNIQUE (id_condominio, numero),
-    CONSTRAINT ingreso_sin_departamento_check CHECK (id_departamento IS NOT NULL OR aplica_deuda = FALSE)
+    CONSTRAINT ingreso_sin_departamento_check CHECK (id_departamento IS NOT NULL OR aplica_deuda = FALSE),
+    CONSTRAINT ingreso_metodo_pago_check CHECK (metodo_pago IN ('efectivo', 'transferencia', 'QR', 'tarjeta')),
+    CONSTRAINT ingreso_anulacion_check
+        CHECK (estado <> 'anulado' OR (anulado_por IS NOT NULL AND fecha_anulacion IS NOT NULL AND motivo_anulacion IS NOT NULL)),
+    CONSTRAINT ingreso_departamento_condominio_fkey FOREIGN KEY (id_departamento, id_condominio)
+        REFERENCES departamento (id_departamento, id_condominio)
 );
+CREATE INDEX idx_ingreso_departamento ON ingreso (id_departamento) WHERE id_departamento IS NOT NULL;
+CREATE INDEX idx_ingreso_condominio_fecha ON ingreso (id_condominio, fecha);
 
 -- Aplicación de pagos: un pago puede cubrir varios cargos y un cargo puede pagarse en varias partes
 CREATE TABLE ingreso_cargo (
@@ -151,6 +165,7 @@ CREATE TABLE ingreso_cargo (
     monto            DECIMAL(18,2) NOT NULL CHECK (monto > 0),
     UNIQUE (id_ingreso, id_cargo)
 );
+CREATE INDEX idx_ingreso_cargo_cargo ON ingreso_cargo (id_cargo);
 
 -- Historial de traspasos de propiedad. La deuda es del departamento: al traspasarlo,
 -- los cargos con saldo pendiente pasan a nombre del nuevo propietario.
@@ -193,8 +208,12 @@ CREATE TABLE egreso (
     motivo_anulacion VARCHAR(200),
     anulado_por      INT REFERENCES usuario(id_usuario),
     fecha_anulacion  TIMESTAMP,
-    UNIQUE (id_condominio, numero)
+    UNIQUE (id_condominio, numero),
+    CONSTRAINT egreso_metodo_pago_check CHECK (metodo_pago IN ('efectivo', 'transferencia', 'QR', 'tarjeta')),
+    CONSTRAINT egreso_anulacion_check
+        CHECK (estado <> 'anulado' OR (anulado_por IS NOT NULL AND fecha_anulacion IS NOT NULL AND motivo_anulacion IS NOT NULL))
 );
+CREATE INDEX idx_egreso_condominio_fecha ON egreso (id_condominio, fecha);
 
 -- Depósitos (de la caja al banco) y retiros (del banco a la caja). No son ingresos ni gastos:
 -- el dinero del condominio es el mismo, solo cambia de lugar. Sirven para que el saldo de la caja
@@ -212,10 +231,13 @@ CREATE TABLE movimiento_caja (
     fecha_registro     TIMESTAMP NOT NULL DEFAULT now(),
     motivo_anulacion   VARCHAR(200),
     anulado_por        INT REFERENCES usuario(id_usuario),
-    fecha_anulacion    TIMESTAMP
+    fecha_anulacion    TIMESTAMP,
+    CONSTRAINT movimiento_caja_anulacion_check
+        CHECK (estado <> 'anulado' OR (anulado_por IS NOT NULL AND fecha_anulacion IS NOT NULL AND motivo_anulacion IS NOT NULL))
 );
+CREATE INDEX idx_movimiento_caja_condominio_fecha ON movimiento_caja (id_condominio, fecha);
 
--- ===== Fases 10 y 12: cuota extraordinaria y plan de pagos (el resultado de migracion_fase10.sql + migracion_fase12.sql) =====
+-- ===== Fases 10, 12 y 13: cuota extraordinaria y plan de pagos (el resultado de migracion_fase10.sql, _fase12.sql y _fase13.sql) =====
 
 -- ===== Cuota extraordinaria =====
 -- Cobro puntual a los propietarios para una necesidad de la comunidad (reparación, mejora, daño).
@@ -268,13 +290,19 @@ CREATE TABLE solicitud_plan_pago (
     numero_acta      VARCHAR(50),                                       -- opcional: acta de la asamblea o del acuerdo
     motivo_rechazo   VARCHAR(200),
     CHECK (estado = 'pendiente' OR (resuelta_por IS NOT NULL AND fecha_resolucion IS NOT NULL)),
-    CHECK (estado <> 'rechazada' OR motivo_rechazo IS NOT NULL)
+    CHECK (estado <> 'rechazada' OR motivo_rechazo IS NOT NULL),
+    CONSTRAINT solicitud_plan_pago_departamento_condominio_fkey FOREIGN KEY (id_departamento, id_condominio)
+        REFERENCES departamento (id_departamento, id_condominio)
 );
 -- Un departamento no puede tener dos solicitudes pendientes a la vez
 CREATE UNIQUE INDEX solicitud_plan_pago_pendiente ON solicitud_plan_pago (id_departamento) WHERE estado = 'pendiente';
 
 -- Se crea al aprobar una solicitud, en la misma transacción que sus cuotas. El saldo y el estado
 -- (activo/pagado) no se guardan: se calculan en v_plan_pago, igual que en los cargos.
+-- Se puede cerrar antes de terminar (fase 13), con motivo, quién y cuándo:
+--   anulado:    se aprobó por error y nadie pagó sus cuotas; la deuda vuelve como estaba
+--   incumplido: el propietario dejó de pagar; las cuotas sin ningún pago se anulan y lo que falta
+--               vuelve a los cargos originales como deuda vencida
 CREATE TABLE plan_pago (
     id_plan_pago        INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_condominio       INT NOT NULL REFERENCES condominio(id_condominio),
@@ -286,23 +314,34 @@ CREATE TABLE plan_pago (
     cuotas              INT NOT NULL CHECK (cuotas BETWEEN 1 AND 60),
     fecha_primera_cuota DATE NOT NULL,
     fecha_registro      TIMESTAMP NOT NULL DEFAULT now(),
-    CHECK (cuota_mensual <= monto)
+    estado_cierre       VARCHAR(15) CONSTRAINT plan_pago_estado_cierre_check CHECK (estado_cierre IN ('anulado', 'incumplido')),
+    fecha_cierre        TIMESTAMP,
+    cerrado_por         INT CONSTRAINT plan_pago_cerrado_por_fkey REFERENCES usuario(id_usuario),
+    motivo_cierre       VARCHAR(200),
+    CHECK (cuota_mensual <= monto),
+    CONSTRAINT plan_pago_cierre_check
+        CHECK (estado_cierre IS NULL OR (fecha_cierre IS NOT NULL AND cerrado_por IS NOT NULL AND motivo_cierre IS NOT NULL)),
+    CONSTRAINT plan_pago_departamento_condominio_fkey FOREIGN KEY (id_departamento, id_condominio)
+        REFERENCES departamento (id_departamento, id_condominio)
 );
 
--- Cargos atrasados que pasaron al plan, con lo que le faltaba pagar de cada uno al aprobarlo
+-- Cargos atrasados que pasaron al plan, con lo que le faltaba pagar de cada uno al aprobarlo.
+--   devuelto: lo que volvió al cargo al cerrar el plan antes de terminar (vuelve a ser deuda del cargo)
 CREATE TABLE plan_pago_cargo (
     id_plan_pago_cargo INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_plan_pago       INT NOT NULL REFERENCES plan_pago(id_plan_pago),
     id_cargo           INT NOT NULL REFERENCES cargo(id_cargo),
     monto              DECIMAL(18,2) NOT NULL CHECK (monto > 0),
-    UNIQUE (id_plan_pago, id_cargo)
+    UNIQUE (id_plan_pago, id_cargo),
+    devuelto           DECIMAL(18,2) NOT NULL DEFAULT 0
+                       CONSTRAINT plan_pago_cargo_devuelto_check CHECK (devuelto >= 0 AND devuelto <= monto)
 );
 CREATE INDEX idx_plan_pago_cargo_cargo ON plan_pago_cargo (id_cargo);
 
 -- ===== Columnas nuevas de cargo (todas aceptan NULL: los cargos que ya existen no cambian) =====
 --   tipo:          NULL = cargo ordinario (expensa, multa...); 'cuota_extraordinaria': su parte de una cuota;
 --                  'cuota_plan_pago': una cuota de su plan de pagos
---   estado_cierre: NULL = normal; 'anulado' = se anuló su cuota extraordinaria
+--   estado_cierre: NULL = normal; 'anulado' = se anuló su cuota extraordinaria o se cerró su plan de pagos
 ALTER TABLE cargo ADD COLUMN tipo VARCHAR(25)
     CONSTRAINT cargo_tipo_check CHECK (tipo IN ('cuota_extraordinaria', 'cuota_plan_pago'));
 ALTER TABLE cargo ADD COLUMN id_cuota_extraordinaria INT
@@ -317,11 +356,13 @@ ALTER TABLE cargo ADD CONSTRAINT cargo_tipo_cuota_check
     CHECK (CASE WHEN tipo = 'cuota_extraordinaria' THEN id_cuota_extraordinaria IS NOT NULL ELSE id_cuota_extraordinaria IS NULL END);
 ALTER TABLE cargo ADD CONSTRAINT cargo_tipo_plan_check
     CHECK (CASE WHEN tipo = 'cuota_plan_pago' THEN id_plan_pago IS NOT NULL ELSE id_plan_pago IS NULL END);
--- Solo se anulan los cargos de una cuota extraordinaria (al anular la cuota), y con su fecha
+-- Solo se anulan los cargos de una cuota extraordinaria (al anular la cuota) y las cuotas de un plan de pagos
+-- (al cerrarlo), y con su fecha
 ALTER TABLE cargo ADD CONSTRAINT cargo_cierre_check
-    CHECK (estado_cierre IS NULL OR (tipo IS NOT NULL AND tipo = 'cuota_extraordinaria' AND fecha_cierre IS NOT NULL));
+    CHECK (estado_cierre IS NULL OR (tipo IN ('cuota_extraordinaria', 'cuota_plan_pago') AND fecha_cierre IS NOT NULL));
 CREATE INDEX idx_cargo_cuota ON cargo (id_cuota_extraordinaria) WHERE id_cuota_extraordinaria IS NOT NULL;
 CREATE INDEX idx_cargo_plan_pago ON cargo (id_plan_pago) WHERE id_plan_pago IS NOT NULL;
+CREATE INDEX idx_cargo_responsable ON cargo (id_responsable);
 
 -- ===== Ingresos: qué hacer con lo que sobra de un pago =====
 -- NULL = como siempre (lo que sobra queda como saldo a favor del departamento)
@@ -338,12 +379,15 @@ CREATE TABLE aporte_voluntario (
     id_ingreso              INT NOT NULL UNIQUE REFERENCES ingreso(id_ingreso),
     id_departamento         INT NOT NULL REFERENCES departamento(id_departamento),
     monto                   DECIMAL(18,2) NOT NULL CHECK (monto > 0),
-    fecha_registro          TIMESTAMP NOT NULL DEFAULT now()
+    fecha_registro          TIMESTAMP NOT NULL DEFAULT now(),
+    CONSTRAINT aporte_voluntario_departamento_condominio_fkey FOREIGN KEY (id_departamento, id_condominio)
+        REFERENCES departamento (id_departamento, id_condominio)
 );
+CREATE INDEX idx_aporte_voluntario_cuota ON aporte_voluntario (id_cuota_extraordinaria);
 
 -- Vistas con los saldos calculados (para los cargos e ingresos ordinarios dan lo mismo que antes de la fase 10)
 -- Cargo con lo pagado, su saldo y su estado.
---   en_plan: lo que pasó a un plan de pagos (0 en los cargos sin plan); se cobra con las cuotas del plan
+--   en_plan: lo que está en un plan de pagos (lo que pasó al plan menos lo que volvió al cerrarlo; 0 sin plan)
 --   Un cargo anulado queda con saldo 0. Para un cargo ordinario sin plan todo da igual que antes.
 CREATE VIEW v_cargo AS
 SELECT c.*,
@@ -359,7 +403,7 @@ SELECT c.*,
        COALESCE(p.en_plan, 0) AS en_plan
 FROM cargo c
 LEFT JOIN (SELECT id_cargo, SUM(monto) AS pagado FROM ingreso_cargo GROUP BY id_cargo) a ON a.id_cargo = c.id_cargo
-LEFT JOIN (SELECT id_cargo, SUM(monto) AS en_plan FROM plan_pago_cargo GROUP BY id_cargo) p ON p.id_cargo = c.id_cargo;
+LEFT JOIN (SELECT id_cargo, SUM(monto - devuelto) AS en_plan FROM plan_pago_cargo GROUP BY id_cargo) p ON p.id_cargo = c.id_cargo;
 
 -- Ingreso con lo aplicado y su saldo a favor.
 --   a_favor: parte del pago que no se aplicó a ningún cargo ni se donó como aporte voluntario
@@ -420,22 +464,29 @@ LEFT JOIN (SELECT a.id_cuota_extraordinaria, SUM(a.monto) AS aportes
            FROM aporte_voluntario a JOIN ingreso i ON i.id_ingreso = a.id_ingreso AND i.estado = 'registrado'
            GROUP BY a.id_cuota_extraordinaria) av ON av.id_cuota_extraordinaria = q.id_cuota_extraordinaria;
 
--- Plan de pagos con lo pagado, el saldo y el estado (pagado cuando el saldo llega a 0).
---   pagado: lo pagado de las cuotas del plan
+-- Plan de pagos con lo pagado, lo devuelto, el saldo y el estado.
+--   pagado:   lo pagado de las cuotas del plan
+--   devuelto: lo que volvió a los cargos originales al cerrarlo (0 si sigue vigente)
+--   saldo:    lo que falta cobrar de sus cuotas
+--   estado:   anulado o incumplido si se cerró; si no, pagado cuando el saldo llega a 0, o activo
 --   cuotas_vencidas: cuotas del plan que vencieron sin pagarse (el plan está atrasado)
 CREATE VIEW v_plan_pago AS
 SELECT p.*,
        s.numero_acta,
        COALESCE(d.pagado, 0) AS pagado,
-       p.monto - COALESCE(d.pagado, 0) AS saldo,
-       CASE WHEN p.monto - COALESCE(d.pagado, 0) <= 0 THEN 'pagado' ELSE 'activo' END AS estado,
+       COALESCE(r.devuelto, 0) AS devuelto,
+       p.monto - COALESCE(d.pagado, 0) - COALESCE(r.devuelto, 0) AS saldo,
+       CASE WHEN p.estado_cierre IS NOT NULL THEN p.estado_cierre
+            WHEN p.monto - COALESCE(d.pagado, 0) - COALESCE(r.devuelto, 0) <= 0 THEN 'pagado'
+            ELSE 'activo' END AS estado,
        COALESCE(d.cuotas_pagadas, 0)::int AS cuotas_pagadas,
        COALESCE(d.cuotas_vencidas, 0)::int AS cuotas_vencidas
 FROM plan_pago p
 JOIN solicitud_plan_pago s ON s.id_solicitud = p.id_solicitud
-LEFT JOIN (SELECT id_plan_pago, SUM(pagado) AS pagado, COUNT(*) FILTER (WHERE saldo <= 0) AS cuotas_pagadas,
+LEFT JOIN (SELECT id_plan_pago, SUM(pagado) AS pagado, COUNT(*) FILTER (WHERE saldo <= 0 AND estado <> 'anulado') AS cuotas_pagadas,
                   COUNT(*) FILTER (WHERE estado = 'vencido') AS cuotas_vencidas
-           FROM v_cargo WHERE tipo = 'cuota_plan_pago' GROUP BY id_plan_pago) d ON d.id_plan_pago = p.id_plan_pago;
+           FROM v_cargo WHERE tipo = 'cuota_plan_pago' GROUP BY id_plan_pago) d ON d.id_plan_pago = p.id_plan_pago
+LEFT JOIN (SELECT id_plan_pago, SUM(devuelto) AS devuelto FROM plan_pago_cargo GROUP BY id_plan_pago) r ON r.id_plan_pago = p.id_plan_pago;
 
 -- Datos iniciales
 INSERT INTO condominio (nombre, direccion)

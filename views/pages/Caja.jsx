@@ -61,9 +61,7 @@ export default function Caja() {
 
     return (
         <>
-            <Encabezado titulo="Caja y banco"
-                descripcion="Dónde está el dinero: el efectivo en la caja; transferencias, QR y tarjeta en el banco."
-                textoBoton="Registrar movimiento" onAdicionar={adicionar} />
+            <Encabezado titulo="Caja y banco" textoBoton="Registrar depósito o retiro" onAdicionar={adicionar} />
             <Alerta mensaje={crud.mensaje} onCerrar={crud.cerrarMensaje} />
 
             <Resumen items={[
@@ -98,7 +96,7 @@ export default function Caja() {
                 <tbody>
                     {filtrados.length === 0 && <SinDatos columnas={7} cargando={crud.cargando} filtrado={movimientos.length > 0}
                         titulo="Todavía no hay depósitos ni retiros"
-                        texto="Cuando lleve el efectivo cobrado al banco, regístrelo aquí para que el saldo de la caja y el del banco coincidan con la realidad."
+                        texto="Registre aquí cada depósito al banco o retiro a la caja."
                         accion={{ texto: 'Registrar un depósito', onClick: adicionar }} />}
                     {filtrados.map((movimiento) => (
                         <tr key={movimiento.id_movimiento_caja} className={movimiento.estado === 'anulado' ? 'anulado' : ''}>
@@ -121,7 +119,7 @@ export default function Caja() {
             </PanelTabla>
 
             {formulario && (
-                <Modal titulo="Registrar movimiento" textoAceptar="Registrar movimiento"
+                <Modal titulo="Registrar depósito o retiro" textoAceptar="Registrar depósito o retiro"
                     descripcion="No es un ingreso ni un gasto: el dinero del condominio es el mismo, solo cambia de lugar."
                     error={crud.error} deshabilitado={!(Number(formulario.monto) > 0) || excede}
                     onCerrar={crud.cerrarFormulario} onAceptar={crud.guardar}>

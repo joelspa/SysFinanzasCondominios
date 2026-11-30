@@ -1,13 +1,36 @@
 import { useState, useEffect } from 'react';
 import { enviar } from '../api';
-import { dinero, formatoFecha, mesActual, desplazarMes, mesAbreviado, cantidad } from '../formato';
+import { dinero, formatoFecha, hoy, mesAbreviado, cantidad } from '../formato';
 import Modal from '../components/Modal';
 import Campo from '../components/Campo';
 import EntradaMonto from '../components/EntradaMonto';
 import Nota from '../components/Nota';
-import Icono from '../components/Icono';
 
-const FLUJO = ['Solicitud', 'Verificación', 'Aprobación', 'Aplicación'];
+const MESES_MAXIMOS = 3;   // la primera cuota vence a más tardar 3 meses después de hoy (lo exige el servidor)
+
+// Fecha local -> 'YYYY-MM-DD'
+const comoTexto = (fecha) => fecha.toLocaleDateString('en-CA');
+
+// El día del mes, sin pasar del último (día 31 en febrero -> 28 o 29)
+function fechaDelMes(anio, mes, dia) {
+    return new Date(anio, mes, Math.min(dia, new Date(anio, mes + 1, 0).getDate()));
+}
+
+// Próximo vencimiento de la expensa (después de hoy): la primera cuota vence ese mismo día, así paga las dos juntas
+function proximoVencimiento(dia) {
+    let ahora = new Date();
+    let fecha = fechaDelMes(ahora.getFullYear(), ahora.getMonth(), dia);
+    if (fecha <= ahora) {
+        fecha = fechaDelMes(ahora.getFullYear(), ahora.getMonth() + 1, dia);
+    }
+    return comoTexto(fecha);
+}
+
+// Última fecha que se puede elegir para la primera cuota: hoy + 3 meses
+function fechaMaxima() {
+    let ahora = new Date();
+    return comoTexto(fechaDelMes(ahora.getFullYear(), ahora.getMonth() + MESES_MAXIMOS, ahora.getDate()));
+}
 
 // Cuota del plan que se propone: la mitad de su expensa, pero sin pasar de 60 cuotas ni de la deuda
 function cuotaPropuesta(expensa, deuda) {
@@ -21,10 +44,9 @@ function cuotaPropuesta(expensa, deuda) {
 //   solicitud: trae la deuda vencida de hoy, la expensa del departamento y el día de vencimiento del condominio
 //   onAprobar(datos) devuelve un mensaje de error o null si salió bien
 export default function ModalAprobarPlan({ solicitud, onCerrar, onAprobar }) {
-    // La primera cuota vence con la expensa del mes que viene, así paga las dos juntas
-    const primera = desplazarMes(mesActual(), 1) + '-' + String(solicitud.dia_vencimiento).padStart(2, '0');
     const [plan, setPlan] = useState({
-        numero_acta: '', cuota_mensual: cuotaPropuesta(solicitud.cuota_mensual, solicitud.deuda_actual), fecha_primera_cuota: primera
+        numero_acta: '', cuota_mensual: cuotaPropuesta(solicitud.cuota_mensual, solicitud.deuda_actual),
+        fecha_primera_cuota: proximoVencimiento(Number(solicitud.dia_vencimiento))
     });
     const [vista, setVista] = useState(null);
     const [error, setError] = useState('');
@@ -64,14 +86,6 @@ export default function ModalAprobarPlan({ solicitud, onCerrar, onAprobar }) {
         <Modal titulo="Aprobar plan de pagos" tamano="lg" textoAceptar="Aprobar y aplicar"
             descripcion={'Departamento ' + solicitud.departamento + ' · ' + solicitud.propietario}
             deshabilitado={!vista} error={error} onCerrar={onCerrar} onAceptar={() => onAprobar({ id_solicitud: solicitud.id_solicitud, ...plan })}>
-            <ol className="flujo-plan" aria-label="Pasos del plan de pagos">
-                {FLUJO.map((paso, i) => (
-                    <li key={paso} className={i < 1 ? 'hecho' : i === 1 ? 'actual' : ''}>
-                        <span>{i < 1 ? <Icono nombre="check" tamano={12} /> : i + 1}</span>{paso}
-                    </li>
-                ))}
-            </ol>
-
             <div className="solicitud-resumen">
                 <div><span>Deuda vencida hoy</span><strong className="numero texto-deuda">{dinero(solicitud.deuda_actual)}</strong></div>
                 <div><span>Su expensa mensual</span><strong className="numero">{dinero(expensa)}</strong></div>
@@ -82,8 +96,9 @@ export default function ModalAprobarPlan({ solicitud, onCerrar, onAprobar }) {
                 <Campo etiqueta="Cuota del plan (Bs por mes)" requerido ancho="col-sm-4" ayuda="Lo que paga de más cada mes. Sin intereses.">
                     <EntradaMonto name="cuota_mensual" valor={plan.cuota_mensual} onChange={cambiar} />
                 </Campo>
-                <Campo etiqueta="Vence la primera cuota" requerido ancho="col-sm-4" ayuda="Las siguientes, cada mes.">
-                    <input name="fecha_primera_cuota" type="date" className="form-control" value={plan.fecha_primera_cuota} onChange={cambiar} />
+                <Campo etiqueta="Vence la primera cuota" requerido ancho="col-sm-4" ayuda="Con su expensa. Las siguientes, cada mes.">
+                    <input name="fecha_primera_cuota" type="date" className="form-control" min={hoy()} max={fechaMaxima()}
+                        value={plan.fecha_primera_cuota} onChange={cambiar} />
                 </Campo>
                 <Campo etiqueta="N.º de acta" ancho="col-sm-4" ayuda="Opcional: acta de la asamblea o del acuerdo.">
                     <input name="numero_acta" className="form-control" maxLength="50" placeholder="Ej. 12/2026" value={plan.numero_acta} onChange={cambiar} />
@@ -127,10 +142,7 @@ export default function ModalAprobarPlan({ solicitud, onCerrar, onAprobar }) {
                             <li key={c.numero}><span>{c.numero} de {vista.cuotas.length}</span><span>{formatoFecha(c.vencimiento)}</span><b className="numero">{dinero(c.monto)}</b></li>
                         ))}
                     </ul>
-                    <Nota tono="info">
-                        Las cuotas quedan como cargos a nombre de {solicitud.propietario} y se cobran como cualquier otro cargo, junto con su expensa.
-                        Nadie más paga su parte.
-                    </Nota>
+                    <Nota tono="info">Las cuotas se cobran junto con su expensa, como cualquier otro cargo.</Nota>
                 </div>
             )}
         </Modal>

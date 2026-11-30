@@ -36,6 +36,7 @@ La del sistema operativo (`system-ui`), sin fuentes descargadas. Los montos usan
 
 - Formato único: `dinero()` de `views/formato.js` → `Bs 1.250,50`.
 - Lo negativo lleva signo y color: `dineroConSigno()` → `−Bs 280,00` con la clase `baja`. Nunca un número positivo con la palabra «pérdida» al lado.
+- Un condominio no tiene fines de lucro: lo que entra menos lo que sale es **superávit** o **déficit** (`nombreResultado()` y `resultadoConSigno()` de `logica/resumen.js` → `+Bs 1.200,00` / `−Bs 280,00`), nunca ganancia, pérdida ni margen.
 - Deuda en `texto-deuda`; saldo a favor e ingresos en `sube`.
 
 ## Recibos y comprobantes
@@ -50,7 +51,7 @@ La del sistema operativo (`system-ui`), sin fuentes descargadas. Los montos usan
 | Necesidad | Componente |
 |---|---|
 | Título de página y botón principal | `Encabezado` |
-| Cifras encima de una tabla (siempre 4) | `Resumen` |
+| Cifras encima de una tabla (3 o 4, sin relleno) | `Resumen` |
 | Tabla con buscador y filtros | `PanelTabla`, `Buscador`, `Filtro`, `SinDatos` |
 | Botones de cada fila | `Acciones`, `BotonIcono` |
 | Formularios | `Modal`, `Campo`, `Casilla`, `Opciones` |
@@ -67,7 +68,7 @@ La del sistema operativo (`system-ui`), sin fuentes descargadas. Los montos usan
 
 El sistema lo usan personas sin experiencia contable, así que cada pantalla se explica sola.
 
-- **Guía de cada pantalla** (`views/components/Guia.jsx` y `Recorrido.jsx`). Se abre sola solo la primera vez que el usuario entra al panel principal. En las demás pantallas, el botón «Guía de esta pantalla» de la barra superior lleva un punto mientras el usuario no la vio (no interrumpe a quien ya sabe usar el sistema); `?guia=1` en la dirección también la abre. Los pasos se escriben en `views/guias.js`, uno por ruta, y apuntan a elementos con el atributo `data-guia="..."` o a clases que ya existen (`.resumen`, `.panel-tabla`). Si el elemento no se ve (por ejemplo el menú en el celular), el paso se salta solo. Una pantalla nueva agrega su entrada en `GUIAS`; no hace falta tocar el componente.
+- **Guía de cada pantalla** (`views/components/Guia.jsx` y `Recorrido.jsx`), de 2 o 3 pasos. Se abre sola solo la primera vez que el usuario entra al panel principal, y no mientras se ve «Primeros pasos» (`data-primeros-pasos`). En las demás pantallas, el ícono de información de la barra superior lleva un punto mientras el usuario no la vio (no interrumpe a quien ya sabe usar el sistema); `?guia=1` en la dirección también la abre. La ayuda completa es el ícono «?» de la misma barra. Los pasos se escriben en `views/guias.js`, uno por ruta, y apuntan a elementos con el atributo `data-guia="..."` o a clases que ya existen (`.resumen`, `.panel-tabla`). Si el elemento no se ve (por ejemplo el menú en el celular), el paso se salta solo. Una pantalla nueva agrega su entrada en `GUIAS`; no hace falta tocar el componente.
 - **Glosario** (`views/glosario.js`). Es la única fuente de las definiciones: el «?» de las cifras (`Indicador` y `Resumen` con la prop `ayuda`) y la página Ayuda y glosario leen de ahí. Un término se define una sola vez, en lenguaje de todos los días.
 - **Primeros pasos** (`views/secciones/PrimerosPasos.jsx`). En el panel, la lista de lo que falta para empezar a cobrar; se marca sola con los datos y desaparece cuando todo está listo.
 - **Estados vacíos con acción**. Una tabla vacía explica para qué sirve y ofrece el botón que la llena: `SinDatos` con `titulo`, `texto` y `accion`.
@@ -87,16 +88,17 @@ Sutil y con propósito: indica qué cambió o hacia dónde mirar, nunca decora.
 
 - **Disponible** es siempre dinero (caja más banco). Un departamento sin residentes está **desocupado**, no disponible: igual paga su expensa.
 - La deuda pertenece al departamento, no a la persona: al traspasar, la pendiente pasa al nuevo propietario y así se explica en el sistema.
+- **Deuda de hoy** (todo lo que se debe sin las cuotas futuras de un plan), **en mora** (lo vencido) y **morosidad** (% de departamentos activos con deuda vencida; umbrales en `UMBRALES_MOROSIDAD`) se llaman igual en todas las pantallas y se definen una sola vez en el glosario.
 
 ## Reglas
 
 - **Avisos flotantes** (`Alerta`): abajo a la derecha, para no tapar los botones del encabezado. El de éxito se oculta solo (y espera mientras el mouse está encima); el de error o advertencia queda hasta que se cierra.
 - **Ventanas** (`Modal`): si el usuario escribió algo y quiere cerrar (Escape, la X o Cancelar), primero se pregunta si sale sin guardar. El foco de Tab queda dentro de la ventana y al cerrarla vuelve al botón que la abrió. El campo que debe recibir el foco lleva `autoFocus` (en `EntradaMonto`, también marca `data-enfoque`).
 - **Sin callejones**: un botón que no va a funcionar se muestra desactivado y la página dice por qué (`Encabezado` con `deshabilitado` y `motivo`, más una `Nota`); nunca se deja pulsar para mostrar un error después.
-- **Deuda de hoy y cuotas futuras**: las cuotas de un plan de pagos de los meses que vienen (`esCuotaFutura()` de `logica/pagos.js`) son deuda, pero no se cobran hoy. No se suman a «por cobrar» ni a la deuda que se muestra; aparecen aparte («Bs X en planes de pago, a futuro») o detrás de un interruptor.
+- **Deuda de hoy y cuotas futuras**: las cuotas de un plan de pagos de los meses que vienen (`esCuotaFutura()` de `logica/pagos.js`) son deuda, pero no se cobran hoy. No se suman a la deuda de hoy ni a la deuda que se muestra; aparecen aparte («Bs X en planes de pago, a futuro») o detrás de un interruptor.
 - **Acción principal de la fila con texto**: la acción más usada de cada fila va como botón con texto («Cobrar», «Recibo», «Ficha»); las demás, como ícono con `aria-label`.
 - **Trabajo repetido**: donde se registran muchos seguidos (pagos) el formulario ofrece «Registrar y … otro» (`Modal` con `textoSecundario` y `useCrud.guardar({ seguir: true })`).
-- **Acceso rápido**: la barra superior tiene «Ir a un departamento…» y «Registrar pago» en todas las pantallas. En las tablas, «/» lleva al buscador y Escape lo borra.
+- **Acceso rápido**: la barra superior tiene «Ir a un departamento…», la guía, la ayuda y «Registrar pago» en todas las pantallas (por eso las páginas no repiten ese botón). En las tablas, «/» lleva al buscador y Escape lo borra.
 
 - **Tablas**: deben entrar completas en 1280 px de ancho. La columna de acciones lleva la clase `columna-acciones` (queda fija a la derecha si la tabla se desplaza). Meses abreviados con `mesAbreviado()` cuando el espacio es justo.
 - **Tarjetas**: sin franjas de color en los bordes; el tono se marca con un punto junto a la etiqueta o con el ícono.
@@ -107,5 +109,5 @@ Sutil y con propósito: indica qué cambió o hacia dónde mirar, nunca decora.
 - **Íconos**: solo los de `views/components/Icono.jsx`; no emojis ni símbolos de texto.
 - **Teclado y accesibilidad**: foco visible, botones de ícono con `aria-label`, se respeta «reducir movimiento».
 - **Impresión**: lo que no va en papel lleva la clase `no-imprimir`. Los documentos (recibo, reporte, aviso) empiezan con `Membrete`. Antes de dar por terminada una pantalla imprimible hay que verla como PDF: los paneles no deben partirse entre hojas, y las barras y etiquetas de color deben salir (ver el bloque `@media print` de `Site.css`).
-- **Gráficos**: barras horizontales (`BarrasHorizontales`) para comparar montos por tipo, siempre con el valor escrito al lado; azul para ingresos y naranja para gastos, nunca al revés.
+- **Gráficos**: barras horizontales (`BarrasHorizontales`) para comparar montos por tipo, siempre con el valor escrito al lado; azul para ingresos y naranja para gastos, nunca al revés. El superávit o déficit va en verde o rojo con su signo (`formato={resultadoConSigno}`). Un gráfico no repite la tabla que tiene al lado.
 - **Anchos a revisar** al terminar una pantalla: 1440, 1280 y 520 px.

@@ -12,7 +12,9 @@ const tonos = {
     en_curso: 'info',
     cerrada: 'bueno',
     aprobada: 'bueno',
-    rechazada: 'critico'
+    rechazada: 'critico',
+    incumplido: 'critico',   // plan de pagos que dejó de pagarse
+    anulado: 'neutro'
 };
 
 // Estados de varias palabras (los demás se muestran con mayúscula inicial)

@@ -17,5 +17,6 @@ module.exports = session({
     resave: false,
     saveUninitialized: false,                     // no crea sesiones para quien no ha ingresado
     rolling: true,                                // cada uso renueva las ocho horas
-    cookie: { httpOnly: true, sameSite: 'lax', maxAge: OCHO_HORAS }
+    // secure: en producción (con HTTPS) la cookie solo viaja cifrada
+    cookie: { httpOnly: true, sameSite: 'lax', maxAge: OCHO_HORAS, secure: process.env.NODE_ENV === 'production' }
 });

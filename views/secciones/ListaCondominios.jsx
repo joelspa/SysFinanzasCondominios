@@ -1,32 +1,26 @@
 import useCrud from '../hooks/useCrud';
 import { enviar } from '../api';
-import { dinero, dineroConSigno, sumar, cantidad } from '../formato';
-import Encabezado from '../components/Encabezado';
 import Alerta from '../components/Alerta';
-import Resumen from '../components/Resumen';
 import SinDatos from '../components/SinDatos';
 import Acciones from '../components/Acciones';
 import Modal from '../components/Modal';
 import ConfirmarEliminar from '../components/ConfirmarEliminar';
 import Campo from '../components/Campo';
 import Casilla from '../components/Casilla';
+import Icono from '../components/Icono';
 
 const condominioNuevo = { nombre: '', direccion: '', dia_vencimiento: 10, copiar_tipos: true };
 
-// Dinero disponible del condominio: todo lo cobrado menos todo lo gastado
-const disponible = (condominio) => Number(condominio.ingresos) - Number(condominio.egresos);
-
-// Todos los condominios que puede ver el usuario, con su resumen financiero para compararlos.
-// Desde aquí se elige en cuál trabajar y el administrador crea los nuevos.
+// Condominios del sistema (Configuración, solo el administrador): crear uno nuevo, pasar a trabajar en otro
+// o eliminar uno vacío. Las cifras de cada condominio están en el Resumen ejecutivo.
 //   usuario: quien tiene la sesión abierta (trae el condominio en el que está trabajando)
-export default function Condominios({ usuario }) {
+export default function ListaCondominios({ usuario }) {
     const crud = useCrud({
         rutas: { obtener: '/api/condominio/obtenerCondominios' },
         id: 'id_condominio', nombre: 'El condominio', inicial: []
     });
     const condominios = crud.datos;
     const formulario = crud.formulario;
-    const esAdmin = usuario.rol === 'admin';
     const actual = usuario.condominios.find((c) => c.id_condominio === usuario.id_condominio);
 
     async function administrar(condominio) {
@@ -60,36 +54,29 @@ export default function Condominios({ usuario }) {
 
     return (
         <>
-            <Encabezado titulo="Condominios"
-                descripcion="Resumen de cada condominio. Elija en cuál trabajar: todo el sistema muestra solo sus datos."
-                textoBoton="Nuevo condominio" onAdicionar={esAdmin ? () => crud.abrirFormulario(condominioNuevo) : undefined} />
             <Alerta mensaje={crud.mensaje} onCerrar={crud.cerrarMensaje} />
-
-            <Resumen items={[
-                { etiqueta: 'Condominios', valor: condominios.length, detalle: cantidad(sumar(condominios, 'departamentos'), 'departamento', 'departamentos') },
-                { etiqueta: 'Disponible en total', valor: dineroConSigno(sumar(condominios, 'ingresos') - sumar(condominios, 'egresos')) },
-                { etiqueta: 'Por cobrar en total', valor: dinero(sumar(condominios, 'por_cobrar')), tono: 'aviso' },
-                {
-                    etiqueta: 'En mora en total', valor: dinero(sumar(condominios, 'en_mora')),
-                    tono: sumar(condominios, 'en_mora') > 0 ? 'critico' : undefined
-                }
-            ]} />
-
             <section className="panel panel-tabla">
+                <div className="panel-cabecera">
+                    <div>
+                        <h2>Condominios</h2>
+                        <p>Para comparar sus cifras, vea el <a href="/resumen">Resumen ejecutivo</a>.</p>
+                    </div>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => crud.abrirFormulario(condominioNuevo)}>
+                        <Icono nombre="mas" tamano={15} /> Nuevo condominio
+                    </button>
+                </div>
                 <div className="table-responsive">
                     <table className="table table-hover tabla">
                         <thead>
                             <tr>
                                 <th>Condominio</th>
                                 <th className="text-end">Departamentos</th>
-                                <th className="text-end">Disponible</th>
-                                <th className="text-end">Por cobrar</th>
-                                <th className="text-end">En mora</th>
+                                <th className="text-end">Vencen el día</th>
                                 <th className="text-end columna-acciones">Acciones</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {condominios.length === 0 && <SinDatos columnas={6} cargando={crud.cargando} />}
+                            {condominios.length === 0 && <SinDatos columnas={4} cargando={crud.cargando} />}
                             {condominios.map((condominio) => {
                                 let enUso = condominio.id_condominio === usuario.id_condominio;
                                 return (
@@ -100,19 +87,14 @@ export default function Condominios({ usuario }) {
                                             <span className="secundario">{condominio.direccion}</span>
                                         </td>
                                         <td className="text-end numero">{condominio.departamentos}</td>
-                                        <td className={'text-end numero fw-semibold' + (disponible(condominio) < 0 ? ' baja' : '')}>
-                                            {dineroConSigno(disponible(condominio))}
-                                        </td>
-                                        <td className="text-end numero">{dinero(condominio.por_cobrar)}</td>
-                                        <td className={'text-end numero' + (Number(condominio.en_mora) > 0 ? ' texto-deuda fw-semibold' : '')}>
-                                            {dinero(condominio.en_mora)}
-                                        </td>
+                                        <td className="text-end numero">{condominio.dia_vencimiento}</td>
                                         {/* Solo se elimina un condominio vacío y que no sea el que está en uso */}
-                                        <Acciones onEliminar={esAdmin && !enUso && !condominio.con_movimientos
-                                            ? () => crud.confirmarEliminar(condominio) : undefined}>
-                                            {enUso
-                                                ? <a className="btn btn-sm btn-light" href="/">Ir al panel</a>
-                                                : <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => administrar(condominio)}>Administrar</button>}
+                                        <Acciones onEliminar={!enUso && !condominio.con_movimientos ? () => crud.confirmarEliminar(condominio) : undefined}>
+                                            {!enUso && (
+                                                <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => administrar(condominio)}>
+                                                    Trabajar en este
+                                                </button>
+                                            )}
                                         </Acciones>
                                     </tr>
                                 );
@@ -124,7 +106,7 @@ export default function Condominios({ usuario }) {
 
             {formulario && (
                 <Modal titulo="Nuevo condominio" textoAceptar="Crear condominio"
-                    descripcion="Sus demás datos (NIT, teléfono, correo) se completan después en Configuración."
+                    descripcion="El NIT, el teléfono y el correo se completan después en «Datos del condominio»."
                     onCerrar={crud.cerrarFormulario} onAceptar={crear}>
                     <div className="row g-3">
                         <Campo etiqueta="Nombre del condominio" requerido>
@@ -141,7 +123,7 @@ export default function Condominios({ usuario }) {
                         </Campo>
                         <div className="col-12">
                             <Casilla etiqueta={'Copiar los tipos de departamento de ' + actual.nombre}
-                                descripcion="Con sus cuotas mensuales. Después puede cambiarlos en Configuración; si no los copia, tendrá que crearlos."
+                                descripcion="Con sus cuotas mensuales. Después puede cambiarlos."
                                 marcado={formulario.copiar_tipos} onCambiar={(valor) => crud.actualizarFormulario({ copiar_tipos: valor })} />
                         </div>
                     </div>
@@ -150,8 +132,7 @@ export default function Condominios({ usuario }) {
 
             {crud.aEliminar && (
                 <ConfirmarEliminar titulo="Eliminar condominio" onCerrar={crud.cancelarEliminar} onAceptar={eliminar}>
-                    ¿Está seguro que desea eliminar el condominio <b>{crud.aEliminar.nombre}</b>? Solo se puede eliminar
-                    porque todavía no tiene departamentos, pagos ni gastos.
+                    ¿Eliminar el condominio <b>{crud.aEliminar.nombre}</b>? Se puede porque todavía no tiene departamentos, pagos ni gastos.
                 </ConfirmarEliminar>
             )}
         </>

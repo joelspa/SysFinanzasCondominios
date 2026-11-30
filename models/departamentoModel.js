@@ -2,6 +2,7 @@ const dao = require('./dao');
 const traspasoModel = require('./traspasoModel');
 const planPagoModel = require('./planPagoModel');
 const { validarTipoDepartamento } = require('../services/condominio');
+const { deudaHoy } = require('./deuda');
 const objDao = new dao();
 const objTraspasoModel = new traspasoModel();
 const objPlanPagoModel = new planPagoModel();
@@ -12,12 +13,11 @@ const SQL_HISTORIAL = 'EXISTS (SELECT 1 FROM residente r WHERE r.id_departamento
     + 'OR EXISTS (SELECT 1 FROM ingreso i WHERE i.id_departamento = v.id_departamento) '
     + 'OR EXISTS (SELECT 1 FROM traspaso tr WHERE tr.id_departamento = v.id_departamento)';
 
-// deuda_hoy: lo que debe sin contar las cuotas de su plan de pagos de los meses que vienen
-const SQL_DEUDA_HOY = "(SELECT COALESCE(SUM(c.saldo), 0) FROM v_cargo c WHERE c.id_departamento = v.id_departamento "
-    + "AND NOT (c.tipo = 'cuota_plan_pago' AND c.periodo > DATE_TRUNC('month', CURRENT_DATE)))";
-
+// deuda_hoy: lo que debe sin contar las cuotas de su plan de pagos de los meses que vienen (models/deuda.js)
+// con_plan: tiene un plan de pagos activo
 const SQL_DEPARTAMENTOS = 'SELECT id_departamento, numero, piso, estado, id_tipo_departamento, metros_cuadrados, '
-    + 'tipo_departamento, cuota_mensual, id_propietario, propietario, propietarios_activos, deuda, ' + SQL_DEUDA_HOY + ' AS deuda_hoy, saldo_favor, '
+    + 'tipo_departamento, cuota_mensual, id_propietario, propietario, propietarios_activos, deuda, ' + deudaHoy('v') + ' AS deuda_hoy, saldo_favor, '
+    + "EXISTS (SELECT 1 FROM v_plan_pago p WHERE p.id_departamento = v.id_departamento AND p.estado = 'activo') AS con_plan, "
     + '(' + SQL_HISTORIAL + ') AS con_historial FROM v_departamento v ';
 
 // Un departamento del condominio activo, o null si no existe o es de otro condominio
@@ -54,7 +54,7 @@ class departamentoModel {
             + 'JOIN tipo_ingreso t ON t.id_tipo_ingreso = i.id_tipo_ingreso WHERE i.id_departamento = $1 '
             + 'ORDER BY i.fecha DESC, i.id_ingreso DESC';
         let sqlResidentes = "SELECT r.id_residente, TO_CHAR(r.fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio, "
-            + "TO_CHAR(r.fecha_fin, 'YYYY-MM-DD') AS fecha_fin, r.estado, p.nombre AS persona FROM residente r "
+            + "TO_CHAR(r.fecha_fin, 'YYYY-MM-DD') AS fecha_fin, r.estado, p.nombre AS persona, p.documento FROM residente r "
             + 'JOIN persona p ON p.id_persona = r.id_persona WHERE r.id_departamento = $1 ORDER BY r.estado, r.fecha_inicio DESC';
 
         let [cargos, pagos, residentes, traspasos, planes] = await Promise.all([
@@ -76,8 +76,17 @@ class departamentoModel {
         return objDao.insertar(sql, params);
     }
 
+    // Un departamento con deuda o con un plan de pagos activo no se marca como inactivo: su deuda dejaría
+    // de verse en la cobranza (primero se cobra o se cierra el plan)
     async ActualizarDepartamento(idCondominio, data) {
         await validarTipoDepartamento(idCondominio, data.id_tipo_departamento);
+        if (data.estado === 'inactivo') {
+            let actual = await objDao.obtenerUno(SQL_UNO, [data.id_departamento, idCondominio]);
+            if (actual && actual.estado === 'activo' && (Number(actual.deuda) > 0 || actual.con_plan)) {
+                throw new Error('No se puede marcar como inactivo: el departamento tiene '
+                    + (actual.con_plan ? 'un plan de pagos activo' : 'una deuda de Bs ' + Number(actual.deuda).toFixed(2)));
+            }
+        }
         let sql = 'UPDATE departamento SET numero = $1, piso = $2, estado = $3, '
             + 'id_tipo_departamento = $4, metros_cuadrados = $5 WHERE id_departamento = $6 AND id_condominio = $7';
         let params = [data.numero, data.piso, data.estado, data.id_tipo_departamento,

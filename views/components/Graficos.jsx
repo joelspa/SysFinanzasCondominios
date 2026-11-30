@@ -99,6 +99,7 @@ export function GraficoColumnas({ datos, series, resaltarUltimo = true, columna 
 }
 
 // Barra apilada con la proporción de cada estado y su leyenda con montos
+//   segmentos: [{ clave, etiqueta, tono, monto, detalle? }]   detalle: texto chico bajo la etiqueta (ej. el % del total)
 export function BarraEstados({ segmentos }) {
     let visibles = segmentos.filter((s) => s.monto > 0);
     return (
@@ -115,7 +116,7 @@ export function BarraEstados({ segmentos }) {
                         <span className={'punto ' + s.tono}></span>
                         <span className="flex-grow-1">
                             {s.etiqueta}
-                            <small className="secundario">{s.cantidad} {s.cantidad === 1 ? 'cargo' : 'cargos'}</small>
+                            {s.detalle && <small className="secundario">{s.detalle}</small>}
                         </span>
                         <span className="numero fw-semibold">{dinero(s.monto)}</span>
                     </li>
@@ -126,19 +127,22 @@ export function BarraEstados({ segmentos }) {
 }
 
 // Barras horizontales ordenadas de mayor a menor
+//   datos: [{ etiqueta, valor, clase? }]   clase: color de esa barra (ej. 'critico' para un déficit)
 //   clase: color de las barras ('serie-1' por defecto)
-export function BarrasHorizontales({ datos, clase = 'serie-1' }) {
-    let maximo = Math.max(...datos.map((d) => d.valor), 1);
+//   formato: cómo se escribe el valor (dinero por defecto; con montos negativos, uno que lleve el signo).
+//            El largo de la barra es el del valor sin signo.
+export function BarrasHorizontales({ datos, clase = 'serie-1', formato = dinero }) {
+    let maximo = Math.max(...datos.map((d) => Math.abs(d.valor)), 1);
     return (
         <ul className="bh">
             {datos.map((d) => (
                 <li key={d.etiqueta}>
                     <div className="bh-texto">
                         <span>{d.etiqueta}</span>
-                        <span className="numero fw-semibold">{dinero(d.valor)}</span>
+                        <span className={'numero fw-semibold' + (d.valor < 0 ? ' baja' : '')}>{formato(d.valor)}</span>
                     </div>
                     <div className="bh-pista">
-                        <span className={clase} style={{ width: (d.valor / maximo * 100) + '%' }}></span>
+                        <span className={d.clase || clase} style={{ width: (Math.abs(d.valor) / maximo * 100) + '%' }}></span>
                     </div>
                 </li>
             ))}

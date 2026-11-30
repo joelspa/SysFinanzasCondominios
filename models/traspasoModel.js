@@ -1,5 +1,6 @@
 const dao = require('./dao');
 const { validarDepartamento } = require('../services/condominio');
+const { personaDelCondominio, crearPersona, validarPersona } = require('../services/persona');
 const objDao = new dao();
 
 const SQL_TRASPASOS = "SELECT tr.id_traspaso, tr.id_departamento, d.numero AS departamento, TO_CHAR(tr.fecha, 'YYYY-MM-DD') AS fecha, "
@@ -12,13 +13,16 @@ class traspasoModel {
     constructor() { }
 
     // Devuelve el historial de traspasos del condominio y los departamentos y personas para el formulario
-    ObtenerTraspasos(idCondominio) {
+    //   todas: true para el administrador (ve a todas las personas; el tesorero, las de su condominio)
+    ObtenerTraspasos(idCondominio, todas) {
         let sqlDepartamentos = 'SELECT id_departamento, numero, id_propietario, propietario, deuda, saldo_favor '
             + 'FROM v_departamento WHERE id_condominio = $1 ORDER BY numero';
+        let sqlPersonas = 'SELECT p.id_persona, p.nombre, p.documento FROM persona p WHERE ($2 OR ' + personaDelCondominio('$1') + ') '
+            + 'ORDER BY p.nombre';
         return Promise.all([
             objDao.consultar(SQL_TRASPASOS + 'WHERE d.id_condominio = $1 ORDER BY tr.fecha DESC, tr.id_traspaso DESC', [idCondominio]),
             objDao.consultar(sqlDepartamentos, [idCondominio]),
-            objDao.consultar('SELECT id_persona, nombre FROM persona ORDER BY nombre')
+            objDao.consultar(sqlPersonas, [idCondominio, todas])
         ]).then(function (data) {
             return { Traspasos: data[0], Departamentos: data[1], Personas: data[2] };
         });
@@ -36,15 +40,28 @@ class traspasoModel {
     // Regla del negocio: la deuda es del departamento, así que quien lo compra la asume. Los cargos
     // ya pagados quedan a nombre de quien era responsable (historial).
     // Las cuotas pendientes de un plan de pagos también son deuda del departamento: pasan al nuevo
-    // propietario como cualquier cargo.
+    // propietario como cualquier cargo. Una solicitud de plan pendiente la pidió el dueño anterior:
+    // se rechaza (el nuevo propietario puede pedir la suya).
     async RealizarTraspaso(idCondominio, data) {
         await validarDepartamento(idCondominio, data.id_departamento);
         return objDao.transaccion(async function (t) {
-            // FOR UPDATE: si dos personas registran a la vez un traspaso del mismo departamento, la segunda
-            // espera a que termine la primera y ve al propietario ya cambiado
+            // Bloqueos: el departamento (aunque todavía no tenga dueño, dos traspasos o un traspaso y una
+            // asignación de propietario no se hacen a la vez) y sus propietarios vigentes. El segundo espera
+            // a que termine el primero y ve al propietario ya cambiado. Primero la solicitud de plan pendiente, si
+            // hay, en el mismo orden que la aprobación de un plan (solicitud y después departamento).
+            await t.any("SELECT 1 FROM solicitud_plan_pago WHERE id_departamento = $1 AND id_condominio = $2 AND estado = 'pendiente' FOR UPDATE",
+                [data.id_departamento, idCondominio]);
+            await t.one('SELECT id_departamento FROM departamento WHERE id_departamento = $1 AND id_condominio = $2 FOR NO KEY UPDATE',
+                [data.id_departamento, idCondominio]);
             let anteriores = await t.any("SELECT id_residente, id_persona, TO_CHAR(fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio "
                 + "FROM residente WHERE id_departamento = $1 AND estado = 'activo' "
                 + 'ORDER BY fecha_inicio DESC, id_residente DESC FOR UPDATE', [data.id_departamento]);
+            // El nuevo propietario puede registrarse en el mismo paso
+            if (data.persona_nueva) {
+                data = { ...data, id_propietario_nuevo: await crearPersona(t, data.persona_nueva) };
+            } else {
+                await validarPersona(t, idCondominio, data.id_propietario_nuevo, data.todas);
+            }
 
             if (anteriores.some((a) => a.id_persona == data.id_propietario_nuevo)) {
                 throw new Error('Esa persona ya es propietaria del departamento');
@@ -67,9 +84,14 @@ class traspasoModel {
             await t.none("INSERT INTO residente (id_departamento, id_persona, fecha_inicio, estado, tipo_relacion) "
                 + "VALUES ($1, $2, $3, 'activo', 'propietario')", [data.id_departamento, data.id_propietario_nuevo, data.fecha]);
 
+            // También los que están en un plan de pagos: si el plan se cierra, su deuda vuelve a nombre del nuevo dueño
             await t.none('UPDATE cargo SET id_responsable = $2 WHERE id_cargo IN '
-                + '(SELECT id_cargo FROM v_cargo WHERE id_departamento = $1 AND saldo > 0)',
+                + '(SELECT id_cargo FROM v_cargo WHERE id_departamento = $1 AND (saldo > 0 OR en_plan > 0))',
                 [data.id_departamento, data.id_propietario_nuevo]);
+
+            await t.none("UPDATE solicitud_plan_pago SET estado = 'rechazada', resuelta_por = $2, fecha_resolucion = now(), "
+                + "motivo_rechazo = 'Se traspasó el departamento: el nuevo propietario puede pedir su propio plan' "
+                + "WHERE id_departamento = $1 AND estado = 'pendiente'", [data.id_departamento, data.id_usuario]);
 
             let sql = 'INSERT INTO traspaso (id_departamento, id_propietario_anterior, id_propietario_nuevo, fecha, deuda_pendiente, '
                 + 'observacion, id_usuario) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id_traspaso';

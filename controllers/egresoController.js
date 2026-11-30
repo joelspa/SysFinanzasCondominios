@@ -1,5 +1,6 @@
 const egresoModel = require('../models/egresoModel');
-const { responder, rechazar, leerCampos, leerMotivo, esFechaFutura } = require('./respuesta');
+const { METODOS_PAGO } = require('../config/config');
+const { responder, rechazar, leerCampos, leerMotivo, esMonto, esFechaFutura } = require('./respuesta');
 const objEgresoModel = new egresoModel();
 
 const CAMPOS = ['id_tipo_egreso', 'concepto', 'proveedor', 'numero_documento', 'monto', 'fecha', 'metodo_pago', 'observacion'];
@@ -16,6 +17,12 @@ module.exports = {
         // Al editar solo se guardan los datos que no mueven dinero (el modelo ignora el resto)
         if (data.id_egreso != 0) {
             return responder(res, objEgresoModel.ActualizarEgreso(req.idCondominio, data));
+        }
+        if (!esMonto(data.monto)) {
+            return rechazar(res, 'El monto debe ser mayor que 0 y con a lo sumo 2 decimales');
+        }
+        if (!METODOS_PAGO.includes(data.metodo_pago)) {
+            return rechazar(res, 'Elija el método de pago');
         }
         if (data.fecha && esFechaFutura(data.fecha)) {
             return rechazar(res, 'La fecha del gasto no puede ser posterior a hoy');
