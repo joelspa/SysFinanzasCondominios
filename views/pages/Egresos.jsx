@@ -212,7 +212,7 @@ export default function Egresos() {
                             <div className="col-12">
                                 {Number(formulario.monto) > cuenta.disponible ? (
                                     <Nota tono="aviso" titulo={'El gasto supera lo que hay en ' + cuenta.nombre + ' (' + dinero(cuenta.disponible) + ')'}>
-                                        Se puede registrar igual, pero ese saldo quedará en negativo. Revise el método de pago
+                                        No se puede gastar más de lo que hay. Revise el método de pago
                                         o registre primero el depósito o retiro que falta en Caja y banco.
                                     </Nota>
                                 ) : (

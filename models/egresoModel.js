@@ -37,14 +37,19 @@ class egresoModel {
         return { Egreso: { ...egreso, ...extra }, Condominio: condominio };
     }
 
-    // Transacción: registra el gasto con el siguiente número de comprobante del condominio
+    // Transacción: registra el gasto con el siguiente número de comprobante del condominio.
+    // No se puede gastar más de lo que hay en la caja (en efectivo) o en el banco (los demás métodos).
     GuardarEgreso(idCondominio, data) {
         let sql = 'INSERT INTO egreso (id_condominio, numero, id_usuario, id_tipo_egreso, concepto, proveedor, numero_documento, '
-            + 'monto, fecha, metodo_pago, observacion) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id_egreso';
+            + "monto, fecha, metodo_pago, observacion) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) "
+            + "RETURNING id_egreso, TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha";
         return objDao.transaccion(async function (t) {
+            // siguienteNumero bloquea el condominio: si dos gastan a la vez, el segundo ve el saldo ya descontado
             let numero = await siguienteNumero(t, 'egreso', idCondominio);
-            return t.one(sql, [idCondominio, numero, data.id_usuario, data.id_tipo_egreso, data.concepto, data.proveedor,
+            let nuevo = await t.one(sql, [idCondominio, numero, data.id_usuario, data.id_tipo_egreso, data.concepto, data.proveedor,
                 data.numero_documento, data.monto, data.fecha, data.metodo_pago, data.observacion]);
+            await objCajaModel.ComprobarSaldos(t, idCondominio, nuevo.fecha);
+            return nuevo;
         });
     }
 

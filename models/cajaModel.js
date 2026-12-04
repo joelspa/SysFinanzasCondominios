@@ -30,6 +30,18 @@ const SQL_MOVIMIENTOS = "SELECT m.id_movimiento_caja, m.sentido, m.monto, TO_CHA
     + "TO_CHAR(m.fecha_anulacion, 'YYYY-MM-DD') AS fecha_anulacion FROM movimiento_caja m "
     + 'JOIN usuario u ON u.id_usuario = m.id_usuario LEFT JOIN usuario ua ON ua.id_usuario = m.anulado_por ';
 
+// Lanza un error si la caja o el banco están en negativo. cuando: ' el YYYY-MM-DD' o '' (hoy)
+function revisarSaldos(saldos, cuando) {
+    if (Number(saldos.efectivo) < 0) {
+        throw new Error('No se puede: la caja quedaría en Bs ' + saldos.efectivo + cuando
+            + '. Revise los depósitos y retiros en Caja y banco.');
+    }
+    if (Number(saldos.banco) < 0) {
+        throw new Error('No se puede: el banco quedaría en Bs ' + saldos.banco + cuando
+            + '. Revise los depósitos y retiros en Caja y banco.');
+    }
+}
+
 // Todos los métodos reciben primero el condominio activo: cada condominio tiene su caja y su banco
 class cajaModel {
     constructor() { }
@@ -77,14 +89,32 @@ class cajaModel {
         });
     }
 
-    // Los movimientos no se editan ni se eliminan, se anulan: quedan en el historial con el motivo, quién y cuándo
-    async AnularMovimiento(idCondominio, data) {
-        let sql = "UPDATE movimiento_caja SET estado = 'anulado', motivo_anulacion = $2, anulado_por = $3, fecha_anulacion = now() "
-            + "WHERE id_movimiento_caja = $1 AND id_condominio = $4 AND estado = 'registrado' RETURNING id_movimiento_caja";
-        let anulado = await objDao.obtenerUno(sql, [data.id_movimiento_caja, data.motivo, data.id_usuario, idCondominio]);
-        if (!anulado) {
-            throw new Error('El movimiento no existe o ya estaba anulado');
+    // Se llama dentro de una transacción, después de registrar un gasto o de anular un pago o un movimiento,
+    // con el condominio ya bloqueado: ni la caja ni el banco pueden quedar en negativo, ni hoy ni el día del
+    // movimiento (fecha 'YYYY-MM-DD', si se indica). Si quedan en negativo, el error deshace la transacción.
+    async ComprobarSaldos(t, idCondominio, fecha) {
+        let hoy = calcularSaldos(await t.one(SQL_TOTALES, [idCondominio]));
+        revisarSaldos(hoy, '');
+        if (fecha) {
+            let eseDia = calcularSaldos(await t.one(SQL_TOTALES_HASTA, [idCondominio, fecha]));
+            revisarSaldos(eseDia, ' el ' + fecha);
         }
+    }
+
+    // Los movimientos no se editan ni se eliminan, se anulan: quedan en el historial con el motivo, quién y cuándo.
+    // Anular un depósito saca el dinero del banco (y un retiro, de la caja): si ya se gastó, no se puede.
+    AnularMovimiento(idCondominio, data) {
+        let sql = "UPDATE movimiento_caja SET estado = 'anulado', motivo_anulacion = $2, anulado_por = $3, fecha_anulacion = now() "
+            + "WHERE id_movimiento_caja = $1 AND id_condominio = $4 AND estado = 'registrado' RETURNING TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha";
+        let modelo = this;
+        return objDao.transaccion(async function (t) {
+            await t.one('SELECT id_condominio FROM condominio WHERE id_condominio = $1 FOR NO KEY UPDATE', [idCondominio]);
+            let anulado = await t.oneOrNone(sql, [data.id_movimiento_caja, data.motivo, data.id_usuario, idCondominio]);
+            if (!anulado) {
+                throw new Error('El movimiento no existe o ya estaba anulado');
+            }
+            await modelo.ComprobarSaldos(t, idCondominio, anulado.fecha);
+        });
     }
 }
 

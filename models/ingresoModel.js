@@ -5,7 +5,9 @@ const { validarDepartamento } = require('../services/condominio');
 const { siguienteNumero } = require('../services/correlativo');
 const { CONCEPTO_EXPENSAS } = require('../config/config');
 const { deudaHoy } = require('./deuda');
+const cajaModel = require('./cajaModel');
 const objDao = new dao();
+const objCajaModel = new cajaModel();
 
 // Cargos que cubre cada pago, como lista JSON: [{ id_cargo, concepto, periodo, monto, total }]
 const SQL_APLICACIONES = "(SELECT JSON_AGG(JSON_BUILD_OBJECT('id_cargo', c.id_cargo, 'concepto', c.concepto, "
@@ -140,14 +142,16 @@ class ingresoModel {
         let sql = "UPDATE ingreso SET estado = 'anulado', motivo_anulacion = $2, anulado_por = $3, fecha_anulacion = now() "
             + 'WHERE id_ingreso = $1';
         return objDao.transaccion(async function (t) {
-            // Primero el departamento y después el pago, en el mismo orden que la aplicación de pagos y el cierre de
-            // un plan (así no se esperan uno al otro en círculo). Se comprueba que sea de este condominio y siga registrado.
+            // Primero el condominio (como al registrar un pago), después el departamento y al final el pago, en el mismo
+            // orden que la aplicación de pagos y el cierre de un plan (así no se esperan uno al otro en círculo).
+            // Se comprueba que sea de este condominio y siga registrado.
+            await t.one('SELECT id_condominio FROM condominio WHERE id_condominio = $1 FOR NO KEY UPDATE', [idCondominio]);
             let previo = await t.oneOrNone('SELECT id_departamento FROM ingreso WHERE id_ingreso = $1 AND id_condominio = $2',
                 [data.id_ingreso, idCondominio]);
             if (previo && previo.id_departamento) {
                 await t.one('SELECT id_departamento FROM departamento WHERE id_departamento = $1 FOR NO KEY UPDATE', [previo.id_departamento]);
             }
-            let ingreso = await t.oneOrNone("SELECT id_departamento, fecha_registro FROM ingreso WHERE id_ingreso = $1 AND id_condominio = $2 "
+            let ingreso = await t.oneOrNone("SELECT id_departamento, fecha_registro, TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha FROM ingreso WHERE id_ingreso = $1 AND id_condominio = $2 "
                 + "AND estado = 'registrado' FOR UPDATE", [data.id_ingreso, idCondominio]);
             if (!ingreso) {
                 throw new Error('El pago no existe o ya estaba anulado');
@@ -168,6 +172,8 @@ class ingresoModel {
             if (ingreso.id_departamento) {
                 await aplicar(t, ingreso.id_departamento);
             }
+            // Si el dinero del pago ya se depositó o se gastó, anularlo dejaría la caja o el banco en negativo
+            await objCajaModel.ComprobarSaldos(t, idCondominio, ingreso.fecha);
         });
     }
 }
