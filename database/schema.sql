@@ -1,9 +1,20 @@
 -- database/schema.sql
 -- Sistema de Gestión de Finanzas para Condominios (varios condominios, cada uno con sus departamentos)
--- Ejecutar en la base de datos desaweb2: todas las tablas se crean en el esquema final
+-- Estructura completa de la base: tablas, índices y vistas, todo en el esquema final.
+--
+-- Para crear la base (por ejemplo, desaweb2) se ejecutan dos archivos, en este orden:
+--   1. database/schema.sql            este archivo: la estructura
+--   2. database/datos_iniciales.sql   catálogos, un condominio de ejemplo y el administrador
+--
+-- Los saldos y estados (lo pagado, la deuda, vencido, plan activo...) no se guardan en las tablas:
+-- se calculan en las vistas del final, así nunca quedan desactualizados.
+-- La carpeta database/migraciones solo sirve para actualizar una base creada con una versión anterior.
 
 CREATE SCHEMA IF NOT EXISTS final;
 SET search_path TO final;
+
+
+-- ===== 1. Condominios y departamentos =====
 
 CREATE TABLE condominio (
     id_condominio INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -37,12 +48,15 @@ CREATE TABLE departamento (
     id_tipo_departamento INT NOT NULL REFERENCES tipo_departamento(id_tipo_departamento),
     metros_cuadrados     DECIMAL(8,2) NOT NULL CHECK (metros_cuadrados > 0),
     UNIQUE (id_condominio, numero),
-    -- Las claves con el condominio impiden mezclar datos de dos condominios (fase 13): el tipo del
-    -- departamento es de su mismo condominio, y lo mismo el departamento de un pago, plan o aporte
+    -- Las claves con el condominio impiden mezclar datos de dos condominios: el tipo del departamento
+    -- es de su mismo condominio, y lo mismo el departamento de un pago, plan o aporte
     CONSTRAINT departamento_condominio_key UNIQUE (id_departamento, id_condominio),
     CONSTRAINT departamento_tipo_condominio_fkey FOREIGN KEY (id_tipo_departamento, id_condominio)
         REFERENCES tipo_departamento (id_tipo_departamento, id_condominio)
 );
+
+
+-- ===== 2. Personas y propietarios =====
 
 CREATE TABLE persona (
     id_persona INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -70,11 +84,8 @@ CREATE TABLE residente (
 -- Una persona no puede figurar dos veces como propietaria vigente del mismo departamento
 CREATE UNIQUE INDEX residente_activo_unico ON residente (id_departamento, id_persona) WHERE estado = 'activo';
 
-CREATE TABLE tipo_ingreso (
-    id_tipo_ingreso INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    nombre          VARCHAR(100) NOT NULL UNIQUE,
-    descripcion     VARCHAR(200)
-);
+
+-- ===== 3. Usuarios y sesiones =====
 
 CREATE TABLE usuario (
     id_usuario    INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -105,8 +116,118 @@ CREATE TABLE usuario_condominio (
     PRIMARY KEY (id_usuario, id_condominio)
 );
 
--- Cargos: lo que debe cada departamento (expensas, multas, cuotas extraordinarias).
--- El estado (pendiente, parcial, pagado, vencido) no se guarda: se calcula en v_cargo.
+
+-- ===== 4. Catálogos de ingresos y gastos =====
+
+CREATE TABLE tipo_ingreso (
+    id_tipo_ingreso INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    nombre          VARCHAR(100) NOT NULL UNIQUE,
+    descripcion     VARCHAR(200)
+);
+
+CREATE TABLE tipo_egreso (
+    id_tipo_egreso INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    nombre         VARCHAR(100) NOT NULL UNIQUE,
+    descripcion    VARCHAR(200)
+);
+
+
+-- ===== 5. Cuotas extraordinarias y planes de pago =====
+-- Van antes que los cargos porque algunos cargos salen de ellos (la parte de cada departamento en una
+-- cuota extraordinaria y las cuotas de un plan de pagos).
+
+-- Cuota extraordinaria: cobro puntual a los propietarios para una necesidad de la comunidad (reparación,
+-- mejora, daño). Al emitirla se crea un cargo por departamento (cargo.tipo = 'cuota_extraordinaria').
+-- El estado se cambia a mano: en_curso -> cerrada (cuando no quedan cargos pendientes) o anulada
+-- (solo si ningún cargo tiene pagos; sus cargos quedan como anulados, no se borran).
+CREATE TABLE cuota_extraordinaria (
+    id_cuota_extraordinaria INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_condominio    INT NOT NULL REFERENCES condominio(id_condominio),
+    motivo           VARCHAR(150) NOT NULL,
+    descripcion      VARCHAR(500),
+    monto_total      DECIMAL(18,2) NOT NULL CHECK (monto_total > 0),
+    forma_reparto    VARCHAR(10) NOT NULL
+                     CHECK (forma_reparto IN ('iguales', 'm2', 'fijo')),   -- partes iguales, por m², monto fijo
+    fecha_emision    DATE NOT NULL DEFAULT CURRENT_DATE,
+    fecha_limite     DATE NOT NULL,
+    estado           VARCHAR(15) NOT NULL DEFAULT 'en_curso'
+                     CHECK (estado IN ('en_curso', 'cerrada', 'anulada')),
+    id_usuario       INT NOT NULL REFERENCES usuario(id_usuario),          -- quién la emitió
+    fecha_registro   TIMESTAMP NOT NULL DEFAULT now(),
+    cerrada_por      INT REFERENCES usuario(id_usuario),
+    fecha_cierre     TIMESTAMP,
+    motivo_anulacion VARCHAR(200),
+    anulado_por      INT REFERENCES usuario(id_usuario),
+    fecha_anulacion  TIMESTAMP,
+    CHECK (fecha_limite >= fecha_emision),
+    CHECK (estado <> 'cerrada' OR (cerrada_por IS NOT NULL AND fecha_cierre IS NOT NULL)),
+    CHECK (estado <> 'anulada' OR (anulado_por IS NOT NULL AND fecha_anulacion IS NOT NULL AND motivo_anulacion IS NOT NULL))
+);
+
+-- Plan de pagos: un propietario con una deuda atrasada grande (expensas, multas o cuotas vencidas) la
+-- paga en cuotas: cada mes paga su expensa como siempre y, además, una cuota fija del plan, sin intereses
+-- (ej. expensa Bs 200 + cuota del plan Bs 100 = Bs 300 al mes, hasta cancelar la deuda).
+-- Primero se registra la solicitud (pendiente) y después el administrador la aprueba o la rechaza.
+CREATE TABLE solicitud_plan_pago (
+    id_solicitud     INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_condominio    INT NOT NULL REFERENCES condominio(id_condominio),
+    id_departamento  INT NOT NULL REFERENCES departamento(id_departamento),
+    id_persona       INT NOT NULL REFERENCES persona(id_persona),       -- propietario que lo pide
+    deuda            DECIMAL(18,2) NOT NULL CHECK (deuda > 0),          -- deuda atrasada al pedirlo
+    motivo           VARCHAR(300) NOT NULL,
+    estado           VARCHAR(15) NOT NULL DEFAULT 'pendiente'
+                     CHECK (estado IN ('pendiente', 'aprobada', 'rechazada')),
+    fecha_solicitud  DATE NOT NULL DEFAULT CURRENT_DATE,
+    id_usuario       INT NOT NULL REFERENCES usuario(id_usuario),       -- quién la registró
+    fecha_registro   TIMESTAMP NOT NULL DEFAULT now(),
+    resuelta_por     INT REFERENCES usuario(id_usuario),                -- administrador que aprobó o rechazó
+    fecha_resolucion TIMESTAMP,
+    numero_acta      VARCHAR(50),                                       -- opcional: acta de la asamblea o del acuerdo
+    motivo_rechazo   VARCHAR(200),
+    CHECK (estado = 'pendiente' OR (resuelta_por IS NOT NULL AND fecha_resolucion IS NOT NULL)),
+    CHECK (estado <> 'rechazada' OR motivo_rechazo IS NOT NULL),
+    CONSTRAINT solicitud_plan_pago_departamento_condominio_fkey FOREIGN KEY (id_departamento, id_condominio)
+        REFERENCES departamento (id_departamento, id_condominio)
+);
+-- Un departamento no puede tener dos solicitudes pendientes a la vez
+CREATE UNIQUE INDEX solicitud_plan_pago_pendiente ON solicitud_plan_pago (id_departamento) WHERE estado = 'pendiente';
+
+-- Se crea al aprobar una solicitud, en la misma transacción que sus cuotas. El saldo y el estado
+-- (activo/pagado) no se guardan: se calculan en v_plan_pago, igual que en los cargos.
+-- Se puede cerrar antes de terminar, con motivo, quién y cuándo:
+--   anulado:    se aprobó por error y nadie pagó sus cuotas; la deuda vuelve como estaba
+--   incumplido: el propietario dejó de pagar; las cuotas sin ningún pago se anulan y lo que falta
+--               vuelve a los cargos originales como deuda vencida
+CREATE TABLE plan_pago (
+    id_plan_pago        INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_condominio       INT NOT NULL REFERENCES condominio(id_condominio),
+    id_solicitud        INT NOT NULL UNIQUE REFERENCES solicitud_plan_pago(id_solicitud),   -- una solicitud, un plan
+    id_departamento     INT NOT NULL REFERENCES departamento(id_departamento),
+    id_persona          INT NOT NULL REFERENCES persona(id_persona),          -- propietario al aprobarlo
+    monto               DECIMAL(18,2) NOT NULL CHECK (monto > 0),             -- deuda atrasada que pasó al plan
+    cuota_mensual       DECIMAL(18,2) NOT NULL CHECK (cuota_mensual > 0),     -- lo que paga de más cada mes
+    cuotas              INT NOT NULL CHECK (cuotas BETWEEN 1 AND 60),
+    fecha_primera_cuota DATE NOT NULL,
+    fecha_registro      TIMESTAMP NOT NULL DEFAULT now(),
+    estado_cierre       VARCHAR(15) CONSTRAINT plan_pago_estado_cierre_check CHECK (estado_cierre IN ('anulado', 'incumplido')),
+    fecha_cierre        TIMESTAMP,
+    cerrado_por         INT CONSTRAINT plan_pago_cerrado_por_fkey REFERENCES usuario(id_usuario),
+    motivo_cierre       VARCHAR(200),
+    CHECK (cuota_mensual <= monto),
+    CONSTRAINT plan_pago_cierre_check
+        CHECK (estado_cierre IS NULL OR (fecha_cierre IS NOT NULL AND cerrado_por IS NOT NULL AND motivo_cierre IS NOT NULL)),
+    CONSTRAINT plan_pago_departamento_condominio_fkey FOREIGN KEY (id_departamento, id_condominio)
+        REFERENCES departamento (id_departamento, id_condominio)
+);
+
+
+-- ===== 6. Cargos: lo que debe cada departamento =====
+
+-- Expensas, multas, la parte de una cuota extraordinaria o una cuota de un plan de pagos.
+-- El estado (pendiente, parcial, pagado, vencido, en plan de pagos) no se guarda: se calcula en v_cargo.
+--   tipo:          NULL = cargo ordinario (expensa, multa...); 'cuota_extraordinaria': su parte de una cuota;
+--                  'cuota_plan_pago': una cuota de su plan de pagos
+--   estado_cierre: NULL = normal; 'anulado' = se anuló su cuota extraordinaria o se cerró su plan de pagos
 CREATE TABLE cargo (
     id_cargo        INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_departamento INT NOT NULL REFERENCES departamento(id_departamento),
@@ -115,14 +236,49 @@ CREATE TABLE cargo (
     periodo         DATE NOT NULL,                 -- poner el día 1 del mes (ej. 2026-10-01)
     monto           DECIMAL(18,2) NOT NULL CHECK (monto > 0),
     vencimiento     DATE NOT NULL,
-    UNIQUE (id_departamento, periodo, concepto)    -- evita cargos duplicados
+    tipo            VARCHAR(25) CONSTRAINT cargo_tipo_check CHECK (tipo IN ('cuota_extraordinaria', 'cuota_plan_pago')),
+    id_cuota_extraordinaria INT REFERENCES cuota_extraordinaria(id_cuota_extraordinaria),
+    id_plan_pago    INT REFERENCES plan_pago(id_plan_pago),
+    estado_cierre   VARCHAR(25) CONSTRAINT cargo_estado_cierre_check CHECK (estado_cierre IN ('anulado')),
+    fecha_cierre    TIMESTAMP,
+    UNIQUE (id_departamento, periodo, concepto),   -- evita cargos duplicados
+    -- El cargo de una cuota va ligado a su cuota y la cuota de un plan, a su plan (los demás cargos, a ninguno)
+    CONSTRAINT cargo_tipo_cuota_check
+        CHECK (CASE WHEN tipo = 'cuota_extraordinaria' THEN id_cuota_extraordinaria IS NOT NULL ELSE id_cuota_extraordinaria IS NULL END),
+    CONSTRAINT cargo_tipo_plan_check
+        CHECK (CASE WHEN tipo = 'cuota_plan_pago' THEN id_plan_pago IS NOT NULL ELSE id_plan_pago IS NULL END),
+    -- Solo se anulan los cargos de una cuota extraordinaria (al anular la cuota) y las cuotas de un plan de
+    -- pagos (al cerrarlo), y con su fecha
+    CONSTRAINT cargo_cierre_check
+        CHECK (estado_cierre IS NULL OR (tipo IN ('cuota_extraordinaria', 'cuota_plan_pago') AND fecha_cierre IS NOT NULL))
 );
+CREATE INDEX idx_cargo_cuota ON cargo (id_cuota_extraordinaria) WHERE id_cuota_extraordinaria IS NOT NULL;
+CREATE INDEX idx_cargo_plan_pago ON cargo (id_plan_pago) WHERE id_plan_pago IS NOT NULL;
+CREATE INDEX idx_cargo_responsable ON cargo (id_responsable);
+
+-- Cargos atrasados que pasaron a un plan de pagos, con lo que le faltaba pagar de cada uno al aprobarlo.
+--   devuelto: lo que volvió al cargo al cerrar el plan antes de terminar (vuelve a ser deuda del cargo)
+CREATE TABLE plan_pago_cargo (
+    id_plan_pago_cargo INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_plan_pago       INT NOT NULL REFERENCES plan_pago(id_plan_pago),
+    id_cargo           INT NOT NULL REFERENCES cargo(id_cargo),
+    monto              DECIMAL(18,2) NOT NULL CHECK (monto > 0),
+    UNIQUE (id_plan_pago, id_cargo),
+    devuelto           DECIMAL(18,2) NOT NULL DEFAULT 0
+                       CONSTRAINT plan_pago_cargo_devuelto_check CHECK (devuelto >= 0 AND devuelto <= monto)
+);
+CREATE INDEX idx_plan_pago_cargo_cargo ON plan_pago_cargo (id_cargo);
+
+
+-- ===== 7. Ingresos (pagos) y su aplicación a los cargos =====
 
 -- Ingresos: el dinero que entra. Si aplica_deuda, se reparte entre los cargos del departamento
 -- (del más antiguo al más nuevo) y lo que sobra queda como saldo a favor.
 -- Sin departamento es un ingreso del condominio (alquiler del salón a un tercero, intereses del banco).
 -- Cada ingreso es un recibo: una vez emitido no cambia de monto, fecha ni departamento; si hubo
 -- un error se anula (queda quién y cuándo) y se registra otro.
+--   destino_excedente: qué hacer con lo que sobra del pago. NULL o 'saldo_favor' = queda como saldo a
+--                      favor del departamento; 'aporte_voluntario' = se dona a una cuota extraordinaria
 CREATE TABLE ingreso (
     id_ingreso       INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_condominio    INT NOT NULL REFERENCES condominio(id_condominio),
@@ -144,6 +300,8 @@ CREATE TABLE ingreso (
     motivo_anulacion  VARCHAR(200),
     anulado_por       INT REFERENCES usuario(id_usuario),
     fecha_anulacion   TIMESTAMP,
+    destino_excedente VARCHAR(20)
+                      CONSTRAINT ingreso_destino_excedente_check CHECK (destino_excedente IN ('saldo_favor', 'aporte_voluntario')),
     UNIQUE (id_condominio, numero),
     CONSTRAINT ingreso_sin_departamento_check CHECK (id_departamento IS NOT NULL OR aplica_deuda = FALSE),
     CONSTRAINT ingreso_metodo_pago_check CHECK (metodo_pago IN ('efectivo', 'transferencia', 'QR', 'tarjeta')),
@@ -165,8 +323,27 @@ CREATE TABLE ingreso_cargo (
 );
 CREATE INDEX idx_ingreso_cargo_cargo ON ingreso_cargo (id_cargo);
 
--- Historial de traspasos de propiedad. La deuda es del departamento: al traspasarlo,
--- los cargos con saldo pendiente pasan a nombre del nuevo propietario.
+-- Aporte voluntario: el propietario eligió donar a una cuota lo que sobró de su pago. Es una donación
+-- para la obra: no reduce la cuota de nadie ni paga la parte de otro propietario. Vale mientras el
+-- pago no esté anulado.
+CREATE TABLE aporte_voluntario (
+    id_aporte               INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_condominio           INT NOT NULL REFERENCES condominio(id_condominio),
+    id_cuota_extraordinaria INT NOT NULL REFERENCES cuota_extraordinaria(id_cuota_extraordinaria),
+    id_ingreso              INT NOT NULL UNIQUE REFERENCES ingreso(id_ingreso),
+    id_departamento         INT NOT NULL REFERENCES departamento(id_departamento),
+    monto                   DECIMAL(18,2) NOT NULL CHECK (monto > 0),
+    fecha_registro          TIMESTAMP NOT NULL DEFAULT now(),
+    CONSTRAINT aporte_voluntario_departamento_condominio_fkey FOREIGN KEY (id_departamento, id_condominio)
+        REFERENCES departamento (id_departamento, id_condominio)
+);
+CREATE INDEX idx_aporte_voluntario_cuota ON aporte_voluntario (id_cuota_extraordinaria);
+
+
+-- ===== 8. Traspasos de propiedad =====
+
+-- Historial de traspasos. La deuda es del departamento: al traspasarlo, los cargos con saldo
+-- pendiente pasan a nombre del nuevo propietario.
 CREATE TABLE traspaso (
     id_traspaso             INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_departamento         INT NOT NULL REFERENCES departamento(id_departamento),
@@ -179,11 +356,8 @@ CREATE TABLE traspaso (
     CHECK (id_propietario_anterior IS NULL OR id_propietario_anterior <> id_propietario_nuevo)
 );
 
-CREATE TABLE tipo_egreso (
-    id_tipo_egreso INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    nombre         VARCHAR(100) NOT NULL UNIQUE,
-    descripcion    VARCHAR(200)
-);
+
+-- ===== 9. Gastos y movimientos de caja =====
 
 -- Gastos del condominio. Igual que los recibos de pago: numerados por condominio y, una vez
 -- emitidos, no cambian de monto ni de fecha (se anulan).
@@ -235,158 +409,12 @@ CREATE TABLE movimiento_caja (
 );
 CREATE INDEX idx_movimiento_caja_condominio_fecha ON movimiento_caja (id_condominio, fecha);
 
--- ===== Fases 10, 12 y 13: cuota extraordinaria y plan de pagos (el resultado de migracion_fase10.sql, _fase12.sql y _fase13.sql) =====
 
--- ===== Cuota extraordinaria =====
--- Cobro puntual a los propietarios para una necesidad de la comunidad (reparación, mejora, daño).
--- Al emitirla se crea un cargo por departamento (cargo.tipo = 'cuota_extraordinaria').
--- El estado se cambia a mano: en_curso -> cerrada (cuando no quedan cargos pendientes) o anulada
--- (solo si ningún cargo tiene pagos; sus cargos quedan como anulados, no se borran).
-CREATE TABLE cuota_extraordinaria (
-    id_cuota_extraordinaria INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    id_condominio    INT NOT NULL REFERENCES condominio(id_condominio),
-    motivo           VARCHAR(150) NOT NULL,
-    descripcion      VARCHAR(500),
-    monto_total      DECIMAL(18,2) NOT NULL CHECK (monto_total > 0),
-    forma_reparto    VARCHAR(10) NOT NULL
-                     CHECK (forma_reparto IN ('iguales', 'm2', 'fijo')),   -- partes iguales, por m², monto fijo
-    fecha_emision    DATE NOT NULL DEFAULT CURRENT_DATE,
-    fecha_limite     DATE NOT NULL,
-    estado           VARCHAR(15) NOT NULL DEFAULT 'en_curso'
-                     CHECK (estado IN ('en_curso', 'cerrada', 'anulada')),
-    id_usuario       INT NOT NULL REFERENCES usuario(id_usuario),          -- quién la emitió
-    fecha_registro   TIMESTAMP NOT NULL DEFAULT now(),
-    cerrada_por      INT REFERENCES usuario(id_usuario),
-    fecha_cierre     TIMESTAMP,
-    motivo_anulacion VARCHAR(200),
-    anulado_por      INT REFERENCES usuario(id_usuario),
-    fecha_anulacion  TIMESTAMP,
-    CHECK (fecha_limite >= fecha_emision),
-    CHECK (estado <> 'cerrada' OR (cerrada_por IS NOT NULL AND fecha_cierre IS NOT NULL)),
-    CHECK (estado <> 'anulada' OR (anulado_por IS NOT NULL AND fecha_anulacion IS NOT NULL AND motivo_anulacion IS NOT NULL))
-);
+-- ===== 10. Vistas con los saldos calculados =====
 
--- ===== Plan de pagos =====
--- Un propietario con una deuda atrasada grande (expensas, multas o cuotas vencidas) la paga en cuotas:
--- cada mes paga su expensa como siempre y, además, una cuota fija del plan, sin intereses
--- (ej. expensa Bs 200 + cuota del plan Bs 100 = Bs 300 al mes, hasta cancelar la deuda).
--- Primero se registra la solicitud (pendiente) y después el administrador la aprueba o la rechaza.
-CREATE TABLE solicitud_plan_pago (
-    id_solicitud     INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    id_condominio    INT NOT NULL REFERENCES condominio(id_condominio),
-    id_departamento  INT NOT NULL REFERENCES departamento(id_departamento),
-    id_persona       INT NOT NULL REFERENCES persona(id_persona),       -- propietario que lo pide
-    deuda            DECIMAL(18,2) NOT NULL CHECK (deuda > 0),          -- deuda atrasada al pedirlo
-    motivo           VARCHAR(300) NOT NULL,
-    estado           VARCHAR(15) NOT NULL DEFAULT 'pendiente'
-                     CHECK (estado IN ('pendiente', 'aprobada', 'rechazada')),
-    fecha_solicitud  DATE NOT NULL DEFAULT CURRENT_DATE,
-    id_usuario       INT NOT NULL REFERENCES usuario(id_usuario),       -- quién la registró
-    fecha_registro   TIMESTAMP NOT NULL DEFAULT now(),
-    resuelta_por     INT REFERENCES usuario(id_usuario),                -- administrador que aprobó o rechazó
-    fecha_resolucion TIMESTAMP,
-    numero_acta      VARCHAR(50),                                       -- opcional: acta de la asamblea o del acuerdo
-    motivo_rechazo   VARCHAR(200),
-    CHECK (estado = 'pendiente' OR (resuelta_por IS NOT NULL AND fecha_resolucion IS NOT NULL)),
-    CHECK (estado <> 'rechazada' OR motivo_rechazo IS NOT NULL),
-    CONSTRAINT solicitud_plan_pago_departamento_condominio_fkey FOREIGN KEY (id_departamento, id_condominio)
-        REFERENCES departamento (id_departamento, id_condominio)
-);
--- Un departamento no puede tener dos solicitudes pendientes a la vez
-CREATE UNIQUE INDEX solicitud_plan_pago_pendiente ON solicitud_plan_pago (id_departamento) WHERE estado = 'pendiente';
-
--- Se crea al aprobar una solicitud, en la misma transacción que sus cuotas. El saldo y el estado
--- (activo/pagado) no se guardan: se calculan en v_plan_pago, igual que en los cargos.
--- Se puede cerrar antes de terminar (fase 13), con motivo, quién y cuándo:
---   anulado:    se aprobó por error y nadie pagó sus cuotas; la deuda vuelve como estaba
---   incumplido: el propietario dejó de pagar; las cuotas sin ningún pago se anulan y lo que falta
---               vuelve a los cargos originales como deuda vencida
-CREATE TABLE plan_pago (
-    id_plan_pago        INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    id_condominio       INT NOT NULL REFERENCES condominio(id_condominio),
-    id_solicitud        INT NOT NULL UNIQUE REFERENCES solicitud_plan_pago(id_solicitud),
-    id_departamento     INT NOT NULL REFERENCES departamento(id_departamento),
-    id_persona          INT NOT NULL REFERENCES persona(id_persona),          -- propietario al aprobarlo
-    monto               DECIMAL(18,2) NOT NULL CHECK (monto > 0),             -- deuda atrasada que pasó al plan
-    cuota_mensual       DECIMAL(18,2) NOT NULL CHECK (cuota_mensual > 0),     -- lo que paga de más cada mes
-    cuotas              INT NOT NULL CHECK (cuotas BETWEEN 1 AND 60),
-    fecha_primera_cuota DATE NOT NULL,
-    fecha_registro      TIMESTAMP NOT NULL DEFAULT now(),
-    estado_cierre       VARCHAR(15) CONSTRAINT plan_pago_estado_cierre_check CHECK (estado_cierre IN ('anulado', 'incumplido')),
-    fecha_cierre        TIMESTAMP,
-    cerrado_por         INT CONSTRAINT plan_pago_cerrado_por_fkey REFERENCES usuario(id_usuario),
-    motivo_cierre       VARCHAR(200),
-    CHECK (cuota_mensual <= monto),
-    CONSTRAINT plan_pago_cierre_check
-        CHECK (estado_cierre IS NULL OR (fecha_cierre IS NOT NULL AND cerrado_por IS NOT NULL AND motivo_cierre IS NOT NULL)),
-    CONSTRAINT plan_pago_departamento_condominio_fkey FOREIGN KEY (id_departamento, id_condominio)
-        REFERENCES departamento (id_departamento, id_condominio)
-);
-
--- Cargos atrasados que pasaron al plan, con lo que le faltaba pagar de cada uno al aprobarlo.
---   devuelto: lo que volvió al cargo al cerrar el plan antes de terminar (vuelve a ser deuda del cargo)
-CREATE TABLE plan_pago_cargo (
-    id_plan_pago_cargo INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    id_plan_pago       INT NOT NULL REFERENCES plan_pago(id_plan_pago),
-    id_cargo           INT NOT NULL REFERENCES cargo(id_cargo),
-    monto              DECIMAL(18,2) NOT NULL CHECK (monto > 0),
-    UNIQUE (id_plan_pago, id_cargo),
-    devuelto           DECIMAL(18,2) NOT NULL DEFAULT 0
-                       CONSTRAINT plan_pago_cargo_devuelto_check CHECK (devuelto >= 0 AND devuelto <= monto)
-);
-CREATE INDEX idx_plan_pago_cargo_cargo ON plan_pago_cargo (id_cargo);
-
--- ===== Columnas nuevas de cargo (todas aceptan NULL: los cargos que ya existen no cambian) =====
---   tipo:          NULL = cargo ordinario (expensa, multa...); 'cuota_extraordinaria': su parte de una cuota;
---                  'cuota_plan_pago': una cuota de su plan de pagos
---   estado_cierre: NULL = normal; 'anulado' = se anuló su cuota extraordinaria o se cerró su plan de pagos
-ALTER TABLE cargo ADD COLUMN tipo VARCHAR(25)
-    CONSTRAINT cargo_tipo_check CHECK (tipo IN ('cuota_extraordinaria', 'cuota_plan_pago'));
-ALTER TABLE cargo ADD COLUMN id_cuota_extraordinaria INT
-    CONSTRAINT cargo_id_cuota_extraordinaria_fkey REFERENCES cuota_extraordinaria(id_cuota_extraordinaria);
-ALTER TABLE cargo ADD COLUMN id_plan_pago INT
-    CONSTRAINT cargo_id_plan_pago_fkey REFERENCES plan_pago(id_plan_pago);
-ALTER TABLE cargo ADD COLUMN estado_cierre VARCHAR(25)
-    CONSTRAINT cargo_estado_cierre_check CHECK (estado_cierre IN ('anulado'));
-ALTER TABLE cargo ADD COLUMN fecha_cierre TIMESTAMP;
--- El cargo de una cuota va ligado a su cuota y la cuota de un plan, a su plan (los demás cargos, a ninguno)
-ALTER TABLE cargo ADD CONSTRAINT cargo_tipo_cuota_check
-    CHECK (CASE WHEN tipo = 'cuota_extraordinaria' THEN id_cuota_extraordinaria IS NOT NULL ELSE id_cuota_extraordinaria IS NULL END);
-ALTER TABLE cargo ADD CONSTRAINT cargo_tipo_plan_check
-    CHECK (CASE WHEN tipo = 'cuota_plan_pago' THEN id_plan_pago IS NOT NULL ELSE id_plan_pago IS NULL END);
--- Solo se anulan los cargos de una cuota extraordinaria (al anular la cuota) y las cuotas de un plan de pagos
--- (al cerrarlo), y con su fecha
-ALTER TABLE cargo ADD CONSTRAINT cargo_cierre_check
-    CHECK (estado_cierre IS NULL OR (tipo IN ('cuota_extraordinaria', 'cuota_plan_pago') AND fecha_cierre IS NOT NULL));
-CREATE INDEX idx_cargo_cuota ON cargo (id_cuota_extraordinaria) WHERE id_cuota_extraordinaria IS NOT NULL;
-CREATE INDEX idx_cargo_plan_pago ON cargo (id_plan_pago) WHERE id_plan_pago IS NOT NULL;
-CREATE INDEX idx_cargo_responsable ON cargo (id_responsable);
-
--- ===== Ingresos: qué hacer con lo que sobra de un pago =====
--- NULL = como siempre (lo que sobra queda como saldo a favor del departamento)
-ALTER TABLE ingreso ADD COLUMN destino_excedente VARCHAR(20)
-    CONSTRAINT ingreso_destino_excedente_check CHECK (destino_excedente IN ('saldo_favor', 'aporte_voluntario'));
-
--- Aporte voluntario: el propietario eligió donar a una cuota lo que sobró de su pago. Es una donación
--- para la obra: no reduce la cuota de nadie ni paga la parte de otro propietario. Vale mientras el
--- pago no esté anulado.
-CREATE TABLE aporte_voluntario (
-    id_aporte               INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    id_condominio           INT NOT NULL REFERENCES condominio(id_condominio),
-    id_cuota_extraordinaria INT NOT NULL REFERENCES cuota_extraordinaria(id_cuota_extraordinaria),
-    id_ingreso              INT NOT NULL UNIQUE REFERENCES ingreso(id_ingreso),
-    id_departamento         INT NOT NULL REFERENCES departamento(id_departamento),
-    monto                   DECIMAL(18,2) NOT NULL CHECK (monto > 0),
-    fecha_registro          TIMESTAMP NOT NULL DEFAULT now(),
-    CONSTRAINT aporte_voluntario_departamento_condominio_fkey FOREIGN KEY (id_departamento, id_condominio)
-        REFERENCES departamento (id_departamento, id_condominio)
-);
-CREATE INDEX idx_aporte_voluntario_cuota ON aporte_voluntario (id_cuota_extraordinaria);
-
--- Vistas con los saldos calculados (para los cargos e ingresos ordinarios dan lo mismo que antes de la fase 10)
 -- Cargo con lo pagado, su saldo y su estado.
 --   en_plan: lo que está en un plan de pagos (lo que pasó al plan menos lo que volvió al cerrarlo; 0 sin plan)
---   Un cargo anulado queda con saldo 0. Para un cargo ordinario sin plan todo da igual que antes.
+--   Un cargo anulado queda con saldo 0.
 CREATE VIEW v_cargo AS
 SELECT c.*,
        COALESCE(a.pagado, 0) AS pagado,
@@ -485,54 +513,3 @@ LEFT JOIN (SELECT id_plan_pago, SUM(pagado) AS pagado, COUNT(*) FILTER (WHERE sa
                   COUNT(*) FILTER (WHERE estado = 'vencido') AS cuotas_vencidas
            FROM v_cargo WHERE tipo = 'cuota_plan_pago' GROUP BY id_plan_pago) d ON d.id_plan_pago = p.id_plan_pago
 LEFT JOIN (SELECT id_plan_pago, SUM(devuelto) AS devuelto FROM plan_pago_cargo GROUP BY id_plan_pago) r ON r.id_plan_pago = p.id_plan_pago;
-
--- Datos iniciales
-INSERT INTO condominio (nombre, direccion)
-VALUES ('Mi Condominio', 'Santa Cruz de la Sierra');   -- cambiar por el real
-
-INSERT INTO tipo_ingreso (nombre, descripcion) VALUES
-    ('Expensas', 'Pago mensual de expensas'),
-    ('Multa', 'Multas por incumplimiento de reglas'),
-    ('Extraordinario', 'Cuotas o aportes extraordinarios'),
-    ('Alquiler de área común', 'Salón de eventos, churrasquera, piscina, cancha'),
-    ('Alquiler de parqueo', 'Parqueo o depósito adicional');
-
-INSERT INTO tipo_departamento (id_condominio, nombre, descripcion, cuota_mensual) VALUES
-    (1, 'Básico', '1 dormitorio', 350.00),
-    (1, 'Clásico', '2 dormitorios', 500.00),
-    (1, 'Suite', '1 suite con baño privado', 700.00),
-    (1, 'Suite doble', '2 suites con baño privado', 950.00);
-
-INSERT INTO tipo_egreso (nombre, descripcion) VALUES
-    ('Servicios', 'Luz, agua e internet de áreas comunes'),
-    ('Sueldos', 'Portero, seguridad, limpieza, jardinería'),
-    ('Mantenimiento', 'Ascensor, piscina, bombas, jardín'),
-    ('Reparaciones', 'Arreglos y daños'),
-    ('Administrativos', 'Papelería, comisiones bancarias y otros');
-
--- Datos de ejemplo para los CRUD de persona, departamento y propietario
-INSERT INTO persona (nombre, telefono, correo) VALUES
-    ('Ana Pérez', '70000001', 'ana.perez@example.com'),
-    ('Luis Gómez', '70000002', 'luis.gomez@example.com'),
-    ('María Rojas', '70000003', 'maria.rojas@example.com');
-
-INSERT INTO departamento (id_condominio, numero, piso, estado, id_tipo_departamento, metros_cuadrados) VALUES
-    (1, 'A-101', 1, 'activo', 1, 55.00),
-    (1, 'A-201', 2, 'activo', 2, 80.50),
-    (1, 'B-301', 3, 'activo', 3, 95.00);
-
-INSERT INTO residente (id_departamento, id_persona, fecha_inicio) VALUES
-    (1, 1, '2025-01-15'),
-    (2, 2, '2024-06-01');   -- B-301 queda sin propietario: así se ven los «Primeros pasos» del panel
-
--- Administrador inicial. Todavía no puede ingresar: después de crear la base ejecute
---   npm run demo      (usuarios de prueba del README, con contraseñas conocidas)
--- o asígnele su propia contraseña con
---   npm run admin -- admin@condominio.com SuContraseña
-INSERT INTO usuario (nombre, correo, password_hash, rol) VALUES
-    ('Administrador', 'admin@condominio.com', 'pendiente-login', 'admin');
-
--- Cargos de ejemplo: expensas de noviembre de cada departamento según la cuota de su tipo
-INSERT INTO cargo (id_departamento, id_responsable, concepto, periodo, monto, vencimiento)
-SELECT d.id_departamento, d.id_propietario, 'Expensas', '2026-11-01', d.cuota_mensual, '2026-11-10'
-FROM v_departamento d;

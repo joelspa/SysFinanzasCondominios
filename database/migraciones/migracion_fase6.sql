@@ -2,7 +2,7 @@
 -- Fase 6: varios condominios. Tipos de departamento por condominio, condominios de cada tesorero
 -- e ingresos del condominio que no vienen de un departamento.
 -- Se ejecuta UNA sola vez sobre una base que ya tiene la fase 5:
---   npm run migrar -- database/migracion_fase6.sql
+--   npm run migrar -- database/migraciones/migracion_fase6.sql
 -- (las instalaciones nuevas no la necesitan: schema.sql ya incluye estos cambios)
 
 SET search_path TO final;

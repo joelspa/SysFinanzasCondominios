@@ -1,7 +1,7 @@
 -- database/migracion_fase1.sql
 -- Fase 1: pagos parciales y adelantados, saldo a favor, responsable de cada cargo y traspasos de propiedad.
 -- Se ejecuta UNA sola vez sobre una base creada con la versión anterior de schema.sql:
---   npm run migrar -- database/migracion_fase1.sql
+--   npm run migrar -- database/migraciones/migracion_fase1.sql
 -- (las instalaciones nuevas no la necesitan: schema.sql ya incluye estos cambios)
 
 SET search_path TO final;

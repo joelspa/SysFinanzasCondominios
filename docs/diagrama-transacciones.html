@@ -1,0 +1,387 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><title>Plan de pagos transaccional</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical diagram to explain in a project defence
+   IDEA a transit route: the approval travels station by station; a red rail below catches any failure
+   PICTURE the approval route BEGIN -> locks -> checks -> 5 writes -> COMMIT, with the ROLLBACK rail and a failure switch
+   COLOUR deep sea #0a2540 ground, sky #8fd3ff for the path, white ink, signal pink #ff5c8a for rollback and waits
+   TYPE Hanken Grotesk 300 large titles + Hanken Grotesk text; JetBrains Mono only for table names and code
+   LAYOUT title left with four figures right; route full width under it; on a phone everything stacks, route vertical */
+:root{color-scheme:dark;--bg:#0a2540;--panel:#0e2f52;--panel2:#123a63;--line:#2a5480;--ink:#fff;--muted:#b4cbe0;--sky:#8fd3ff;--pink:#ff5c8a;--mono:'JetBrains Mono',Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Hanken Grotesk',system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:300;font-size:clamp(32px,4.4vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px}
+h2{font-weight:300;font-size:clamp(26px,3vw,36px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+h3{font-size:17px;margin:0 0 4px;font-weight:600}
+p{margin:0 0 10px}
+.lead{font-size:18px;color:var(--muted);max-width:62ch}
+.muted{color:var(--muted)}
+code,.t{font-family:var(--mono);font-size:13.5px}
+.t{color:var(--sky)}
+.top{display:grid;gap:28px;align-items:end}
+@media(min-width:900px){.top{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
+.cifras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cifras div{background:var(--panel);padding:14px 16px}
+.cifras b{display:block;font-size:34px;font-weight:300;line-height:1.1;color:var(--sky)}
+.cifras span{font-size:14px;color:var(--muted)}
+/* ruta */
+.controles{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:26px 0 16px}
+.btn{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 16px;min-height:44px;cursor:pointer}
+.btn:hover{border-color:var(--sky)}
+.btn:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.btn[aria-pressed=true]{background:var(--sky);color:#06213a;border-color:var(--sky);font-weight:600}
+.btn.falla[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:#2a0612}
+.ruta{display:grid;gap:14px;position:relative}
+@media(min-width:900px){.ruta{grid-template-columns:.7fr 1fr 1fr 2.1fr .9fr;align-items:stretch}.ruta::before{content:"";position:absolute;left:4%;right:6%;top:31px;height:3px;background:var(--sky);opacity:.55}}
+.est{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;transition:opacity .3s,border-color .3s}
+.est .tag{display:inline-block;font-family:var(--mono);font-size:13px;font-weight:600;padding:3px 8px;border-radius:6px;background:var(--panel2);color:var(--sky);margin-bottom:8px}
+.est ul{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:15px}
+.est li{margin:2px 0}
+.est.activa{border-color:var(--sky)}
+.est.apagada{opacity:.38}
+.fila{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line);font-size:15px;transition:opacity .25s}
+.fila:first-of-type{border-top:0}
+.fila .op{font-family:var(--mono);font-size:13px;color:var(--muted);white-space:nowrap}
+.fila .que{grid-column:1/-1;color:var(--muted);font-size:14px}
+.fila .marca{font-size:13px;white-space:nowrap;color:var(--sky)}
+.fila.hecha .marca::before{content:"guardado"}
+.fila.rota{color:var(--pink)}
+.fila.rota .t,.fila.rota .marca{color:var(--pink)}
+.fila.rota .marca::before{content:"falla aquí"}
+.fila.deshecha .t,.fila.deshecha .que{text-decoration:line-through;text-decoration-color:var(--pink)}
+.fila.deshecha .marca{color:var(--pink)}
+.fila.deshecha .marca::before{content:"deshecho"}
+.fin{display:flex;flex-direction:column;justify-content:center;text-align:center}
+.fin b{font-family:var(--mono);font-size:22px;letter-spacing:.02em}
+.fin.ok{background:var(--sky);color:#06213a;border-color:var(--sky)}
+.fin.mal{background:var(--pink);color:#2a0612;border-color:var(--pink)}
+.riel{margin-top:14px;border:2px dashed var(--pink);border-radius:12px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;transition:background .3s}
+.riel b{font-family:var(--mono);color:var(--pink)}
+.riel.encendido{background:rgba(255,92,138,.14)}
+.resultado{margin-top:12px;font-size:16px;min-height:3em}
+.resultado b{color:var(--sky)}
+.resultado.mal b{color:var(--pink)}
+/* carriles */
+.carriles{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px}
+.carril{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center;margin:10px 0}
+.carril>span{font-size:15px}
+.pista{position:relative;height:42px;border-bottom:1px solid var(--line)}
+.seg{position:absolute;top:4px;height:32px;border-radius:6px;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg.w{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+.seg.lock{background:var(--sky);color:#06213a}
+.seg.wait{border:2px dashed var(--pink);color:var(--pink);background:transparent}
+.seg.c{background:#fff;color:#06213a}
+.seg.r{background:var(--pink);color:#2a0612}
+.corte{position:absolute;top:-6px;bottom:-22px;border-left:2px dotted var(--sky)}
+.corte span{position:absolute;top:100%;left:6px;font-size:13px;color:var(--sky);white-space:nowrap}
+.pasos{margin:22px 0 0;padding-left:20px;color:var(--muted);font-size:15px}
+.pasos b{color:var(--ink);font-weight:600}
+.lista-movil{display:none}
+@media(max-width:760px){.carril{display:none}.lista-movil{display:block}.corte{display:none}}
+.lista-movil ol{margin:6px 0 14px;padding-left:20px}
+.lista-movil li{font-size:15px;margin:3px 0}
+.lista-movil .esp{color:var(--pink)}
+/* ACID */
+.acid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));margin-top:18px}
+.acid article{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.acid .letra{font-size:44px;font-weight:300;line-height:1;color:var(--sky)}
+.acid h3{margin-top:6px}
+.acid p{font-size:15px;color:var(--muted)}
+.acid .prueba{font-size:14px;color:var(--ink);border-top:1px solid var(--line);padding-top:8px;margin:8px 0 0}
+/* tablas */
+.scroll{overflow-x:auto;margin-top:16px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:14px;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600;white-space:nowrap}
+.okk{color:var(--sky);font-weight:600;white-space:nowrap}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:400}td:first-child{white-space:normal}}
+.dos{display:grid;gap:24px;margin-top:18px}
+@media(min-width:900px){.dos{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+pre{margin:0;background:#061a2e;border:1px solid var(--line);border-radius:12px;padding:16px;font:13.5px/1.6 var(--mono);color:#dbe9f6;overflow-x:auto}
+pre .c{color:#7fa3c4}
+pre .k{color:var(--sky)}
+pre .e{color:var(--pink)}
+.donde{list-style:none;margin:0;padding:0}
+.donde li{padding:10px 0;border-bottom:1px solid var(--line);font-size:15px;color:var(--muted)}
+.donde li code{display:block;color:var(--ink);margin-bottom:2px;overflow-wrap:anywhere}
+.pie{font-size:14px;color:var(--muted);border-top:1px solid var(--line);padding-top:14px;margin-top:26px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<section class="band">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Un plan de pagos se aprueba entero o no se aprueba</h1>
+        <p class="lead">Aprobar un plan cambia cinco tablas dentro de una sola transacción de PostgreSQL. Si un paso falla, se deshacen todos. Si dos personas actúan a la vez sobre el mismo departamento, una espera a que la otra termine.</p>
+      </div>
+      <div class="cifras" aria-label="Resumen">
+        <div><b>1</b><span>transacción por aprobación</span></div>
+        <div><b>5</b><span>tablas que cambian juntas</span></div>
+        <div><b>3</b><span>bloqueos de fila, siempre en el mismo orden</span></div>
+        <div><b>5 de 5</b><span>pruebas de falla y concurrencia superadas</span></div>
+      </div>
+    </div>
+
+    <div class="controles" role="group" aria-label="Escenario">
+      <button class="btn" id="modo-ok" aria-pressed="true">Todo sale bien</button>
+      <button class="btn falla" id="modo-falla" aria-pressed="false">Simular una falla en la cuota 3</button>
+      <span class="muted" style="font-size:14px">Ejemplo real de la prueba: deuda vencida de Bs 1.650 en 6 cuotas de Bs 275</span>
+    </div>
+
+    <div class="ruta" id="ruta">
+      <div class="est" data-paso="0">
+        <span class="tag">BEGIN</span>
+        <h3>Empieza</h3>
+        <ul><li>Se abre la transacción con una sola conexión: <code>t</code></li></ul>
+      </div>
+      <div class="est" data-paso="1">
+        <span class="tag">FOR UPDATE</span>
+        <h3>Bloquea</h3>
+        <ul><li>la solicitud</li><li>el departamento</li><li>sus propietarios</li></ul>
+      </div>
+      <div class="est" data-paso="2">
+        <span class="tag">SELECT</span>
+        <h3>Verifica</h3>
+        <ul><li>la solicitud sigue pendiente</li><li>no hay otro plan activo</li><li>hay deuda vencida</li></ul>
+      </div>
+      <div class="est" data-paso="3">
+        <span class="tag">INSERT · UPDATE</span>
+        <h3>Escribe</h3>
+        <div class="fila" data-f="0"><span class="t">solicitud_plan_pago</span><span class="op">UPDATE</span><span class="marca"></span><span class="que">pasa de pendiente a aprobada</span></div>
+        <div class="fila" data-f="1"><span class="t">plan_pago</span><span class="op">INSERT ×1</span><span class="marca"></span><span class="que">el plan: deuda, cuota y cantidad de cuotas</span></div>
+        <div class="fila" data-f="2"><span class="t">plan_pago_cargo</span><span class="op">INSERT ×2</span><span class="marca"></span><span class="que">cada cargo vencido pasa al plan</span></div>
+        <div class="fila" data-f="3"><span class="t">cargo</span><span class="op">INSERT ×6</span><span class="marca"></span><span class="que" id="que-cuotas">las cuotas del plan, una por mes</span></div>
+        <div class="fila" data-f="4"><span class="t">ingreso_cargo</span><span class="op">INSERT</span><span class="marca"></span><span class="que">el saldo a favor, si tiene, cubre las cuotas</span></div>
+      </div>
+      <div class="est fin" data-paso="4" id="fin"><b id="fin-txt">COMMIT</b><span id="fin-sub">todo queda guardado a la vez</span></div>
+    </div>
+    <div class="riel" id="riel"><b>ROLLBACK</b><span>Si cualquier paso lanza un error, PostgreSQL deshace todo lo hecho en la transacción y la base queda exactamente como estaba.</span></div>
+    <p class="resultado" id="resultado" aria-live="polite"></p>
+  </div>
+</section>
+
+<section class="band" style="background:#08203a">
+  <div class="wrap">
+    <h2>Dos operaciones a la vez no se pisan: la segunda espera</h2>
+    <p class="lead">Cada transacción bloquea las filas que va a cambiar. Otra transacción que quiera las mismas filas queda en espera hasta el COMMIT de la primera, y después trabaja con los datos ya actualizados.</p>
+    <div class="controles" role="group" aria-label="Situación">
+      <button class="btn" data-esc="doble" aria-pressed="true">Dos administradores aprueban la misma solicitud</button>
+      <button class="btn" data-esc="pago" aria-pressed="false">Llega un pago durante la aprobación</button>
+    </div>
+    <div class="carriles" id="carriles"></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Cumple las cuatro propiedades ACID</h2>
+    <p class="lead">Cada propiedad se apoya en algo concreto del código o de la base, y una prueba la comprueba.</p>
+    <div class="acid">
+      <article><div class="letra">A</div><h3>Atomicidad: todo o nada</h3>
+        <p><code>objDao.transaccion()</code> usa <code>db.tx</code> de pg-promise: envía BEGIN, ejecuta cada consulta con la conexión <code>t</code> y termina con COMMIT. Si algo lanza un error, envía ROLLBACK.</p>
+        <p class="prueba">Prueba 1: con una falla en la cuota 3, no quedó ni la solicitud aprobada ni el plan ni las cuotas 1 y 2.</p></article>
+      <article><div class="letra">C</div><h3>Consistencia: reglas que nunca se rompen</h3>
+        <p>La base las exige con restricciones: una sola solicitud pendiente por departamento (índice único), un plan por solicitud (<code>UNIQUE</code>), de 1 a 60 cuotas, la cuota no supera la deuda y lo devuelto no supera lo que pasó al plan (<code>CHECK</code>). Los saldos se calculan en vistas, no se guardan.</p>
+        <p class="prueba">Siete reglas de integridad en cero antes y después de todas las pruebas.</p></article>
+      <article><div class="letra">I</div><h3>Aislamiento: nadie ve ni toca algo a medias</h3>
+        <p><code>FOR UPDATE</code> y <code>FOR NO KEY UPDATE</code> bloquean la solicitud, el departamento y sus propietarios hasta el final. Todas las operaciones bloquean en el mismo orden, así no se esperan en círculo (interbloqueo).</p>
+        <p class="prueba">Pruebas 2, 3 y 4: doble aprobación, pago simultáneo y aprobar contra rechazar.</p></article>
+      <article><div class="letra">D</div><h3>Durabilidad: lo confirmado no se pierde</h3>
+        <p>PostgreSQL escribe el COMMIT en su registro de transacciones (WAL) antes de responder. Si después se corta la luz, el plan aprobado sigue ahí al reiniciar.</p>
+        <p class="prueba">La da el motor de base de datos; el sistema solo responde «aprobado» después del COMMIT.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="background:#08203a">
+  <div class="wrap">
+    <h2>Cada acción del plan de pagos está protegida</h2>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Acción</th><th>Quién</th><th>Cómo se protege</th></tr></thead>
+        <tbody>
+          <tr><td data-l="Acción">Solicitar</td><td data-l="Quién">Administrador o tesorero</td><td data-l="Protección">Transacción: bloquea el departamento, verifica que pueda pedir un plan e inserta la solicitud.</td></tr>
+          <tr><td data-l="Acción">Vista previa</td><td data-l="Quién">Administrador</td><td data-l="Protección">Transacción que solo lee: todos los datos son del mismo instante. No guarda nada.</td></tr>
+          <tr><td data-l="Acción">Aprobar</td><td data-l="Quién">Administrador</td><td data-l="Protección">Transacción de arriba: 3 bloqueos, verifica y escribe 5 tablas.</td></tr>
+          <tr><td data-l="Acción">Rechazar</td><td data-l="Quién">Administrador</td><td data-l="Protección">Una sola sentencia <code>UPDATE … WHERE estado = 'pendiente'</code>, que PostgreSQL ya hace atómica. Si otro la aprobó antes, no cambia nada y avisa.</td></tr>
+          <tr><td data-l="Acción">Cerrar un plan</td><td data-l="Quién">Administrador</td><td data-l="Protección">Transacción: bloquea el plan y el departamento, anula las cuotas sin pagar, devuelve esa deuda a los cargos originales y aplica el saldo a favor.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Probado sobre una base de prueba</h2>
+    <p class="lead">Las pruebas usan los mismos modelos que la aplicación, con un año de datos generados. Las cifras son de la ejecución del 4 de diciembre de 2026.</p>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Prueba</th><th>Qué se hizo</th><th>Resultado</th></tr></thead>
+        <tbody>
+          <tr><td data-l="Prueba">1. Falla a mitad</td><td data-l="Qué">Un disparador provoca un error al guardar la cuota 3 del plan.</td><td data-l="Resultado"><span class="okk">ROLLBACK</span> La base quedó igual: 2 planes, 352 cargos, solicitud pendiente. Sin la falla se guardó el plan N.º 4 con 6 cuotas (el N.º 3 lo gastó el intento fallido: las secuencias no vuelven atrás).</td></tr>
+          <tr><td data-l="Prueba">2. Doble aprobación</td><td data-l="Qué">Dos aprobaciones de la misma solicitud lanzadas a la vez.</td><td data-l="Resultado"><span class="okk">1 plan</span> Una gana; la otra recibe «La solicitud ya fue aprobada».</td></tr>
+          <tr><td data-l="Prueba">3. Pago simultáneo</td><td data-l="Qué">Un pago llega mientras el departamento está bloqueado; luego aprobación y pago a la vez.</td><td data-l="Resultado"><span class="okk">Esperó 1,3 s</span> Los dos terminan y los saldos cuadran: el pago de Bs 100 se aplicó entero.</td></tr>
+          <tr><td data-l="Prueba">4. Aprobar contra rechazar</td><td data-l="Qué">Aprobar y rechazar la misma solicitud al mismo tiempo.</td><td data-l="Resultado"><span class="okk">Una sola</span> Quedó rechazada y sin plan: nunca las dos.</td></tr>
+          <tr><td data-l="Prueba">5. Regla no cumplida</td><td data-l="Qué">Anular un plan que ya tiene cuotas pagadas.</td><td data-l="Resultado"><span class="okk">Sin cambios</span> Se rechaza con su motivo y la base queda igual que antes.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="background:#08203a">
+  <div class="wrap">
+    <h2>Así se ve en el código</h2>
+    <div class="dos">
+      <pre><span class="c">// models/planPagoModel.js (resumido)</span>
+Aprobar(idCondominio, data) {
+  return objDao.<span class="k">transaccion</span>(async function (t) {   <span class="c">// BEGIN</span>
+    <span class="c">// 1. Bloquear: nadie más cambia estas filas</span>
+    SELECT … FROM solicitud_plan_pago … <span class="k">FOR UPDATE</span>
+    SELECT … FROM departamento … <span class="k">FOR NO KEY UPDATE</span>
+    SELECT … FROM residente … <span class="k">FOR UPDATE</span>
+
+    <span class="c">// 2. Verificar con los datos ya bloqueados</span>
+    let plan = await calcularPlan(t, …);  <span class="c">// si no cumple:</span> <span class="e">throw</span>
+
+    <span class="c">// 3. Escribir</span>
+    UPDATE solicitud_plan_pago SET estado = 'aprobada'
+    INSERT INTO plan_pago …
+    INSERT INTO plan_pago_cargo …   <span class="c">// cada cargo vencido</span>
+    INSERT INTO cargo …             <span class="c">// cada cuota del plan</span>
+    await aplicar(t, idDepartamento);  <span class="c">// saldo a favor</span>
+  });  <span class="c">// COMMIT, o</span> <span class="e">ROLLBACK</span> <span class="c">si hubo un throw</span>
+}</pre>
+      <div>
+        <h3>La clave: todas las consultas usan <code>t</code></h3>
+        <p class="muted">Dentro de la transacción, cada consulta se hace con <code>t</code>, la conexión de esa transacción. Una consulta hecha con <code>db</code> quedaría fuera y no se desharía con el ROLLBACK.</p>
+        <ul class="donde">
+          <li><code>models/dao.js</code>transaccion(): envuelve db.tx (BEGIN, COMMIT, ROLLBACK)</li>
+          <li><code>models/planPagoModel.js</code>Solicitar, VistaPrevia, Aprobar, Rechazar y Cerrar</li>
+          <li><code>services/planPago.js</code>cómo se arman las cuotas y cómo se cierra un plan</li>
+          <li><code>services/aplicarPagos.js</code>aplica los pagos a la deuda más antigua; bloquea el mismo departamento</li>
+          <li><code>database/schema.sql</code>restricciones CHECK, UNIQUE, claves foráneas y vistas de saldos</li>
+        </ul>
+      </div>
+    </div>
+    <p class="pie">SysFinanzasCondominios · Desarrollo Web II · Node.js, Express, pg-promise y PostgreSQL</p>
+  </div>
+</section>
+
+<script>
+{
+  const reducir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const estaciones = [...document.querySelectorAll('#ruta .est')];
+  const filas = [...document.querySelectorAll('#ruta .fila')];
+  const fin = document.getElementById('fin');
+  const riel = document.getElementById('riel');
+  const resultado = document.getElementById('resultado');
+  const queCuotas = document.getElementById('que-cuotas');
+  let turno = 0;
+
+  // Pasos de la animación: [estación, fila] que se encienden en orden
+  const pasos = [[0], [1], [2], [3, 0], [3, 1], [3, 2], [3, 3], [3, 4], [4]];
+  const FALLA = 6;   // la fila de las cuotas (cargo)
+
+  function limpiar() {
+    estaciones.forEach((e) => e.classList.remove('activa', 'apagada'));
+    filas.forEach((f) => f.classList.remove('hecha', 'rota', 'deshecha'));
+    fin.classList.remove('ok', 'mal');
+    riel.classList.remove('encendido');
+    resultado.classList.remove('mal');
+    resultado.textContent = '';
+    queCuotas.textContent = 'las cuotas del plan, una por mes';
+  }
+
+  function correr(conFalla) {
+    let mio = ++turno;
+    limpiar();
+    document.getElementById('modo-ok').setAttribute('aria-pressed', String(!conFalla));
+    document.getElementById('modo-falla').setAttribute('aria-pressed', String(conFalla));
+    let hasta = conFalla ? FALLA : pasos.length - 1;
+    let i = 0;
+    const siguiente = () => {
+      if (mio !== turno) return;
+      let [e, f] = pasos[i];
+      estaciones[e].classList.add('activa');
+      if (f !== undefined) filas[f].classList.add(conFalla && i === FALLA ? 'rota' : 'hecha');
+      if (i === hasta) return terminar(conFalla);
+      i++;
+      reducir ? siguiente() : setTimeout(siguiente, 380);
+    };
+    siguiente();
+  }
+
+  function terminar(conFalla) {
+    if (conFalla) {
+      queCuotas.textContent = 'las cuotas 1 y 2 se guardaron; la 3 lanza un error';
+      setTimeout(() => {
+        filas.forEach((f) => { if (f.classList.contains('hecha')) { f.classList.remove('hecha'); f.classList.add('deshecha'); } });
+        document.getElementById('fin-txt').textContent = 'ROLLBACK';
+        document.getElementById('fin-sub').textContent = 'no se guarda nada';
+        fin.classList.add('mal', 'activa');
+        riel.classList.add('encendido');
+        resultado.classList.add('mal');
+        resultado.innerHTML = '<b>La base quedó igual que antes:</b> la solicitud sigue pendiente, no hay plan nuevo y las cuotas 1 y 2 desaparecieron. El administrador ve el error y puede volver a intentarlo.';
+      }, reducir ? 0 : 450);
+    } else {
+      document.getElementById('fin-txt').textContent = 'COMMIT';
+      document.getElementById('fin-sub').textContent = 'todo queda guardado a la vez';
+      fin.classList.add('ok');
+      resultado.innerHTML = '<b>Plan aprobado:</b> 1 plan, 2 cargos vencidos pasan al plan y 6 cuotas de Bs 275. La deuda del departamento sigue siendo Bs 1.650: solo se ordenó en cuotas.';
+    }
+  }
+
+  document.getElementById('modo-ok').addEventListener('click', () => correr(false));
+  document.getElementById('modo-falla').addEventListener('click', () => correr(true));
+  correr(false);
+
+  // Carriles de concurrencia: [desde %, hasta %, texto, tipo]
+  const escenarios = {
+    doble: {
+      corte: 60, textoCorte: 'A confirma (COMMIT)',
+      carriles: [
+        ['Administrador A', [[0, 10, 'BEGIN', 'w'], [10, 24, 'bloquea', 'lock'], [24, 60, 'verifica y escribe', 'w'], [60, 70, 'COMMIT', 'c']]],
+        ['Administrador B', [[4, 14, 'BEGIN', 'w'], [14, 60, 'espera el bloqueo', 'wait'], [60, 76, 'lee', 'w'], [76, 90, 'ROLLBACK', 'r']]]
+      ],
+      pasos: ['<b>A</b> bloquea la solicitud y empieza a escribir el plan.',
+        '<b>B</b> pide la misma solicitud y queda esperando: no puede leerla a medias.',
+        'Cuando <b>A</b> confirma, <b>B</b> la lee: ya está aprobada. B se deshace con el aviso «La solicitud ya fue aprobada». Resultado: un solo plan.']
+    },
+    pago: {
+      corte: 60, textoCorte: 'la aprobación confirma (COMMIT)',
+      carriles: [
+        ['Aprobación', [[0, 10, 'BEGIN', 'w'], [10, 26, 'bloquea', 'lock'], [26, 60, 'plan y cuotas', 'w'], [60, 70, 'COMMIT', 'c']]],
+        ['Pago del tesorero', [[6, 16, 'BEGIN', 'w'], [16, 30, 'recibo', 'w'], [30, 60, 'espera al departamento', 'wait'], [60, 80, 'aplica', 'w'], [80, 90, 'COMMIT', 'c']]]
+      ],
+      pasos: ['La <b>aprobación</b> bloquea el departamento y pasa su deuda vencida al plan.',
+        'El <b>pago</b> guarda su recibo, pero para aplicarlo a la deuda necesita el departamento: espera.',
+        'Después del COMMIT, el pago se aplica sobre los saldos nuevos, a la deuda más antigua. Nadie cubre dos veces la misma deuda. En la prueba esperó 1,3 s.']
+    }
+  };
+
+  const caja = document.getElementById('carriles');
+  function dibujarEscenario(clave) {
+    let esc = escenarios[clave];
+    document.querySelectorAll('[data-esc]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.esc === clave)));
+    let carriles = esc.carriles.map(([nombre, segs], n) => '<div class="carril"><span>' + nombre + '</span><div class="pista">'
+      + segs.map(([a, b, t, k]) => '<div class="seg ' + k + '" style="left:' + a + '%;width:' + (b - a) + '%" title="' + t + '">' + t + '</div>').join('')
+      + (n === 0 ? '<div class="corte" style="left:' + esc.corte + '%"></div>' : '')
+      + (n === esc.carriles.length - 1 ? '<div class="corte" style="left:' + esc.corte + '%"><span>' + esc.textoCorte + '</span></div>' : '')
+      + '</div></div>').join('');
+    let movil = '<div class="lista-movil">' + esc.carriles.map(([nombre, segs]) => '<b>' + nombre + '</b><ol>'
+      + segs.map(([a, b, t, k]) => '<li' + (k === 'wait' ? ' class="esp"' : '') + '>' + t + '</li>').join('') + '</ol>').join('') + '</div>';
+    caja.innerHTML = carriles + movil + '<ol class="pasos">' + esc.pasos.map((p) => '<li>' + p + '</li>').join('') + '</ol>';
+  }
+  document.querySelectorAll('[data-esc]').forEach((b) => b.addEventListener('click', () => dibujarEscenario(b.dataset.esc)));
+  dibujarEscenario('doble');
+}
+</script>
+</body></html>

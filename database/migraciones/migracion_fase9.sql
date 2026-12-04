@@ -3,7 +3,7 @@
 -- se le asignan únicamente sus propietarios (con su historial). Quien paga puede ser cualquier persona
 -- («Recibí de» del recibo), así que los cobros no cambian.
 -- Se ejecuta UNA sola vez sobre una base que ya tiene la fase 8:
---   npm run migrar -- database/migracion_fase9.sql
+--   npm run migrar -- database/migraciones/migracion_fase9.sql
 -- (las instalaciones nuevas no la necesitan: schema.sql ya incluye estos cambios)
 -- ATENCIÓN: quita los inquilinos y familiares asignados a los departamentos (las personas se conservan).
 

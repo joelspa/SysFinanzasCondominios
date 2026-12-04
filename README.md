@@ -29,7 +29,9 @@ Requisitos: **Node.js 22.9 o superior** y **PostgreSQL**.
    ```
    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
-3. Crear las tablas: ejecutar `database/schema.sql` en la base de datos (por ejemplo, en el Query Tool de pgAdmin). Crea todo en el esquema `final`, con datos de ejemplo.
+3. Crear la base: ejecutar en la base de datos (por ejemplo, en el Query Tool de pgAdmin), en este orden:
+   1. `database/schema.sql`: la estructura (tablas, índices y vistas), todo en el esquema `final`.
+   2. `database/datos_iniciales.sql`: catálogos, un condominio de ejemplo y el administrador inicial.
 4. Crear los usuarios de prueba:
    ```
    npm run demo
@@ -44,18 +46,18 @@ Requisitos: **Node.js 22.9 o superior** y **PostgreSQL**.
    ```
    y abrir <http://localhost:3000>.
 
-> **¿Ya tenía una base de una versión anterior?** No ejecute `schema.sql`: aplique en orden las migraciones que le falten, por ejemplo `npm run migrar -- database/migracion_fase5.sql`, hasta la fase 13.
+> **¿Ya tenía una base de una versión anterior?** No ejecute `schema.sql`: aplique en orden las migraciones que le falten, por ejemplo `npm run migrar -- database/migraciones/migracion_fase5.sql`, hasta la fase 13. Cada migración corre en una sola transacción: si algo falla, no se aplica ningún cambio.
 
 ---
 
 ## Datos de ejemplo
 
-Al crear la base con `schema.sql` el sistema ya trae:
+Al crear la base con `schema.sql` y `datos_iniciales.sql` el sistema ya trae:
 
 - El condominio **Mi Condominio** con 4 tipos de departamento: Básico (Bs 350 al mes), Clásico (Bs 500), Suite (Bs 700) y Suite doble (Bs 950).
 - 3 departamentos:
   - **A-101**: propietaria Ana Pérez.
-  - **A-201**: propietario Luis Gómez, con María Rojas como inquilina.
+  - **A-201**: propietario Luis Gómez.
   - **B-301**: sin propietario.
 - La expensa de noviembre de 2026 de cada departamento, todavía sin pagar.
 - Tipos de ingreso (Expensas, Multa, Alquiler de área común…) y de gasto (Servicios, Sueldos, Mantenimiento…).
@@ -75,12 +77,13 @@ Todos tienen expensas mensuales, pagos en efectivo, transferencia y QR, gastos f
 
 ## Diagramas
 
-En la carpeta [docs](docs) están los dos diagramas, como archivo de draw.io (se abre y edita con draw.io o con su extensión de VS Code) y como imagen:
+En la carpeta [docs](docs) están los diagramas. Los dos primeros, como archivo de draw.io (se abre y edita con draw.io o con su extensión de VS Code) y como imagen:
 
 | Diagrama | Qué muestra |
 |---|---|
 | [Flujo de uso](docs/flujo-de-uso.png) ([.drawio](docs/flujo-de-uso.drawio)) | Cómo se usa el sistema, paso a paso y sin términos técnicos |
 | [Diagrama entidad-relación](docs/diagrama-er.png) ([.drawio](docs/diagrama-er.drawio)) | Las tablas de la base de datos, sus columnas y cómo se relacionan |
+| [Transacciones del plan de pagos](docs/diagrama-transacciones.png) ([página interactiva](docs/diagrama-transacciones.html)) | Por qué aprobar un plan es transaccional: todo o nada (COMMIT o ROLLBACK), bloqueos cuando dos personas actúan a la vez, ACID y las pruebas que lo demuestran |
 
 ![Flujo de uso del sistema](docs/flujo-de-uso.png)
 
@@ -233,7 +236,7 @@ models/        consultas SQL
 services/      reglas del negocio (aplicar pagos, expensas, caja, numeración)
 middlewares/   inicio de sesión y permisos
 views/         aplicación React: pages (pantallas), components, secciones
-database/      schema.sql (base completa) y migraciones
+database/      schema.sql (estructura), datos_iniciales.sql y migraciones/ (solo para bases antiguas)
 scripts/       compilación, migraciones y usuarios
 ```
 

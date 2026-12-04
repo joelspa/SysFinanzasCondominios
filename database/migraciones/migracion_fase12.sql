@@ -5,7 +5,7 @@
 -- la paga en cuotas, sumando cada mes una cuota fija del plan a su expensa (ej. Bs 200 + Bs 100 = Bs 300).
 -- Se ejecuta UNA sola vez sobre una base que ya tiene la fase 11. Dos formas (las dos son atómicas:
 -- si algo falla no queda ningún cambio a medias):
---   npm run migrar -- database/migracion_fase12.sql
+--   npm run migrar -- database/migraciones/migracion_fase12.sql
 --   DBeaver: abrir este archivo y ejecutarlo como script (Alt+X)
 -- (las instalaciones nuevas no la necesitan: schema.sql ya incluye estos cambios)
 --
