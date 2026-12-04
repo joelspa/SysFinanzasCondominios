@@ -1,7 +1,7 @@
 -- database/migracion_fase3.sql
 -- Fase 3: datos del condominio para los comprobantes y día de vencimiento de las expensas.
 -- Se ejecuta UNA sola vez sobre una base que ya tiene la fase 2:
---   npm run migrar -- database/migracion_fase3.sql
+--   npm run migrar -- database/migraciones/migracion_fase3.sql
 -- (las instalaciones nuevas no la necesitan: schema.sql ya incluye estos cambios)
 
 SET search_path TO final;

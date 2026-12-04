@@ -1,8 +1,8 @@
--- database/migracion_fase14.sql
+-- database/migraciones/migracion_fase14.sql
 -- Fase 14: cierre de mes.
 -- Se ejecuta UNA sola vez sobre una base que ya tiene la fase 13. Dos formas (las dos son atómicas:
 -- si algo falla no queda ningún cambio a medias):
---   npm run migrar -- database/migracion_fase14.sql
+--   npm run migrar -- database/migraciones/migracion_fase14.sql
 --   DBeaver: abrir este archivo y ejecutarlo como script (Alt+X)
 -- (las instalaciones nuevas no la necesitan: schema.sql ya incluye estos cambios)
 --

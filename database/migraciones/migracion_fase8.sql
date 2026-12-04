@@ -1,7 +1,7 @@
 -- database/migracion_fase8.sql
 -- Fase 8: caja y banco. Movimientos de dinero entre la caja (efectivo) y el banco.
 -- Se ejecuta UNA sola vez sobre una base que ya tiene la fase 7:
---   npm run migrar -- database/migracion_fase8.sql
+--   npm run migrar -- database/migraciones/migracion_fase8.sql
 -- (las instalaciones nuevas no la necesitan: schema.sql ya incluye estos cambios)
 
 SET search_path TO final;

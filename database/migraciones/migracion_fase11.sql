@@ -3,7 +3,7 @@
 -- Ana@x.com y ana@x.com son el mismo correo y no pueden ser de dos usuarios.
 -- Se ejecuta UNA sola vez sobre una base que ya tiene la fase 10. Dos formas (las dos son atómicas:
 -- si algo falla no queda ningún cambio a medias):
---   npm run migrar -- database/migracion_fase11.sql
+--   npm run migrar -- database/migraciones/migracion_fase11.sql
 --   DBeaver: abrir este archivo y ejecutarlo como script (Alt+X)
 -- (las instalaciones nuevas no la necesitan: schema.sql ya incluye estos cambios)
 --

@@ -1,7 +1,7 @@
 -- database/migracion_fase2.sql
 -- Fase 2: gastos (egresos) con proveedor, documento de respaldo y anulación con motivo.
 -- Se ejecuta UNA sola vez sobre una base que ya tiene la fase 1:
---   npm run migrar -- database/migracion_fase2.sql
+--   npm run migrar -- database/migraciones/migracion_fase2.sql
 -- (las instalaciones nuevas no la necesitan: schema.sql ya incluye estos cambios)
 
 SET search_path TO final;

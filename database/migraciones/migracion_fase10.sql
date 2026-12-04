@@ -2,7 +2,7 @@
 -- Fase 10: cuota extraordinaria, aportes voluntarios, préstamo de la comunidad y saldo a favor por devolución.
 -- Se ejecuta UNA sola vez sobre una base que ya tiene la fase 9. Dos formas (las dos son atómicas:
 -- si algo falla no queda ningún cambio a medias):
---   npm run migrar -- database/migracion_fase10.sql
+--   npm run migrar -- database/migraciones/migracion_fase10.sql
 --   DBeaver: abrir este archivo y ejecutarlo como script (Alt+X)
 -- (las instalaciones nuevas no la necesitan: schema.sql ya incluye estos cambios)
 --

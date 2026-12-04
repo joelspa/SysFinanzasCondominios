@@ -323,8 +323,9 @@ async function cargarMovimientos(datos, condominio, ids) {
             vendido.propietario = condominio.comprador.nombre;
             vendido.documento = condominio.comprador.documento;
         });
-        // 2B dejó de pagar hace 3 meses y pidió un plan: la solicitud espera al administrador
-        agregar(fecha(hace(0), 20), 7, (d) => planPagoModel.Solicitar(C, { id_departamento: porNumero('2B').id,
+        // 2B dejó de pagar hace 3 meses y pidió un plan: la solicitud espera al administrador. Es del 20 de este
+        // mes o de hoy si todavía no llegó el 20 (así siempre hay una solicitud pendiente para probar)
+        agregar(fecha(hace(0), Math.min(20, Number(HOY.slice(8, 10)))), 7, (d) => planPagoModel.Solicitar(C, { id_departamento: porNumero('2B').id,
             motivo: 'Le redujeron el sueldo y pide pagar lo atrasado en cuotas', fecha_solicitud: d, id_usuario: usuario }));
     }
     return ejecutar();
@@ -385,13 +386,13 @@ function agregarCuotaCerrada(agregar, condominio, ids, pagar) {
     });
 }
 
-// Busca los tipos de ingreso y de gasto por nombre (los que trae schema.sql)
+// Busca los tipos de ingreso y de gasto por nombre (los que trae database/datos_iniciales.sql)
 async function tiposPorNombre(tabla, columnaId, necesarios) {
     let filas = await db.any('SELECT ' + columnaId + ' AS id, nombre FROM ' + tabla);
     let tipos = Object.fromEntries(filas.map((x) => [x.nombre, x.id]));
     let faltan = necesarios.filter((nombre) => !tipos[nombre]);
     if (faltan.length > 0) {
-        throw new Error('Faltan los tipos ' + faltan.join(', ') + ' en ' + tabla + ' (los crea schema.sql)');
+        throw new Error('Faltan los tipos ' + faltan.join(', ') + ' en ' + tabla + ' (los crea database/datos_iniciales.sql)');
     }
     return tipos;
 }
@@ -399,7 +400,7 @@ async function tiposPorNombre(tabla, columnaId, necesarios) {
 async function cargar() {
     let existe = await db.oneOrNone("SELECT 1 FROM condominio WHERE nombre = 'Torres del Sol'");
     if (existe) {
-        throw new Error('Los datos de prueba ya se cargaron. Para volver a cargarlos, recree la base con schema.sql');
+        throw new Error('Los datos de prueba ya se cargaron. Para volver a cargarlos, recree la base con schema.sql y datos_iniciales.sql');
     }
     let admin = await db.oneOrNone("SELECT id_usuario FROM usuario WHERE rol = 'admin' ORDER BY id_usuario LIMIT 1");
     if (!admin) {

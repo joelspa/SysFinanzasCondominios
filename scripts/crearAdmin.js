@@ -1,5 +1,5 @@
 // Crea un administrador o, si el correo ya existe, le cambia la contraseña y lo deja como administrador activo.
-// Sirve para dar la primera contraseña (el usuario inicial de schema.sql no tiene) o para recuperar el acceso.
+// Sirve para dar la primera contraseña (el usuario inicial de database/datos_iniciales.sql no tiene) o para recuperar el acceso.
 // Uso: npm run admin -- correo@ejemplo.com SuContraseña
 const fs = require('fs');
 const path = require('path');

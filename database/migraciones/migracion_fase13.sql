@@ -2,7 +2,7 @@
 -- Fase 13: cierre de un plan de pagos (anulado o incumplido), integridad entre condominios, controles e índices.
 -- Se ejecuta UNA sola vez sobre una base que ya tiene la fase 12. Dos formas (las dos son atómicas:
 -- si algo falla no queda ningún cambio a medias):
---   npm run migrar -- database/migracion_fase13.sql
+--   npm run migrar -- database/migraciones/migracion_fase13.sql
 --   DBeaver: abrir este archivo y ejecutarlo como script (Alt+X)
 -- (las instalaciones nuevas no la necesitan: schema.sql ya incluye estos cambios)
 --

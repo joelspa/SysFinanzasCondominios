@@ -2,7 +2,7 @@
 -- Fase 5: inicio de sesión. Tabla de sesiones, usuario que registra cada traspaso y deuda pendiente
 -- a nombre del propietario actual.
 -- Se ejecuta UNA sola vez sobre una base que ya tiene la fase 4:
---   npm run migrar -- database/migracion_fase5.sql
+--   npm run migrar -- database/migraciones/migracion_fase5.sql
 -- (las instalaciones nuevas no la necesitan: schema.sql ya incluye estos cambios)
 -- Después asigne una contraseña al administrador:
 --   npm run admin -- admin@condominio.com SuContraseña

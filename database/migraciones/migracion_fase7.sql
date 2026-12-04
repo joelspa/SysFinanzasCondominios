@@ -2,7 +2,7 @@
 -- Fase 7: recibos fijos. Número correlativo por condominio en pagos y gastos, quién pagó,
 -- referencia bancaria, quién y cuándo registró y anuló, y CI/NIT de las personas.
 -- Se ejecuta UNA sola vez sobre una base que ya tiene la fase 6:
---   npm run migrar -- database/migracion_fase7.sql
+--   npm run migrar -- database/migraciones/migracion_fase7.sql
 -- (las instalaciones nuevas no la necesitan: schema.sql ya incluye estos cambios)
 
 SET search_path TO final;

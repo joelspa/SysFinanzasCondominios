@@ -1,6 +1,6 @@
 // Ejecuta un archivo SQL sobre la base de datos de .env.local en una sola transacción:
 // si algo falla no se aplica ningún cambio.
-// Uso: npm run migrar -- database/migracion_fase1.sql
+// Uso: npm run migrar -- database/migraciones/migracion_fase1.sql
 const fs = require('fs');
 const path = require('path');
 
@@ -12,7 +12,7 @@ const db = require('../config/db');
 
 const archivo = process.argv[2];
 if (!archivo) {
-    console.error('Indique el archivo SQL. Ejemplo: npm run migrar -- database/migracion_fase1.sql');
+    console.error('Indique el archivo SQL. Ejemplo: npm run migrar -- database/migraciones/migracion_fase1.sql');
     process.exit(1);
 }
 
