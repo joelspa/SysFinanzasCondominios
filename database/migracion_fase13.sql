@@ -15,7 +15,8 @@
 --      a un departamento de otro).
 --   3. Controles: método de pago válido, datos completos de una anulación, propietario vigente sin fecha de fin.
 --   4. Índices para las búsquedas más frecuentes.
--- No se borra ni se modifica ningún dato.
+--   5. Limpieza: se borra la columna residente.tipo_relacion, en desuso desde la fase 9 (siempre valía 'propietario').
+-- No se borra ni se modifica ningún otro dato.
 
 BEGIN;
 
@@ -128,5 +129,9 @@ CREATE INDEX idx_egreso_condominio_fecha ON egreso (id_condominio, fecha);
 CREATE INDEX idx_movimiento_caja_condominio_fecha ON movimiento_caja (id_condominio, fecha);
 CREATE INDEX idx_aporte_voluntario_cuota ON aporte_voluntario (id_cuota_extraordinaria);
 CREATE INDEX idx_cargo_responsable ON cargo (id_responsable);
+
+-- ===== 5. Limpieza =====
+-- Desde la fase 9 solo se registran propietarios: la columna siempre valía 'propietario' y ya no se usa
+ALTER TABLE residente DROP COLUMN tipo_relacion;
 
 COMMIT;

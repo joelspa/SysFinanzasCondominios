@@ -251,7 +251,7 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="t_residente" value="residente" style="shape=table;startSize=30;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;fontStyle=1;align=center;resizeLast=1;html=1;fontSize=13;fontColor=#0f172a;fillColor=#dff0df;strokeColor=#2e7d32;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
-          <mxGeometry x="550" y="128" width="290" height="184" as="geometry" />
+          <mxGeometry x="550" y="128" width="290" height="162" as="geometry" />
         </mxCell>
         <mxCell id="f_residente_id_residente" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=1;strokeColor=#2e7d32;" vertex="1" parent="t_residente">
           <mxGeometry y="30" width="290" height="22" as="geometry" />
@@ -307,26 +307,8 @@
             <mxRectangle width="100" height="22" as="alternateBounds" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="f_residente_tipo_relacion" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;strokeColor=#2e7d32;" vertex="1" parent="t_residente">
-          <mxGeometry y="96" width="290" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="f_residente_tipo_relacion_k" value="" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;overflow=hidden;html=1;fontStyle=1;fontSize=9;fontColor=#2e7d32;align=center;" vertex="1" parent="f_residente_tipo_relacion">
-          <mxGeometry width="44" height="22" as="geometry">
-            <mxRectangle width="44" height="22" as="alternateBounds" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f_residente_tipo_relacion_n" value="tipo_relacion (en desuso)" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;overflow=hidden;html=1;fontStyle=2;fontColor=#64748b;fontSize=11;align=left;spacingLeft=4;" vertex="1" parent="f_residente_tipo_relacion">
-          <mxGeometry x="44" width="146" height="22" as="geometry">
-            <mxRectangle width="146" height="22" as="alternateBounds" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="f_residente_tipo_relacion_t" value="varchar(50)" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;overflow=hidden;html=1;fontSize=10;fontColor=#64748b;align=left;spacingLeft=2;" vertex="1" parent="f_residente_tipo_relacion">
-          <mxGeometry x="190" width="100" height="22" as="geometry">
-            <mxRectangle width="100" height="22" as="alternateBounds" />
-          </mxGeometry>
-        </mxCell>
         <mxCell id="f_residente_fecha_inicio" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;strokeColor=#2e7d32;" vertex="1" parent="t_residente">
-          <mxGeometry y="118" width="290" height="22" as="geometry" />
+          <mxGeometry y="96" width="290" height="22" as="geometry" />
         </mxCell>
         <mxCell id="f_residente_fecha_inicio_k" value="" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;overflow=hidden;html=1;fontStyle=1;fontSize=9;fontColor=#2e7d32;align=center;" vertex="1" parent="f_residente_fecha_inicio">
           <mxGeometry width="44" height="22" as="geometry">
@@ -344,7 +326,7 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="f_residente_fecha_fin" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;strokeColor=#2e7d32;" vertex="1" parent="t_residente">
-          <mxGeometry y="140" width="290" height="22" as="geometry" />
+          <mxGeometry y="118" width="290" height="22" as="geometry" />
         </mxCell>
         <mxCell id="f_residente_fecha_fin_k" value="" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;overflow=hidden;html=1;fontStyle=1;fontSize=9;fontColor=#2e7d32;align=center;" vertex="1" parent="f_residente_fecha_fin">
           <mxGeometry width="44" height="22" as="geometry">
@@ -362,7 +344,7 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="f_residente_estado" value="" style="shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;strokeColor=#2e7d32;" vertex="1" parent="t_residente">
-          <mxGeometry y="162" width="290" height="22" as="geometry" />
+          <mxGeometry y="140" width="290" height="22" as="geometry" />
         </mxCell>
         <mxCell id="f_residente_estado_k" value="" style="shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;overflow=hidden;html=1;fontStyle=1;fontSize=9;fontColor=#2e7d32;align=center;" vertex="1" parent="f_residente_estado">
           <mxGeometry width="44" height="22" as="geometry">

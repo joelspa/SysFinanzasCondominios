@@ -158,7 +158,7 @@ async function crearEstructura(t, datos, indice) {
         let dep = { id: id_departamento, numero, perfil, cuota: Number(tipos[tipo].cuota_mensual) };
         if (perfil !== 'sinDueno') {
             let persona = await crearPersona(t, NOMBRES[(indice * 9 + i) % NOMBRES.length] + ' ' + elegir(APELLIDOS) + ' ' + elegir(APELLIDOS));
-            await t.none("INSERT INTO residente (id_departamento, id_persona, tipo_relacion, fecha_inicio) VALUES ($1, $2, 'propietario', $3)",
+            await t.none('INSERT INTO residente (id_departamento, id_persona, fecha_inicio) VALUES ($1, $2, $3)',
                 [id_departamento, persona.id, entre(2018, 2024) + '-' + String(entre(1, 12)).padStart(2, '0') + '-01']);
             dep.propietario = persona.nombre;
             dep.documento = persona.documento;

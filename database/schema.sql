@@ -60,7 +60,6 @@ CREATE TABLE residente (
     id_residente    INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_departamento INT NOT NULL REFERENCES departamento(id_departamento),
     id_persona      INT NOT NULL REFERENCES persona(id_persona),
-    tipo_relacion   VARCHAR(50) NOT NULL,          -- EN DESUSO (fase 9): siempre 'propietario'
     fecha_inicio    DATE NOT NULL,                 -- propietario desde
     fecha_fin       DATE,                          -- hasta (la registra el traspaso)
     estado          VARCHAR(15) NOT NULL DEFAULT 'activo'
@@ -70,7 +69,6 @@ CREATE TABLE residente (
 );
 -- Una persona no puede figurar dos veces como propietaria vigente del mismo departamento
 CREATE UNIQUE INDEX residente_activo_unico ON residente (id_departamento, id_persona) WHERE estado = 'activo';
-COMMENT ON COLUMN residente.tipo_relacion IS 'En desuso desde la fase 9: solo se registran propietarios (siempre vale ''propietario'')';
 
 CREATE TABLE tipo_ingreso (
     id_tipo_ingreso INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -523,9 +521,9 @@ INSERT INTO departamento (id_condominio, numero, piso, estado, id_tipo_departame
     (1, 'A-201', 2, 'activo', 2, 80.50),
     (1, 'B-301', 3, 'activo', 3, 95.00);
 
-INSERT INTO residente (id_departamento, id_persona, tipo_relacion, fecha_inicio) VALUES
-    (1, 1, 'propietario', '2025-01-15'),
-    (2, 2, 'propietario', '2024-06-01');   -- B-301 queda sin propietario: así se ven los «Primeros pasos» del panel
+INSERT INTO residente (id_departamento, id_persona, fecha_inicio) VALUES
+    (1, 1, '2025-01-15'),
+    (2, 2, '2024-06-01');   -- B-301 queda sin propietario: así se ven los «Primeros pasos» del panel
 
 -- Administrador inicial. Todavía no puede ingresar: después de crear la base ejecute
 --   npm run demo      (usuarios de prueba del README, con contraseñas conocidas)

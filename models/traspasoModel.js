@@ -80,9 +80,8 @@ class traspasoModel {
                 await t.none("UPDATE residente SET estado = 'inactivo', fecha_fin = $2 WHERE id_residente = ANY($1::int[])",
                     [anteriores.map((a) => a.id_residente), data.fecha]);
             }
-            // tipo_relacion está en desuso (fase 9): se guarda 'propietario' porque la columna es NOT NULL
-            await t.none("INSERT INTO residente (id_departamento, id_persona, fecha_inicio, estado, tipo_relacion) "
-                + "VALUES ($1, $2, $3, 'activo', 'propietario')", [data.id_departamento, data.id_propietario_nuevo, data.fecha]);
+            await t.none("INSERT INTO residente (id_departamento, id_persona, fecha_inicio, estado) VALUES ($1, $2, $3, 'activo')",
+                [data.id_departamento, data.id_propietario_nuevo, data.fecha]);
 
             // También los que están en un plan de pagos: si el plan se cierra, su deuda vuelve a nombre del nuevo dueño
             await t.none('UPDATE cargo SET id_responsable = $2 WHERE id_cargo IN '

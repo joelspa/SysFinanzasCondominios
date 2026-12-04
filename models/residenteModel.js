@@ -6,7 +6,6 @@ const objDao = new dao();
 const delCondominio = (parametro) => 'id_departamento IN (SELECT id_departamento FROM departamento WHERE id_condominio = ' + parametro + ')';
 
 // La tabla residente guarda solo propietarios (no inquilinos ni familiares), vigentes y anteriores.
-// Su columna tipo_relacion está en desuso (fase 9): no se lee; como es NOT NULL se guarda 'propietario'.
 
 // Un propietario vigente no tiene fecha de salida: deja de serlo solo con un traspaso de propiedad,
 // que es el que registra esa fecha. Un propietario anterior (inactivo) sí la tiene (opcional).
@@ -90,8 +89,8 @@ class residenteModel {
             await bloquearDepartamento(t, idCondominio, data.id_departamento);
             let idPersona = await personaDe(t, idCondominio, data);
             await validarAsignacion(t, { ...data, id_persona: idPersona });
-            let sql = 'INSERT INTO residente (id_departamento, id_persona, fecha_inicio, fecha_fin, estado, tipo_relacion) '
-                + "VALUES ($1, $2, $3, $4, $5, 'propietario') RETURNING id_residente";
+            let sql = 'INSERT INTO residente (id_departamento, id_persona, fecha_inicio, fecha_fin, estado) '
+                + 'VALUES ($1, $2, $3, $4, $5) RETURNING id_residente';
             return t.one(sql, [data.id_departamento, idPersona, data.fecha_inicio, fechaSalida(data), data.estado]);
         });
     }
