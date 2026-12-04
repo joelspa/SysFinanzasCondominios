@@ -1,5 +1,6 @@
 const dao = require('./dao');
 const { calcularSaldos, origenDe } = require('../services/caja');
+const { validarMesAbierto } = require('../services/cierreMes');
 const objDao = new dao();
 
 // Total de una tabla de movimientos del condominio ($1), contando solo los registrados (no anulados)
@@ -75,6 +76,7 @@ class cajaModel {
         return objDao.transaccion(async function (t) {
             // Bloquea el condominio: si dos personas mueven dinero a la vez, la segunda espera y ve el saldo ya descontado
             await t.one('SELECT id_condominio FROM condominio WHERE id_condominio = $1 FOR NO KEY UPDATE', [idCondominio]);
+            await validarMesAbierto(t, idCondominio, data.fecha);
             let hoy = origenDe(data.sentido, calcularSaldos(await t.one(SQL_TOTALES, [idCondominio])));
             let eseDia = origenDe(data.sentido, calcularSaldos(await t.one(SQL_TOTALES_HASTA, [idCondominio, data.fecha])));
             if (Number(data.monto) > hoy.disponible) {
@@ -113,6 +115,7 @@ class cajaModel {
             if (!anulado) {
                 throw new Error('El movimiento no existe o ya estaba anulado');
             }
+            await validarMesAbierto(t, idCondominio, anulado.fecha);
             await modelo.ComprobarSaldos(t, idCondominio, anulado.fecha);
         });
     }

@@ -235,6 +235,23 @@ CREATE TABLE movimiento_caja (
 );
 CREATE INDEX idx_movimiento_caja_condominio_fecha ON movimiento_caja (id_condominio, fecha);
 
+-- Fase 14: cierre de mes. Un mes ya rendido se cierra desde el Reporte mensual (y con él los anteriores):
+-- ya no se registran, editan ni anulan pagos, gastos, depósitos o retiros, ni se crean o cambian cargos
+-- de ese mes. Solo el administrador reabre el último mes cerrado, con motivo (no se borra el cierre).
+CREATE TABLE cierre_mes (
+    id_cierre_mes     INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_condominio     INT NOT NULL REFERENCES condominio(id_condominio) ON DELETE CASCADE,
+    periodo           DATE NOT NULL CHECK (EXTRACT(DAY FROM periodo) = 1),   -- primer día del mes cerrado
+    cerrado_por       INT NOT NULL REFERENCES usuario(id_usuario),
+    fecha_cierre      TIMESTAMP NOT NULL DEFAULT now(),
+    reabierto_por     INT REFERENCES usuario(id_usuario),                    -- administrador que lo reabrió
+    fecha_reapertura  TIMESTAMP,
+    motivo_reapertura VARCHAR(200),
+    CHECK (reabierto_por IS NULL OR (fecha_reapertura IS NOT NULL AND motivo_reapertura IS NOT NULL))
+);
+-- Un mismo mes no puede estar cerrado dos veces a la vez (sí volver a cerrarse después de reabierto)
+CREATE UNIQUE INDEX cierre_mes_vigente ON cierre_mes (id_condominio, periodo) WHERE reabierto_por IS NULL;
+
 -- ===== Fases 10, 12 y 13: cuota extraordinaria y plan de pagos (el resultado de migracion_fase10.sql, _fase12.sql y _fase13.sql) =====
 
 -- ===== Cuota extraordinaria =====

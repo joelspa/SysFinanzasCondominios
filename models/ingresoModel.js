@@ -3,6 +3,7 @@ const { aplicar } = require('../services/aplicarPagos');
 const { adelantarExpensas } = require('../services/expensas');
 const { validarDepartamento } = require('../services/condominio');
 const { siguienteNumero } = require('../services/correlativo');
+const { validarMesAbierto } = require('../services/cierreMes');
 const { CONCEPTO_EXPENSAS } = require('../config/config');
 const { deudaHoy } = require('./deuda');
 const cajaModel = require('./cajaModel');
@@ -107,6 +108,7 @@ class ingresoModel {
             + 'VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id_ingreso';
         return objDao.transaccion(async function (t) {
             let numero = await siguienteNumero(t, 'ingreso', idCondominio);
+            await validarMesAbierto(t, idCondominio, data.fecha);
             let nuevo = await t.one(sql, [idCondominio, numero, data.id_departamento, data.id_tipo_ingreso, data.id_usuario,
                 data.concepto, data.monto, data.fecha, data.metodo_pago, data.aplica_deuda,
                 data.pagador, data.pagador_documento, data.referencia]);
@@ -123,16 +125,21 @@ class ingresoModel {
 
     // Un recibo emitido no cambia de monto, fecha ni departamento: si hubo un error se anula y se
     // registra otro. Solo se corrigen los datos que no mueven dinero: el método de pago tampoco se cambia,
-    // porque decide si el dinero está en la caja o en el banco.
-    async ActualizarIngreso(idCondominio, data) {
+    // porque decide si el dinero está en la caja o en el banco. En un mes cerrado no se edita (el tipo sale en el reporte).
+    ActualizarIngreso(idCondominio, data) {
         let sql = 'UPDATE ingreso SET id_tipo_ingreso = $1, concepto = $2, pagador = $3, pagador_documento = $4, '
             + "referencia = $5 WHERE id_ingreso = $6 AND id_condominio = $7 AND estado = 'registrado' RETURNING id_ingreso";
         let params = [data.id_tipo_ingreso, data.concepto, data.pagador, data.pagador_documento,
             data.referencia, data.id_ingreso, idCondominio];
-        let editado = await objDao.obtenerUno(sql, params);
-        if (!editado) {
-            throw new Error('Solo se pueden editar pagos registrados (no anulados)');
-        }
+        return objDao.transaccion(async function (t) {
+            let actual = await t.oneOrNone("SELECT TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha FROM ingreso WHERE id_ingreso = $1 AND id_condominio = $2",
+                [data.id_ingreso, idCondominio]);
+            await validarMesAbierto(t, idCondominio, actual && actual.fecha);
+            let editado = await t.oneOrNone(sql, params);
+            if (!editado) {
+                throw new Error('Solo se pueden editar pagos registrados (no anulados)');
+            }
+        });
     }
 
     // Los pagos no se eliminan, se anulan: quedan en el historial con el motivo, quién lo anuló y cuándo.
@@ -156,6 +163,7 @@ class ingresoModel {
             if (!ingreso) {
                 throw new Error('El pago no existe o ya estaba anulado');
             }
+            await validarMesAbierto(t, idCondominio, ingreso.fecha);
             // Una cuota extraordinaria cerrada ya rindió cuentas: un pago registrado antes de cerrarla que cubrió sus
             // cargos, o un aporte a ella, no se anula. (Los pagos posteriores al cierre, por ejemplo de deuda que volvió
             // de un plan de pagos cerrado, sí se pueden anular.)

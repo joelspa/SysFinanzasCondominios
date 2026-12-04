@@ -1,6 +1,7 @@
 const dao = require('./dao');
 const { aplicar } = require('../services/aplicarPagos');
 const { centavos, repartir, pesosDe } = require('../services/reparto');
+const { validarMesAbierto } = require('../services/cierreMes');
 const objDao = new dao();
 
 // Cuota extraordinaria: cobro puntual a los PROPIETARIOS para una necesidad de la comunidad.
@@ -116,6 +117,8 @@ class cuotaModel {
             + "SELECT $1, v.id_propietario, $2, DATE_TRUNC('month', $3::date), $4, $5, 'cuota_extraordinaria', $6 "
             + 'FROM v_departamento v WHERE v.id_departamento = $1 AND v.id_propietario IS NOT NULL';
         return objDao.transaccion(async function (t) {
+            // Los cargos son del mes de la fecha de emisión: no puede ser un mes cerrado
+            await validarMesAbierto(t, idCondominio, data.fecha_emision);
             // Bloqueos hasta el final de la emisión: nadie desactiva ni borra estos departamentos (FOR NO KEY UPDATE
             // no frena los pagos que se registran a la vez) ni cambia o quita a sus propietarios actuales
             // (en orden por id, igual que la generación de expensas y la anulación de una cuota)

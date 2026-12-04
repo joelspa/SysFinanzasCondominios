@@ -1,8 +1,16 @@
 const dao = require('./dao');
 const cajaModel = require('./cajaModel');
 const { siguienteNumero } = require('../services/correlativo');
+const { validarMesAbierto } = require('../services/cierreMes');
 const objDao = new dao();
 const objCajaModel = new cajaModel();
+
+// Fecha del gasto ('YYYY-MM-DD'), o null si no es de este condominio
+async function fechaDe(t, idCondominio, idEgreso) {
+    let fila = await t.oneOrNone("SELECT TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha FROM egreso WHERE id_egreso = $1 AND id_condominio = $2",
+        [idEgreso, idCondominio]);
+    return fila && fila.fecha;
+}
 
 const SQL_EGRESOS = 'SELECT e.id_egreso, e.numero, e.id_tipo_egreso, t.nombre AS tipo_egreso, e.concepto, e.proveedor, e.numero_documento, '
     + "e.monto, TO_CHAR(e.fecha, 'YYYY-MM-DD') AS fecha, e.metodo_pago, e.estado, e.observacion, e.motivo_anulacion, "
@@ -46,6 +54,7 @@ class egresoModel {
         return objDao.transaccion(async function (t) {
             // siguienteNumero bloquea el condominio: si dos gastan a la vez, el segundo ve el saldo ya descontado
             let numero = await siguienteNumero(t, 'egreso', idCondominio);
+            await validarMesAbierto(t, idCondominio, data.fecha);
             let nuevo = await t.one(sql, [idCondominio, numero, data.id_usuario, data.id_tipo_egreso, data.concepto, data.proveedor,
                 data.numero_documento, data.monto, data.fecha, data.metodo_pago, data.observacion]);
             await objCajaModel.ComprobarSaldos(t, idCondominio, nuevo.fecha);
@@ -55,27 +64,35 @@ class egresoModel {
 
     // Un comprobante emitido no cambia de monto ni de fecha: si hubo un error se anula y se registra
     // otro. Solo se corrigen los datos que no mueven dinero, y solo en gastos no anulados. El método de pago
-    // tampoco se cambia: decide si el dinero salió de la caja o del banco.
-    async ActualizarEgreso(idCondominio, data) {
+    // tampoco se cambia: decide si el dinero salió de la caja o del banco. En un mes cerrado no se edita
+    // (el gasto sale en el reporte con su tipo, concepto y proveedor).
+    ActualizarEgreso(idCondominio, data) {
         let sql = 'UPDATE egreso SET id_tipo_egreso = $1, concepto = $2, proveedor = $3, numero_documento = $4, '
             + 'observacion = $5 '
             + "WHERE id_egreso = $6 AND id_condominio = $7 AND estado = 'registrado' RETURNING id_egreso";
         let params = [data.id_tipo_egreso, data.concepto, data.proveedor, data.numero_documento,
             data.observacion, data.id_egreso, idCondominio];
-        let editado = await objDao.obtenerUno(sql, params);
-        if (!editado) {
-            throw new Error('Solo se pueden editar gastos registrados (no anulados)');
-        }
+        return objDao.transaccion(async function (t) {
+            await validarMesAbierto(t, idCondominio, await fechaDe(t, idCondominio, data.id_egreso));
+            let editado = await t.oneOrNone(sql, params);
+            if (!editado) {
+                throw new Error('Solo se pueden editar gastos registrados (no anulados)');
+            }
+        });
     }
 
-    // Los gastos no se eliminan, se anulan: quedan en el historial con el motivo, quién lo anuló y cuándo
-    async AnularEgreso(idCondominio, data) {
+    // Los gastos no se eliminan, se anulan: quedan en el historial con el motivo, quién lo anuló y cuándo.
+    // En un mes cerrado no se anulan.
+    AnularEgreso(idCondominio, data) {
         let sql = "UPDATE egreso SET estado = 'anulado', motivo_anulacion = $2, anulado_por = $3, fecha_anulacion = now() "
             + "WHERE id_egreso = $1 AND id_condominio = $4 AND estado = 'registrado' RETURNING id_egreso";
-        let anulado = await objDao.obtenerUno(sql, [data.id_egreso, data.motivo, data.id_usuario, idCondominio]);
-        if (!anulado) {
-            throw new Error('El gasto no existe o ya estaba anulado');
-        }
+        return objDao.transaccion(async function (t) {
+            await validarMesAbierto(t, idCondominio, await fechaDe(t, idCondominio, data.id_egreso));
+            let anulado = await t.oneOrNone(sql, [data.id_egreso, data.motivo, data.id_usuario, idCondominio]);
+            if (!anulado) {
+                throw new Error('El gasto no existe o ya estaba anulado');
+            }
+        });
     }
 }
 

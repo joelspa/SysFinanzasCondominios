@@ -3,8 +3,8 @@ const { cifrar } = require('../utils/contrasena');
 const objDao = new dao();
 
 // Nunca se devuelve password_hash: la contraseña no sale del servidor.
-//   movimientos: pagos, gastos, traspasos, movimientos de caja, cuotas extraordinarias y solicitudes de plan de pagos
-//                que registró, anuló, cerró o resolvió (si tiene, no se puede eliminar)
+//   movimientos: pagos, gastos, traspasos, movimientos de caja, cuotas extraordinarias, solicitudes de plan de pagos
+//                y cierres de mes que registró, anuló, cerró, reabrió o resolvió (si tiene, no se puede eliminar)
 //   condominios: ids de los condominios asignados (solo importa en el tesorero; el administrador ve todos)
 const SQL_USUARIOS = 'SELECT u.id_usuario, u.nombre, u.correo, u.rol, u.activo, '
     + '((SELECT COUNT(*) FROM ingreso i WHERE u.id_usuario IN (i.id_usuario, i.anulado_por)) '
@@ -12,7 +12,8 @@ const SQL_USUARIOS = 'SELECT u.id_usuario, u.nombre, u.correo, u.rol, u.activo, 
     + '+ (SELECT COUNT(*) FROM movimiento_caja m WHERE u.id_usuario IN (m.id_usuario, m.anulado_por)) '
     + '+ (SELECT COUNT(*) FROM traspaso tr WHERE tr.id_usuario = u.id_usuario) '
     + '+ (SELECT COUNT(*) FROM cuota_extraordinaria q WHERE u.id_usuario IN (q.id_usuario, q.cerrada_por, q.anulado_por)) '
-    + '+ (SELECT COUNT(*) FROM solicitud_plan_pago s WHERE u.id_usuario IN (s.id_usuario, s.resuelta_por)))::int AS movimientos, '
+    + '+ (SELECT COUNT(*) FROM solicitud_plan_pago s WHERE u.id_usuario IN (s.id_usuario, s.resuelta_por)) '
+    + '+ (SELECT COUNT(*) FROM cierre_mes cm WHERE u.id_usuario IN (cm.cerrado_por, cm.reabierto_por)))::int AS movimientos, '
     + 'ARRAY(SELECT uc.id_condominio FROM usuario_condominio uc WHERE uc.id_usuario = u.id_usuario ORDER BY uc.id_condominio) AS condominios '
     + 'FROM usuario u ';
 

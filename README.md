@@ -44,7 +44,7 @@ Requisitos: **Node.js 22.9 o superior** y **PostgreSQL**.
    ```
    y abrir <http://localhost:3000>.
 
-> **¿Ya tenía una base de una versión anterior?** No ejecute `schema.sql`: aplique en orden las migraciones que le falten, por ejemplo `npm run migrar -- database/migracion_fase5.sql`, hasta la fase 13.
+> **¿Ya tenía una base de una versión anterior?** No ejecute `schema.sql`: aplique en orden las migraciones que le falten, por ejemplo `npm run migrar -- database/migracion_fase5.sql`, hasta la fase 14.
 
 ---
 
@@ -179,7 +179,7 @@ Muestra cuánto hay en efectivo y cuánto en el banco. Cuando se deposita el efe
 Abra la ficha de A-101 y pulse **Traspasar propiedad**. Elija al nuevo propietario: si el departamento tiene deuda, el sistema pide confirmar que **el nuevo propietario la asume**. Después, en el estado de cuenta, los cargos pendientes figuran a su nombre y el historial guarda el traspaso.
 
 ### 10. Reportes
-- **Reporte mensual** (menú Finanzas): la rendición de cuentas del mes con saldo inicial, ingresos y gastos por tipo, saldo final en caja y banco, cobranza y departamentos en mora. La cobranza se mide **al cierre del mes** (lo cobrado hasta su último día), así el reporte de un mes pasado sale siempre igual aunque después se cobre lo atrasado; la lista de morosos es la de hoy. Se imprime o se guarda como PDF.
+- **Reporte mensual** (menú Finanzas): la rendición de cuentas del mes con saldo inicial, ingresos y gastos por tipo, saldo final en caja y banco, cobranza y departamentos en mora. La cobranza se mide **al cierre del mes** (lo cobrado hasta su último día), así el reporte de un mes pasado sale siempre igual aunque después se cobre lo atrasado; la lista de morosos es la de hoy. Se imprime o se guarda como PDF. Cuando un mes ya se rindió a los propietarios, pulse **Cerrar** en su reporte: desde entonces no se registran, editan ni anulan pagos, gastos, depósitos o cargos de ese mes (ni de los anteriores) y su reporte ya no cambia. Solo el administrador puede reabrir el último mes cerrado, indicando el motivo.
 - **Avisos de cobranza** (botón en Cuentas por cobrar): una hoja por departamento con deuda, con el detalle de lo que debe, para repartir a los propietarios.
 - **Certificado de no adeudo** (botón en la ficha del departamento): lo pide el notario en cada venta. Solo se emite si el departamento no debe nada; si debe, muestra cuánto y el botón para cobrar.
 
@@ -202,7 +202,8 @@ Cierre sesión (ícono de salida en el menú) e ingrese como **tesorero**:
 - **Nada se borra si tiene historial.** Pagos y gastos se anulan; los departamentos y usuarios con movimientos se marcan como inactivos, y una persona con historial no se puede eliminar. Un departamento con deuda o con un plan de pagos activo no se marca como inactivo.
 - **Deuda de hoy y en mora.** Todas las pantallas usan las mismas dos cifras: la *deuda de hoy* es todo lo que se debe sin las cuotas futuras de un plan de pagos; *en mora* es lo vencido. La *morosidad* es la parte de los departamentos activos con deuda vencida.
 - **Cada dato es de un solo condominio.** La base de datos impide que un pago, un plan o un aporte apunte a un departamento de otro condominio.
-- **El efectivo está en la caja; lo demás, en el banco.** Así se calculan los dos saldos.
+- **El efectivo está en la caja; lo demás, en el banco.** Así se calculan los dos saldos. Ni la caja ni el banco pueden quedar en negativo: no se registra un gasto mayor a lo que hay, ni se anula un pago o un depósito cuyo dinero ya se movió o se gastó.
+- **Un mes cerrado no cambia.** Lo que se registra con fecha de un mes cerrado (o se anula o edita de ese mes) se rechaza; un error se corrige con un movimiento en un mes abierto.
 - No se aceptan pagos, gastos ni traspasos con fecha futura.
 - **Cuota extraordinaria:** sus cargos no se editan ni se borran (se anula la cuota entera) y toda operación que crea o cambia varios registros (emitir, anular, aprobar un plan de pagos) va en una sola transacción.
 - **Plan de pagos:** toda la deuda vencida del departamento (expensas, multas y cuotas extraordinarias; lo abonado no se toca) pasa al plan. Cada mes paga su expensa y, además, una cuota fija del plan, sin intereses, que vence el mismo día: por ejemplo Bs 200 + Bs 100 = Bs 300. Como máximo 60 cuotas, la primera dentro de los próximos 3 meses, y un plan activo por departamento. Si la última cuota quedaría muy chica (menos de la mitad de una cuota), se suma a la anterior. Los cargos que pasaron a un plan y las cuotas del plan no se editan ni se eliminan. Nadie más paga su parte. Un plan se puede **anular** (sin pagos) o **dar por incumplido** (con cuotas vencidas): la deuda que no se cobró vuelve a los cargos originales, en una sola transacción.

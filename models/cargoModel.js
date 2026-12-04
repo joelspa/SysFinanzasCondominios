@@ -2,6 +2,7 @@ const dao = require('./dao');
 const { aplicar } = require('../services/aplicarPagos');
 const { generarExpensas } = require('../services/expensas');
 const { validarDepartamento } = require('../services/condominio');
+const { validarMesAbierto } = require('../services/cierreMes');
 const objDao = new dao();
 
 const SQL_CARGOS = "SELECT c.id_cargo, c.id_departamento, d.numero AS departamento, c.concepto, "
@@ -37,6 +38,13 @@ const SQL_BLOQUEAR_DEPARTAMENTO = 'SELECT 1 FROM departamento WHERE id_departame
 // 'YYYY-MM' del formulario -> primer día del mes para la columna periodo
 const fechaPeriodo = (periodo) => periodo ? periodo + '-01' : null;
 
+// Período del cargo ('YYYY-MM'), o null si no tiene o no es de este condominio
+async function periodoDe(t, idCondominio, idCargo) {
+    let fila = await t.oneOrNone("SELECT TO_CHAR(periodo, 'YYYY-MM') AS periodo FROM cargo WHERE id_cargo = $1 AND " + delCondominio('$2'),
+        [idCargo, idCondominio]);
+    return fila && fila.periodo;
+}
+
 // Todos los métodos reciben primero el condominio activo: cada condominio ve y cambia solo sus cargos
 class cargoModel {
     constructor() { }
@@ -65,6 +73,7 @@ class cargoModel {
             + 'RETURNING id_cargo';
         let params = [data.id_departamento, data.concepto, fechaPeriodo(data.periodo), data.monto, data.vencimiento];
         return objDao.transaccion(async function (t) {
+            await validarMesAbierto(t, idCondominio, data.periodo);
             let nuevo = await t.one(sql, params);
             await aplicar(t, data.id_departamento);
             return nuevo;
@@ -78,6 +87,9 @@ class cargoModel {
         let sql = 'UPDATE cargo SET concepto = $1, periodo = $2, monto = $3, vencimiento = $4 WHERE id_cargo = $5';
         let params = [data.concepto, fechaPeriodo(data.periodo), data.monto, data.vencimiento, data.id_cargo];
         return objDao.transaccion(async function (t) {
+            // Ni el mes que tenía ni al que se cambia pueden estar cerrados
+            await validarMesAbierto(t, idCondominio, await periodoDe(t, idCondominio, data.id_cargo));
+            await validarMesAbierto(t, idCondominio, data.periodo);
             await t.any(SQL_BLOQUEAR_DEPARTAMENTO, [data.id_cargo, idCondominio]);
             let cargo = await t.oneOrNone('SELECT id_departamento, pagado, tipo, en_plan FROM v_cargo WHERE id_cargo = $1 AND ' + delCondominio('$2'),
                 [data.id_cargo, idCondominio]);
@@ -100,6 +112,7 @@ class cargoModel {
     EliminarCargo(idCondominio, data) {
         let params = [data.id_cargo, idCondominio];
         return objDao.transaccion(async function (t) {
+            await validarMesAbierto(t, idCondominio, await periodoDe(t, idCondominio, data.id_cargo));
             await t.any(SQL_BLOQUEAR_DEPARTAMENTO, params);
             let cargo = await t.oneOrNone('SELECT pagado, tipo, en_plan FROM v_cargo WHERE id_cargo = $1 AND ' + delCondominio('$2'), params);
             if (cargo && motivoBloqueo(cargo)) {
@@ -115,6 +128,7 @@ class cargoModel {
     // Transacción: emite las expensas del mes y aplica el saldo a favor de cada departamento
     GenerarExpensas(idCondominio, data) {
         return objDao.transaccion(async function (t) {
+            await validarMesAbierto(t, idCondominio, data.periodo);
             let creados = await generarExpensas(t, idCondominio, data.periodo, data.dia_vencimiento);
             // aplicar() bloquea cada departamento: siempre en el mismo orden (por id), como la emisión y la
             // anulación de una cuota, para que dos de estas operaciones a la vez no se esperen en círculo

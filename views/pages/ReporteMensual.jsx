@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import useDatos from '../hooks/useDatos';
-import { dinero, dineroConSigno, formatoFecha, capitalizar, hoy, mesActual, mesLargo, sumar, numeroRecibo, cantidad } from '../formato';
+import { enviar } from '../api';
+import { dinero, dineroConSigno, formatoFecha, capitalizar, hoy, mesActual, mesLargo, desplazarMes, sumar, numeroRecibo, cantidad } from '../formato';
 import { enlaceFicha } from '../logica/departamentos';
 import { nombreResultado, resultadoConSigno } from '../logica/resumen';
 import Encabezado from '../components/Encabezado';
@@ -9,6 +10,9 @@ import Membrete from '../components/Membrete';
 import Resumen from '../components/Resumen';
 import Icono from '../components/Icono';
 import Nota from '../components/Nota';
+import Modal from '../components/Modal';
+import Alerta from '../components/Alerta';
+import ModalAnular from '../secciones/ModalAnular';
 import BarraProgreso from '../components/BarraProgreso';
 import { BarrasHorizontales } from '../components/Graficos';
 
@@ -21,16 +25,21 @@ function porTipo(movimientos) {
 
 // Rendición de cuentas de un mes, lista para imprimir o guardar como PDF: con cuánto empezó el
 // condominio, qué entró, qué salió, con cuánto terminó, cómo va la cobranza y quiénes están en mora.
-export default function ReporteMensual() {
+// Un mes ya rendido se cierra aquí (y ya no cambia). Solo el administrador puede reabrir el último mes cerrado.
+export default function ReporteMensual({ usuario }) {
     const [periodo, setPeriodo] = useState(mesActual());
     const reporte = useDatos('/api/reporte/obtenerMensual?periodo=' + periodo, null);
+    const [cerrando, setCerrando] = useState(false);
+    const [reabriendo, setReabriendo] = useState(false);
+    const [mensaje, setMensaje] = useState(null);
 
     if (!reporte.datos) {
         return <Cargando texto="Preparando el reporte..." error={reporte.error} />;
     }
 
     const { Condominio: condominio, Periodo: mes, SaldoInicial: inicial, SaldoFinal: final,
-        Ingresos: ingresos, Egresos: egresos, Cobranza: cobranza, Morosos: morosos } = reporte.datos;
+        Ingresos: ingresos, Egresos: egresos, Cobranza: cobranza, Morosos: morosos,
+        Cierre: cierreMes, UltimoCerrado: ultimoCerrado } = reporte.datos;
     const totalIngresos = sumar(ingresos);
     const totalEgresos = sumar(egresos);
     const resultado = totalIngresos - totalEgresos;
@@ -39,6 +48,29 @@ export default function ReporteMensual() {
     const [anio, numeroMes] = mes.split('-').map(Number);
     const cierre = new Date(anio, numeroMes, 0).toLocaleDateString('en-CA');
     const esMesActual = mes === mesActual();
+    // Al cerrar este mes también se cierran los anteriores que sigan abiertos
+    const cierraAnteriores = ultimoCerrado !== desplazarMes(mes, -1);
+
+    // Devuelven el error para mostrarlo en la ventana, o nada si salió bien
+    async function cerrarMes() {
+        let resultado = await enviar('/api/reporte/cerrarMes', { periodo: mes });
+        if (!resultado.Success) {
+            return resultado.Mensaje;
+        }
+        setCerrando(false);
+        setMensaje({ tipo: 'success', texto: 'Se cerró ' + nombreMes + ': su reporte ya no cambia' });
+        reporte.recargar();
+    }
+
+    async function reabrirMes(motivo) {
+        let resultado = await enviar('/api/reporte/reabrirMes', { periodo: mes, motivo });
+        if (!resultado.Success) {
+            return resultado.Mensaje;
+        }
+        setReabriendo(false);
+        setMensaje({ tipo: 'success', texto: 'Se reabrió ' + nombreMes });
+        reporte.recargar();
+    }
 
     return (
         <>
@@ -51,7 +83,46 @@ export default function ReporteMensual() {
                         <Icono nombre="imprimir" tamano={16} /> Imprimir o guardar PDF
                     </button>
                 </Encabezado>
+                <Alerta mensaje={mensaje} onCerrar={() => setMensaje(null)} />
+
+                {cierreMes ? (
+                    <Nota tono="bueno" titulo={'Mes cerrado el ' + formatoFecha(cierreMes.fecha_cierre) + ' por ' + cierreMes.cerrado_por}>
+                        Ya no se pueden registrar, editar ni anular pagos, gastos, depósitos o cargos de {nombreMes}: este reporte no cambia.
+                        Un error de este mes se corrige con un movimiento en un mes abierto.
+                        {usuario.rol === 'admin' && mes === ultimoCerrado && (
+                            <div className="mt-2">
+                                <button className="btn btn-outline-danger btn-sm" onClick={() => setReabriendo(true)}>Reabrir {nombreMes}</button>
+                            </div>
+                        )}
+                    </Nota>
+                ) : !esMesActual && (
+                    <Nota tono="info" titulo={capitalizar(nombreMes) + ' está abierto'}>
+                        Todavía se pueden registrar o corregir pagos, gastos y cargos con fecha de este mes, y el reporte puede cambiar.
+                        Ciérrelo cuando lo haya rendido a los propietarios.
+                        <div className="mt-2">
+                            <button className="btn btn-outline-primary btn-sm" onClick={() => setCerrando(true)}>Cerrar {nombreMes}</button>
+                        </div>
+                    </Nota>
+                )}
             </div>
+
+            {cerrando && (
+                <Modal titulo={'Cerrar ' + nombreMes} textoAceptar="Sí, cerrar el mes" onCerrar={() => setCerrando(false)} onAceptar={cerrarMes}>
+                    <p>
+                        Después de cerrarlo no se podrán registrar, editar ni anular pagos, gastos, depósitos, retiros ni cargos
+                        con fecha de {nombreMes}. Saldo final: <b>{dineroConSigno(final.saldo)}</b>.
+                    </p>
+                    {cierraAnteriores && <Nota tono="aviso">También quedan cerrados los meses anteriores que sigan abiertos.</Nota>}
+                    <p className="secundario mb-0">Si hiciera falta corregirlo, un administrador puede reabrir el último mes cerrado.</p>
+                </Modal>
+            )}
+            {reabriendo && (
+                <ModalAnular titulo={'Reabrir ' + nombreMes} etiqueta="Motivo de la reapertura"
+                    descripcion="Queda en el historial quién lo reabrió, cuándo y por qué."
+                    onCerrar={() => setReabriendo(false)} onConfirmar={reabrirMes}>
+                    Se vuelve a poder registrar y corregir en {nombreMes} (y en los meses anteriores, si se cerraron junto con él).
+                </ModalAnular>
+            )}
 
             <article className="reporte">
                 <header className="panel reporte-cabecera">
@@ -60,6 +131,7 @@ export default function ReporteMensual() {
                         <span className="secundario">Rendición de cuentas</span>
                         <strong className="reporte-mes">{capitalizar(nombreMes)}</strong>
                         <span className="secundario">Emitido el {formatoFecha(hoy())}</span>
+                        {cierreMes && <span className="secundario">Mes cerrado el {formatoFecha(cierreMes.fecha_cierre)}</span>}
                     </div>
                 </header>
 
