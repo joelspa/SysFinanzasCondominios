@@ -77,13 +77,14 @@ Todos tienen expensas mensuales, pagos en efectivo, transferencia y QR, gastos f
 
 ## Diagramas
 
-En la carpeta [docs](docs) están los diagramas. Los dos primeros, como archivo de draw.io (se abre y edita con draw.io o con su extensión de VS Code) y como imagen:
+En la carpeta [docs](docs) están los diagramas, como archivo de draw.io (se abre y edita con draw.io o con su extensión de VS Code) y como imagen:
 
 | Diagrama | Qué muestra |
 |---|---|
 | [Flujo de uso](docs/flujo-de-uso.png) ([.drawio](docs/flujo-de-uso.drawio)) | Cómo se usa el sistema, paso a paso y sin términos técnicos |
 | [Diagrama entidad-relación](docs/diagrama-er.png) ([.drawio](docs/diagrama-er.drawio)) | Las tablas de la base de datos, sus columnas y cómo se relacionan |
-| [Transacciones del plan de pagos](docs/diagrama-transacciones.png) ([página interactiva](docs/diagrama-transacciones.html)) | Por qué aprobar un plan es transaccional: todo o nada (COMMIT o ROLLBACK), bloqueos cuando dos personas actúan a la vez, ACID y las pruebas que lo demuestran |
+| [Transacciones del plan de pagos](docs/diagrama-transacciones.png) ([.drawio](docs/diagrama-transacciones.drawio), [página interactiva](docs/diagrama-transacciones.html)) | Por qué aprobar un plan es transaccional: todo o nada (COMMIT o ROLLBACK), bloqueos cuando dos personas actúan a la vez, ACID y las pruebas que lo demuestran |
+| [Tablas del plan de pagos](docs/diagrama-er-plan-pagos.png) ([.drawio](docs/diagrama-er-plan-pagos.drawio)) | Las 7 tablas de la aprobación de un plan: cuáles se bloquean, cuáles se escriben juntas y por qué cumple ACID |
 
 ![Flujo de uso del sistema](docs/flujo-de-uso.png)
 
