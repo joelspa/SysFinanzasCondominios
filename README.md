@@ -2,7 +2,7 @@
 
 Sistema web para administrar el dinero de uno o varios condominios: expensas y otros cobros, pagos recibidos, gastos, caja y banco, deudas y reportes para los propietarios.
 
-**Tecnologías:** Node.js, Express, React, PostgreSQL · arquitectura MVC (router → controller → model).
+**Tecnologías:** Node.js, Express, React, PostgreSQL (pg-promise) · arquitectura monolítica en capas, con el patrón MVC (ver [Estructura del proyecto](#estructura-del-proyecto)).
 
 ---
 
@@ -230,17 +230,65 @@ Cierre sesión (ícono de salida en el menú) e ingrese como **tesorero**:
 
 ## Estructura del proyecto
 
+Es un **monolito**: una sola aplicación de Node.js (un proceso, `index.js`) que atiende la API y entrega la aplicación de React, con una sola base PostgreSQL. Por dentro está ordenado en capas, según el patrón MVC:
+
 ```
-config/        conexión a la base, sesiones y valores generales
-routers/       rutas de la API (/api/...)
-controllers/   reciben la petición, validan y responden
-models/        consultas SQL
-services/      reglas del negocio (aplicar pagos, expensas, caja, numeración)
-middlewares/   inicio de sesión y permisos
-views/         aplicación React: pages (pantallas), components, secciones
+config/        conexión a la base (db.js, pg-promise), sesiones y valores generales
+middlewares/   sesión iniciada y permisos (requiereSesion, soloAdmin)
+routers/       rutas de la API (/api/...): qué URL llama a qué controlador
+controllers/   validan los datos de la petición y responden (respuesta.js)
+services/      reglas del negocio que usan varios modelos (aplicar pagos, caja, cierre de mes, plan de pagos)
+models/        consultas SQL y transacciones; dao.js es el único que habla con la base
+utils/         funciones pequeñas sin reglas de negocio (fecha de hoy, períodos, contraseñas)
+views/         aplicación React (ver abajo)
+public/        CSS, íconos y el app.js compilado (lo genera npm run build)
 database/      schema.sql (estructura), datos_iniciales.sql y migraciones/ (solo para bases antiguas)
-scripts/       compilación, migraciones y usuarios
+scripts/       compilación, migraciones, usuarios y datos de prueba
+docs/          diagramas
 ```
+
+### Para desarrolladores: cómo viaja una petición
+
+Ejemplo: aprobar un plan de pagos.
+
+```
+views/pages/PlanesPago.jsx          crud.ejecutar('/api/plan-pago/aprobarSolicitud', datos)
+  → views/hooks/useCrud.js          enviar() de views/api.js: fetch con POST y JSON
+  → index.js                        app.use('/api/plan-pago', planPagoRouter)
+  → middlewares/sesion.js           requiereSesion deja en req.usuario y req.idCondominio quién es y dónde trabaja
+  → routers/planPagoRouter.js       router.post('/aprobarSolicitud', soloAdmin, controller.aprobarSolicitud)
+  → controllers/planPagoController  valida y llama responder(res, objPlanPagoModel.Aprobar(...))
+  → models/planPagoModel.js         objDao.transaccion(async (t) => { ...consultas con t... })
+      usa services/planPago.js      armarCuotas, cerrarPlan
+      y services/aplicarPagos.js    aplicar(t, idDepartamento)
+  → models/dao.js                   db.tx de pg-promise: BEGIN, las consultas, COMMIT (o ROLLBACK si algo falla)
+```
+
+Dónde va cada cosa:
+
+- **Validar datos de la petición** (campos vacíos, formatos, montos): en el controlador, con las funciones de `controllers/respuesta.js` (`leerCampos`, `esMonto`, `esFecha`, `esFechaFutura`...). Si algo no es válido, `rechazar(res, 'mensaje')` y no se llama al modelo.
+- **Reglas del negocio** que usan varios modelos: en `services/`. Si la regla es de un solo modelo, puede quedar en ese modelo.
+- **Consultas SQL**: solo en `models/`, siempre con parámetros (`$1`, `$2`...), nunca concatenando datos del usuario.
+- **Operaciones que cambian varias tablas**: dentro de `objDao.transaccion(async function (t) { ... })`, usando `t` en todas sus consultas. Si se lanza un error (`throw new Error('mensaje para el usuario')`), pg-promise deshace todo.
+- **Errores**: el modelo lanza `new Error('...')` con un texto para el usuario. `responder` lo envía, y traduce los errores de PostgreSQL con `controllers/mensajeError.js`.
+- **Respuesta de la API**: siempre `{ Success, Data }` o `{ Success: false, Mensaje }`.
+- **Nombres**: cada módulo usa el mismo nombre en sus archivos (`planPagoRouter`, `planPagoController`, `planPagoModel`, `services/planPago`): con `Ctrl+P` y el nombre aparecen juntos.
+
+### La aplicación React (`views/`)
+
+```
+main.jsx       arranque: elige la página según la dirección
+api.js         obtener() y enviar(): las llamadas a la API
+pages/         una pantalla por archivo
+secciones/     partes grandes de una pantalla (formularios, modales, pestañas)
+components/    piezas reutilizables y genéricas (Campo, Modal, PanelTabla, Icono...)
+hooks/         useDatos (cargar datos), useCrud (listar, crear, editar y eliminar), usePaginas
+logica/        reglas que se muestran antes de guardar (cómo se aplicará un pago, reparto de una cuota)
+formato.js     montos, fechas y textos con el mismo formato en todas las pantallas
+opciones.js    valores fijos de los formularios (coinciden con los CHECK de schema.sql)
+```
+
+Lo de `views/logica` solo sirve para mostrar el resultado antes de guardar: el servidor vuelve a aplicar las reglas y su resultado es el que vale.
 
 Las reglas visuales del sistema están en [DESIGN.md](DESIGN.md).
 

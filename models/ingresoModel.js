@@ -4,6 +4,7 @@ const { adelantarExpensas } = require('../services/expensas');
 const { validarDepartamento } = require('../services/condominio');
 const { siguienteNumero } = require('../services/correlativo');
 const { validarMesAbierto } = require('../services/cierreMes');
+const { cuentaDelMetodo } = require('../services/caja');
 const { CONCEPTO_EXPENSAS } = require('../config/config');
 const { deudaHoy } = require('./deuda');
 const cajaModel = require('./cajaModel');
@@ -158,7 +159,7 @@ class ingresoModel {
             if (previo && previo.id_departamento) {
                 await t.one('SELECT id_departamento FROM departamento WHERE id_departamento = $1 FOR NO KEY UPDATE', [previo.id_departamento]);
             }
-            let ingreso = await t.oneOrNone("SELECT id_departamento, fecha_registro, TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha FROM ingreso WHERE id_ingreso = $1 AND id_condominio = $2 "
+            let ingreso = await t.oneOrNone("SELECT id_departamento, metodo_pago, fecha_registro, TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha FROM ingreso WHERE id_ingreso = $1 AND id_condominio = $2 "
                 + "AND estado = 'registrado' FOR UPDATE", [data.id_ingreso, idCondominio]);
             if (!ingreso) {
                 throw new Error('El pago no existe o ya estaba anulado');
@@ -181,7 +182,7 @@ class ingresoModel {
                 await aplicar(t, ingreso.id_departamento);
             }
             // Si el dinero del pago ya se depositó o se gastó, anularlo dejaría la caja o el banco en negativo
-            await objCajaModel.ComprobarSaldos(t, idCondominio, ingreso.fecha);
+            await objCajaModel.ComprobarSaldos(t, idCondominio, ingreso.fecha, cuentaDelMetodo(ingreso.metodo_pago));
         });
     }
 }

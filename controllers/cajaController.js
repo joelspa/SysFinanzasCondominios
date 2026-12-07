@@ -1,6 +1,6 @@
 const cajaModel = require('../models/cajaModel');
 const { SENTIDOS } = require('../services/caja');
-const { responder, rechazar, leerCampos, leerMotivo, esFechaFutura } = require('./respuesta');
+const { responder, rechazar, leerCampos, leerMotivo, esFecha, esFechaFutura } = require('./respuesta');
 const objCajaModel = new cajaModel();
 
 const CAMPOS = ['sentido', 'monto', 'fecha', 'observacion'];
@@ -17,8 +17,8 @@ module.exports = {
         if (!(Number(data.monto) > 0)) {
             return rechazar(res, 'Escriba el monto que se movió');
         }
-        if (!data.fecha) {
-            return rechazar(res, 'Indique la fecha del movimiento');
+        if (!data.fecha || !esFecha(data.fecha)) {
+            return rechazar(res, 'Indique la fecha del movimiento (AAAA-MM-DD)');
         }
         if (esFechaFutura(data.fecha)) {
             return rechazar(res, 'La fecha del movimiento no puede ser posterior a hoy');

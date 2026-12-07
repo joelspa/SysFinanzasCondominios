@@ -50,7 +50,7 @@ function esMonto(valor) {
     return /^\d+(\.\d{1,2})?$/.test(String(valor ?? '').trim()) && Number(valor) > 0;
 }
 
-// Motivo de una anulación sin espacios a los lados ('' si no se escribió)
+// Motivo escrito por el usuario (de una anulación, un rechazo, una solicitud...) sin espacios a los lados ('' si no se escribió)
 function leerMotivo(body) {
     return String(body.motivo || '').trim();
 }
@@ -63,9 +63,15 @@ function esDiaVencimiento(dia) {
     return Number.isInteger(dia) && dia >= 1 && dia <= 28;
 }
 
+// true si la fecha tiene el formato 'YYYY-MM-DD' (el de los campos de fecha). Las reglas de fechas (no futura,
+// mes no cerrado) comparan ese texto: otro formato que la base también acepta (ej. '2026-1-5') las saltaría
+function esFecha(fecha) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(fecha));
+}
+
 // true si la fecha ('YYYY-MM-DD') es posterior a hoy: no se registran movimientos que aún no ocurrieron
 function esFechaFutura(fecha) {
     return String(fecha) > hoy();
 }
 
-module.exports = { responder, rechazar, leerCampos, leerMotivo, leerPersonaNueva, esMonto, PERIODO, esDiaVencimiento, esFechaFutura };
+module.exports = { responder, rechazar, leerCampos, leerMotivo, leerPersonaNueva, esMonto, PERIODO, esDiaVencimiento, esFecha, esFechaFutura };

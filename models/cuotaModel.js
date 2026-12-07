@@ -146,12 +146,17 @@ class cuotaModel {
     // Transacción: anula una cuota en curso. Sus cargos quedan como 'anulado' (no se borran) y la cuota guarda
     // el motivo, quién y cuándo. No se puede si algún departamento ya pagó (después de emitirla), si recibió
     // aportes voluntarios o si alguno de sus cargos pasó a un plan de pagos. El saldo a favor que se había
-    // aplicado solo a sus cargos vuelve al departamento.
+    // aplicado solo a sus cargos vuelve al departamento. Tampoco si el mes de emisión está cerrado: sus cargos
+    // y lo cobrado de ellos salen en el reporte de ese mes, que ya no cambia.
     Anular(idCondominio, data) {
         return objDao.transaccion(async function (t) {
+            // validarMesAbierto bloquea primero el condominio, como la emisión y el registro de un pago
+            let emision = await t.oneOrNone("SELECT TO_CHAR(fecha_emision, 'YYYY-MM-DD') AS fecha FROM cuota_extraordinaria "
+                + 'WHERE id_cuota_extraordinaria = $1 AND id_condominio = $2', [data.id_cuota_extraordinaria, idCondominio]);
+            await validarMesAbierto(t, idCondominio, emision && emision.fecha);
             // Mismo bloqueo que la aprobación de un plan de pagos: mientras se anula, ninguno de sus cargos pasa a un plan.
-            // Primero los departamentos y después la cuota, en el mismo orden que un pago con aporte voluntario
-            // (bloquea su departamento al aplicar el pago y después la cuota): así no se esperan uno al otro en círculo.
+            // Después del condominio, los departamentos y al final la cuota, en el mismo orden que un pago con aporte
+            // voluntario (bloquea su departamento al aplicar el pago y después la cuota): así no se esperan en círculo.
             await t.any('SELECT 1 FROM departamento WHERE id_condominio = $2 AND id_departamento IN '
                 + '(SELECT id_departamento FROM cargo WHERE id_cuota_extraordinaria = $1) ORDER BY id_departamento FOR NO KEY UPDATE',
                 [data.id_cuota_extraordinaria, idCondominio]);

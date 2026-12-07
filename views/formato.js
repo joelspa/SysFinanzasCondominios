@@ -59,9 +59,10 @@ export function formatoFecha(texto) {
     return Number(dia) + ' ' + MESES[mes - 1] + ' ' + anio;
 }
 
-// Fecha de hoy en formato 'YYYY-MM-DD' (hora local)
+// Fecha de hoy en Bolivia, en formato 'YYYY-MM-DD': el mismo "hoy" con el que el servidor valida las fechas
+// (utils/fecha.js), aunque el navegador tenga otra zona horaria
 export function hoy() {
-    return new Date().toLocaleDateString('en-CA');
+    return new Date().toLocaleDateString('en-CA', { timeZone: 'America/La_Paz' });
 }
 
 // Mes actual en formato 'YYYY-MM'

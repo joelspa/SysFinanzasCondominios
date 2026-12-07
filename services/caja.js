@@ -23,4 +23,11 @@ function origenDe(sentido, saldos) {
         : { nombre: 'el banco', disponible: Number(saldos.banco) };
 }
 
-module.exports = { SENTIDOS, calcularSaldos, origenDe };
+// Cuenta de la que sale el dinero ('efectivo' = la caja, 'banco'), para revisar que no quede en negativo:
+//   de un gasto (o de un pago que se anula), según su método de pago
+const cuentaDelMetodo = (metodoPago) => metodoPago === 'efectivo' ? 'efectivo' : 'banco';
+//   de un depósito o retiro que se registra (de su origen) o que se anula (de su destino)
+const cuentaDeOrigen = (sentido) => sentido === 'caja_a_banco' ? 'efectivo' : 'banco';
+const cuentaDeDestino = (sentido) => sentido === 'caja_a_banco' ? 'banco' : 'efectivo';
+
+module.exports = { SENTIDOS, calcularSaldos, origenDe, cuentaDelMetodo, cuentaDeOrigen, cuentaDeDestino };

@@ -95,4 +95,4 @@ async function cerrarPlan(t, plan, tipo, motivo, idUsuario) {
     await aplicar(t, plan.id_departamento);
 }
 
-module.exports = { MAXIMO_CUOTAS, sumarMesesFecha, armarCuotas, cerrarPlan };
+module.exports = { sumarMesesFecha, armarCuotas, cerrarPlan };

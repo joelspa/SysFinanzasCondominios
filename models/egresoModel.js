@@ -2,6 +2,7 @@ const dao = require('./dao');
 const cajaModel = require('./cajaModel');
 const { siguienteNumero } = require('../services/correlativo');
 const { validarMesAbierto } = require('../services/cierreMes');
+const { cuentaDelMetodo } = require('../services/caja');
 const objDao = new dao();
 const objCajaModel = new cajaModel();
 
@@ -57,7 +58,7 @@ class egresoModel {
             await validarMesAbierto(t, idCondominio, data.fecha);
             let nuevo = await t.one(sql, [idCondominio, numero, data.id_usuario, data.id_tipo_egreso, data.concepto, data.proveedor,
                 data.numero_documento, data.monto, data.fecha, data.metodo_pago, data.observacion]);
-            await objCajaModel.ComprobarSaldos(t, idCondominio, nuevo.fecha);
+            await objCajaModel.ComprobarSaldos(t, idCondominio, nuevo.fecha, cuentaDelMetodo(data.metodo_pago));
             return nuevo;
         });
     }

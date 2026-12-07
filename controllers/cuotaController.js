@@ -1,9 +1,8 @@
 const cuotaModel = require('../models/cuotaModel');
-const { responder, rechazar, leerMotivo, esMonto, esFechaFutura } = require('./respuesta');
+const { responder, rechazar, leerMotivo, esMonto, esFecha, esFechaFutura } = require('./respuesta');
 const objCuotaModel = new cuotaModel();
 
 const FORMAS_REPARTO = ['iguales', 'm2', 'fijo'];
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
 // Lista de ids de departamento sin repetidos; null si no es válida
 function leerDepartamentos(lista) {
@@ -40,7 +39,7 @@ module.exports = {
     },
     emitirCuota: (req, res) => {
         let b = req.body;
-        let motivo = String(b.motivo || '').trim();
+        let motivo = leerMotivo(b);
         let cargos = Array.isArray(b.cargos) ? b.cargos : [];
         if (motivo === '' || motivo.length > 150) {
             return rechazar(res, 'Escriba el motivo de la cuota (hasta 150 caracteres)');
@@ -48,7 +47,7 @@ module.exports = {
         if (!FORMAS_REPARTO.includes(b.forma_reparto)) {
             return rechazar(res, 'Elija la forma de reparto');
         }
-        if (!FECHA.test(b.fecha_emision || '') || !FECHA.test(b.fecha_limite || '')) {
+        if (!esFecha(b.fecha_emision) || !esFecha(b.fecha_limite)) {
             return rechazar(res, 'Indique la fecha de emisión y la fecha límite');
         }
         if (esFechaFutura(b.fecha_emision)) {

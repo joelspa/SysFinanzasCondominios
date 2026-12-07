@@ -1,10 +1,9 @@
 const planPagoModel = require('../models/planPagoModel');
-const { responder, rechazar, leerMotivo, esFechaFutura } = require('./respuesta');
+const { responder, rechazar, leerMotivo, esFecha, esFechaFutura } = require('./respuesta');
 const { hoy } = require('../utils/fecha');
 const { sumarMesesFecha } = require('../services/planPago');
 const objPlanPagoModel = new planPagoModel();
 
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const MESES_PRIMERA_CUOTA = 3;   // la primera cuota vence, a más tardar, 3 meses después de hoy
 
 // Cierres posibles de un plan activo (services/planPago.js)
@@ -15,7 +14,7 @@ function validarPlan(b) {
     if (!(Number(b.cuota_mensual) > 0)) {
         return 'Indique cuánto pagará de más cada mes (la cuota del plan)';
     }
-    if (!FECHA.test(b.fecha_primera_cuota || '') || b.fecha_primera_cuota < hoy()) {
+    if (!esFecha(b.fecha_primera_cuota) || b.fecha_primera_cuota < hoy()) {
         return 'La primera cuota del plan debe vencer hoy o una fecha futura';
     }
     if (b.fecha_primera_cuota > sumarMesesFecha(hoy(), MESES_PRIMERA_CUOTA)) {
@@ -30,7 +29,7 @@ module.exports = {
     },
     // Administrador o tesorero
     solicitarPlan: (req, res) => {
-        let motivo = String(req.body.motivo || '').trim();
+        let motivo = leerMotivo(req.body);
         let fecha = req.body.fecha_solicitud || hoy();
         if (!Number(req.body.id_departamento)) {
             return rechazar(res, 'Elija el departamento que pide el plan de pagos');
@@ -38,7 +37,7 @@ module.exports = {
         if (motivo === '') {
             return rechazar(res, 'Escriba el motivo de la solicitud');
         }
-        if (!FECHA.test(fecha) || esFechaFutura(fecha)) {
+        if (!esFecha(fecha) || esFechaFutura(fecha)) {
             return rechazar(res, 'La fecha de la solicitud no puede ser posterior a hoy');
         }
         responder(res, objPlanPagoModel.Solicitar(req.idCondominio, {

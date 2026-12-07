@@ -1,6 +1,6 @@
 const ingresoModel = require('../models/ingresoModel');
 const { MAX_MESES_ADELANTO, METODOS_PAGO } = require('../config/config');
-const { responder, rechazar, leerCampos, leerMotivo, esMonto, esFechaFutura } = require('./respuesta');
+const { responder, rechazar, leerCampos, leerMotivo, esMonto, esFecha, esFechaFutura } = require('./respuesta');
 const objIngresoModel = new ingresoModel();
 
 const CAMPOS = ['id_departamento', 'id_tipo_ingreso', 'concepto', 'monto', 'fecha', 'metodo_pago', 'aplica_deuda',
@@ -29,6 +29,9 @@ module.exports = {
         if (!METODOS_PAGO.includes(data.metodo_pago)) {
             return rechazar(res, 'Elija el método de pago');
         }
+        if (data.fecha && !esFecha(data.fecha)) {
+            return rechazar(res, 'La fecha del pago debe tener el formato AAAA-MM-DD');
+        }
         if (data.fecha && esFechaFutura(data.fecha)) {
             return rechazar(res, 'La fecha del pago no puede ser posterior a hoy');
         }
@@ -39,10 +42,11 @@ module.exports = {
         if (meses > 0 && !data.aplica_deuda) {
             return rechazar(res, 'Para adelantar meses el pago debe aplicarse a la deuda del departamento');
         }
-        // Qué hacer si sobra dinero: saldo a favor (por defecto) o aporte voluntario a una cuota en curso
-        let destino = req.body.destino_excedente === 'aporte_voluntario' ? 'aporte_voluntario' : 'saldo_favor';
+        // Qué hacer si sobra dinero: saldo a favor (por defecto) o aporte voluntario a una cuota en curso.
+        // Un pago que no se aplica a la deuda no tiene excedente: lo elegido antes en el formulario no cuenta.
+        let destino = req.body.destino_excedente === 'aporte_voluntario' && data.aplica_deuda ? 'aporte_voluntario' : 'saldo_favor';
         let idCuotaAporte = Number(req.body.id_cuota_aporte) || null;
-        if (destino === 'aporte_voluntario' && (!data.aplica_deuda || !idCuotaAporte)) {
+        if (destino === 'aporte_voluntario' && !idCuotaAporte) {
             return rechazar(res, 'Para donar el excedente como aporte voluntario, elija la cuota extraordinaria');
         }
         let nuevo = {

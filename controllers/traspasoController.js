@@ -1,5 +1,5 @@
 const traspasoModel = require('../models/traspasoModel');
-const { responder, rechazar, leerCampos, leerPersonaNueva, esFechaFutura } = require('./respuesta');
+const { responder, rechazar, leerCampos, leerPersonaNueva, esFecha, esFechaFutura } = require('./respuesta');
 const objTraspasoModel = new traspasoModel();
 
 const CAMPOS = ['id_departamento', 'id_propietario_nuevo', 'fecha', 'observacion'];
@@ -16,6 +16,9 @@ module.exports = {
         };
         if (!data.id_departamento || !(data.id_propietario_nuevo || data.persona_nueva) || !data.fecha) {
             return rechazar(res, 'Complete todos los campos obligatorios');
+        }
+        if (!esFecha(data.fecha)) {
+            return rechazar(res, 'La fecha del traspaso debe tener el formato AAAA-MM-DD');
         }
         if (esFechaFutura(data.fecha)) {
             return rechazar(res, 'La fecha del traspaso no puede ser posterior a hoy');

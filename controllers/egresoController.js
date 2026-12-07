@@ -1,6 +1,6 @@
 const egresoModel = require('../models/egresoModel');
 const { METODOS_PAGO } = require('../config/config');
-const { responder, rechazar, leerCampos, leerMotivo, esMonto, esFechaFutura } = require('./respuesta');
+const { responder, rechazar, leerCampos, leerMotivo, esMonto, esFecha, esFechaFutura } = require('./respuesta');
 const objEgresoModel = new egresoModel();
 
 const CAMPOS = ['id_tipo_egreso', 'concepto', 'proveedor', 'numero_documento', 'monto', 'fecha', 'metodo_pago', 'observacion'];
@@ -23,6 +23,9 @@ module.exports = {
         }
         if (!METODOS_PAGO.includes(data.metodo_pago)) {
             return rechazar(res, 'Elija el método de pago');
+        }
+        if (data.fecha && !esFecha(data.fecha)) {
+            return rechazar(res, 'La fecha del gasto debe tener el formato AAAA-MM-DD');
         }
         if (data.fecha && esFechaFutura(data.fecha)) {
             return rechazar(res, 'La fecha del gasto no puede ser posterior a hoy');
