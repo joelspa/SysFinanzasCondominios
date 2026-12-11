@@ -1,4 +1,4 @@
-const dao = require('../models/dao');
+const dao = require('../dao/dao');
 const objDao = new dao();
 
 // Qué condominios ve cada usuario: el administrador, todos; el tesorero, solo los que tiene asignados.

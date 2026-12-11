@@ -1,4 +1,4 @@
-const dao = require('./dao');
+const dao = require('../dao/dao');
 const { aplicar } = require('../services/aplicarPagos');
 const { centavos } = require('../services/reparto');
 const { armarCuotas, cerrarPlan } = require('../services/planPago');

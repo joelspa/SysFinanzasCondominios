@@ -72,7 +72,7 @@ export function mesActual() {
 
 // 'Jueves, 30 de octubre de 2026'
 export function fechaLarga() {
-    let texto = new Date().toLocaleDateString('es-BO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    let texto = new Date().toLocaleDateString('es-BO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/La_Paz' });
     return capitalizar(texto);
 }
 

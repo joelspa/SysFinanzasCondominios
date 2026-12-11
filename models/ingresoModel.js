@@ -1,4 +1,4 @@
-const dao = require('./dao');
+const dao = require('../dao/dao');
 const { aplicar } = require('../services/aplicarPagos');
 const { adelantarExpensas } = require('../services/expensas');
 const { validarDepartamento } = require('../services/condominio');
@@ -6,7 +6,7 @@ const { siguienteNumero } = require('../services/correlativo');
 const { validarMesAbierto } = require('../services/cierreMes');
 const { cuentaDelMetodo } = require('../services/caja');
 const { CONCEPTO_EXPENSAS } = require('../config/config');
-const { deudaHoy } = require('./deuda');
+const { deudaHoy } = require('../services/deuda');
 const cajaModel = require('./cajaModel');
 const objDao = new dao();
 const objCajaModel = new cajaModel();

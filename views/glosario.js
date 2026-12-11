@@ -4,7 +4,7 @@ import { UMBRALES_MOROSIDAD } from './logica/resumen';
 
 const { atencion, critico } = UMBRALES_MOROSIDAD;
 
-// Definiciones únicas de la deuda (las mismas de models/deuda.js)
+// Definiciones únicas de la deuda (las mismas de services/deuda.js)
 const DEUDA_HOY = {
     termino: 'Deuda de hoy',
     texto: 'Todo lo que los departamentos deben hoy, vencido o no, sin contar las cuotas de los meses que vienen de un plan de pagos.'

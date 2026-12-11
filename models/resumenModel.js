@@ -1,8 +1,8 @@
-const dao = require('./dao');
+const dao = require('../dao/dao');
 const { SQL_PERMITIDO } = require('../services/condominio');
 const { calcularSaldos } = require('../services/caja');
 const { CONCEPTO_EXPENSAS } = require('../config/config');
-const { sinCuotasFuturas } = require('./deuda');
+const { sinCuotasFuturas } = require('../services/deuda');
 const objDao = new dao();
 
 // Resumen ejecutivo: cómo están HOY todos los condominios que puede ver el usuario (el administrador, todos;
@@ -29,7 +29,7 @@ const contar = (desde, condicion) => '(SELECT COUNT(*) FROM ' + desde + ' WHERE 
 
 // Una fila por condominio. Los totales de caja (ingresos, egresos, en efectivo, depósitos y retiros) son los
 // mismos que usa la pantalla Caja y banco: services/caja.js calcula con ellos el disponible, la caja y el banco.
-//   por_cobrar: la deuda de hoy (models/deuda.js); en_mora: lo vencido
+//   por_cobrar: la deuda de hoy (services/deuda.js); en_mora: lo vencido
 //   mora_30 / mora_90 / mora_mas_90: lo vencido según hace cuánto venció (1 a 30, 31 a 90, más de 90 días)
 //   emitido_mes / cobrado_mes: cobranza de los cargos de este mes (lo que pasó a un plan se cobra en sus cuotas)
 //   sin_expensa: departamentos activos a los que todavía no se les emitió la expensa de este mes ($3 = concepto)

@@ -1,8 +1,8 @@
-const dao = require('./dao');
+const dao = require('../dao/dao');
 const traspasoModel = require('./traspasoModel');
 const planPagoModel = require('./planPagoModel');
 const { validarTipoDepartamento } = require('../services/condominio');
-const { deudaHoy } = require('./deuda');
+const { deudaHoy } = require('../services/deuda');
 const objDao = new dao();
 const objTraspasoModel = new traspasoModel();
 const objPlanPagoModel = new planPagoModel();
@@ -13,7 +13,7 @@ const SQL_HISTORIAL = 'EXISTS (SELECT 1 FROM residente r WHERE r.id_departamento
     + 'OR EXISTS (SELECT 1 FROM ingreso i WHERE i.id_departamento = v.id_departamento) '
     + 'OR EXISTS (SELECT 1 FROM traspaso tr WHERE tr.id_departamento = v.id_departamento)';
 
-// deuda_hoy: lo que debe sin contar las cuotas de su plan de pagos de los meses que vienen (models/deuda.js)
+// deuda_hoy: lo que debe sin contar las cuotas de su plan de pagos de los meses que vienen (services/deuda.js)
 // con_plan: tiene un plan de pagos activo
 const SQL_DEPARTAMENTOS = 'SELECT id_departamento, numero, piso, estado, id_tipo_departamento, metros_cuadrados, '
     + 'tipo_departamento, cuota_mensual, id_propietario, propietario, propietarios_activos, deuda, ' + deudaHoy('v') + ' AS deuda_hoy, saldo_favor, '
@@ -76,22 +76,28 @@ class departamentoModel {
         return objDao.insertar(sql, params);
     }
 
-    // Un departamento con deuda o con un plan de pagos activo no se marca como inactivo: su deuda dejaría
-    // de verse en la cobranza (primero se cobra o se cierra el plan)
+    // Transacción: un departamento con deuda o con un plan de pagos activo no se marca como inactivo: su deuda
+    // dejaría de verse en la cobranza (primero se cobra o se cierra el plan)
     async ActualizarDepartamento(idCondominio, data) {
         await validarTipoDepartamento(idCondominio, data.id_tipo_departamento);
-        if (data.estado === 'inactivo') {
-            let actual = await objDao.obtenerUno(SQL_UNO, [data.id_departamento, idCondominio]);
-            if (actual && actual.estado === 'activo' && (Number(actual.deuda) > 0 || actual.con_plan)) {
-                throw new Error('No se puede marcar como inactivo: el departamento tiene '
-                    + (actual.con_plan ? 'un plan de pagos activo' : 'una deuda de Bs ' + Number(actual.deuda).toFixed(2)));
-            }
-        }
         let sql = 'UPDATE departamento SET numero = $1, piso = $2, estado = $3, '
             + 'id_tipo_departamento = $4, metros_cuadrados = $5 WHERE id_departamento = $6 AND id_condominio = $7';
         let params = [data.numero, data.piso, data.estado, data.id_tipo_departamento,
             data.metros_cuadrados, data.id_departamento, idCondominio];
-        return objDao.ejecutar(sql, params);
+        return objDao.transaccion(async function (t) {
+            // Bloquea el departamento (el mismo bloqueo que la emisión de expensas y la aplicación de pagos):
+            // mientras se revisa su deuda, no se le emite un cargo nuevo
+            await t.any('SELECT 1 FROM departamento WHERE id_departamento = $1 AND id_condominio = $2 FOR NO KEY UPDATE',
+                [data.id_departamento, idCondominio]);
+            if (data.estado === 'inactivo') {
+                let actual = await t.oneOrNone(SQL_UNO, [data.id_departamento, idCondominio]);
+                if (actual && actual.estado === 'activo' && (Number(actual.deuda) > 0 || actual.con_plan)) {
+                    throw new Error('No se puede marcar como inactivo: el departamento tiene '
+                        + (actual.con_plan ? 'un plan de pagos activo' : 'una deuda de Bs ' + Number(actual.deuda).toFixed(2)));
+                }
+            }
+            await t.none(sql, params);
+        });
     }
 
     // Un departamento con historial no se elimina: se marca como inactivo

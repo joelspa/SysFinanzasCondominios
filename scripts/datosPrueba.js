@@ -199,6 +199,19 @@ async function cargarMovimientos(datos, condominio, ids) {
             destino_excedente: 'saldo_favor', id_cuota_aporte: null, ...extra
         });
     };
+    // Registra un gasto como lo haría el tesorero: si en la cuenta de la que sale (la caja si es en efectivo; si no,
+    // el banco) no alcanza, antes pasa lo que falta desde la otra cuenta (un depósito o un retiro, en múltiplos de
+    // Bs 10). Así ninguna cuenta queda en negativo, como exige la aplicación, sea cual sea el día en que se carguen los datos.
+    const gastar = async (gasto) => {
+        let saldos = await cajaModel.ObtenerSaldos(C);
+        let enEfectivo = gasto.metodo_pago === 'efectivo';
+        let falta = Number(gasto.monto) - Number(enEfectivo ? saldos.efectivo : saldos.banco);
+        if (falta > 0) {
+            await cajaModel.GuardarMovimiento(C, { id_usuario: usuario, sentido: enEfectivo ? 'banco_a_caja' : 'caja_a_banco',
+                monto: Math.ceil(falta / 10) * 10, fecha: gasto.fecha, observacion: (enEfectivo ? 'Retiro' : 'Depósito') + ' para pagar: ' + gasto.concepto });
+        }
+        return egresoModel.GuardarEgreso(C, gasto);
+    };
 
     MESES.forEach((periodo, m) => {
         let ultimos = CANTIDAD_MESES - m;   // 1 = mes actual, 2 = el anterior...
@@ -246,7 +259,7 @@ async function cargarMovimientos(datos, condominio, ids) {
 
         // Gastos fijos del mes y gastos extraordinarios
         for (let [tipo, concepto, proveedor, monto, dia, metodo] of datos.gastos) {
-            agregar(fecha(periodo, dia), 3, (d) => egresoModel.GuardarEgreso(C, {
+            agregar(fecha(periodo, dia), 3, (d) => gastar({
                 id_usuario: usuario, id_tipo_egreso: ids.tiposGasto[tipo], concepto: concepto + ' de ' + nombreMes(periodo), proveedor,
                 numero_documento: tipo === 'Sueldos' ? null : 'F-' + entre(1000, 99999), monto: tipo === 'Sueldos' ? monto : variar(monto, 12),
                 fecha: d, metodo_pago: metodo, observacion: null
@@ -254,7 +267,7 @@ async function cargarMovimientos(datos, condominio, ids) {
         }
         for (let [mes, tipo, concepto, proveedor, monto, metodo] of datos.extras) {
             if (periodo === hace(mes)) {
-                agregar(fecha(periodo, 28), 3, (d) => egresoModel.GuardarEgreso(C, {
+                agregar(fecha(periodo, 28), 3, (d) => gastar({
                     id_usuario: usuario, id_tipo_egreso: ids.tiposGasto[tipo], concepto, proveedor, numero_documento: 'F-' + entre(1000, 99999),
                     monto, fecha: d, metodo_pago: metodo, observacion: null
                 }));
@@ -308,7 +321,7 @@ async function cargarMovimientos(datos, condominio, ids) {
         });
         // Un gasto registrado dos veces: se anula
         agregar(fecha(hace(1), 9), 5, async (d) => {
-            let gasto = await egresoModel.GuardarEgreso(C, { id_usuario: usuario, id_tipo_egreso: ids.tiposGasto.Mantenimiento,
+            let gasto = await gastar({ id_usuario: usuario, id_tipo_egreso: ids.tiposGasto.Mantenimiento,
                 concepto: 'Compra de focos LED', proveedor: 'Ferretería Bolivia', numero_documento: 'F-5531', monto: 240, fecha: d,
                 metodo_pago: 'efectivo', observacion: null });
             await egresoModel.AnularEgreso(C, { id_egreso: gasto.id_egreso, motivo: 'Factura registrada dos veces', id_usuario: usuario });

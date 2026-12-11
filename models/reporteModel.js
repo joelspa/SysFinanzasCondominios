@@ -1,4 +1,4 @@
-const dao = require('./dao');
+const dao = require('../dao/dao');
 const cajaModel = require('./cajaModel');
 const { rangoDelMes } = require('../utils/periodo');
 const { hoy } = require('../utils/fecha');

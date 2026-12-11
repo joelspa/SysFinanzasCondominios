@@ -1,4 +1,4 @@
-const dao = require('./dao');
+const dao = require('../dao/dao');
 const { personaDelCondominio } = require('../services/persona');
 const objDao = new dao();
 

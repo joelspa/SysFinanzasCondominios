@@ -1,4 +1,4 @@
-const dao = require('./dao');
+const dao = require('../dao/dao');
 const objDao = new dao();
 
 // Rendimiento del negocio (solo el administrador): ingresos, gastos y cobranza de TODOS los condominios en

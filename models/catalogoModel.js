@@ -1,4 +1,4 @@
-const dao = require('./dao');
+const dao = require('../dao/dao');
 const objDao = new dao();
 
 // Modelo genérico para los catálogos de config/catalogos.js.

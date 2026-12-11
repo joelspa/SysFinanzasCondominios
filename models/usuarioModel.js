@@ -1,4 +1,4 @@
-const dao = require('./dao');
+const dao = require('../dao/dao');
 const { cifrar } = require('../utils/contrasena');
 const objDao = new dao();
 

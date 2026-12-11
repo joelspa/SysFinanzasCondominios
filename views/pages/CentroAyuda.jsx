@@ -4,7 +4,7 @@ import { GLOSARIO } from '../glosario';
 import { tieneGuia } from '../guias';
 import { RUTAS_ADMIN } from '../opciones';
 
-// El trabajo en el mismo orden que el diagrama docs/flujo-de-uso.drawio
+// Las etapas del trabajo, en el orden en que se hacen: de la puesta en marcha al cierre del mes
 //   ruta: pantalla a la que lleva «Ir» (puede traer la pestaña, ej. '/configuracion#condominios')
 const ETAPAS = [
     {

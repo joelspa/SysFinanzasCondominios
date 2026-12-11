@@ -81,12 +81,9 @@ En la carpeta [docs](docs) están los diagramas, como archivo de draw.io (se abr
 
 | Diagrama | Qué muestra |
 |---|---|
-| [Flujo de uso](docs/flujo-de-uso.png) ([.drawio](docs/flujo-de-uso.drawio)) | Cómo se usa el sistema, paso a paso y sin términos técnicos |
 | [Diagrama entidad-relación](docs/diagrama-er.png) ([.drawio](docs/diagrama-er.drawio)) | Las tablas de la base de datos, sus columnas y cómo se relacionan |
 | [Transacciones del plan de pagos](docs/diagrama-transacciones.png) ([.drawio](docs/diagrama-transacciones.drawio), [página interactiva](docs/diagrama-transacciones.html)) | Por qué aprobar un plan es transaccional: todo o nada (COMMIT o ROLLBACK), bloqueos cuando dos personas actúan a la vez, ACID y las pruebas que lo demuestran |
 | [Tablas del plan de pagos](docs/diagrama-er-plan-pagos.png) ([.drawio](docs/diagrama-er-plan-pagos.drawio)) | Las 7 tablas de la aprobación de un plan: cuáles se bloquean, cuáles se escriben juntas y por qué cumple ACID |
-
-![Flujo de uso del sistema](docs/flujo-de-uso.png)
 
 ---
 
@@ -237,8 +234,9 @@ config/        conexión a la base (db.js, pg-promise), sesiones y valores gener
 middlewares/   sesión iniciada y permisos (requiereSesion, soloAdmin)
 routers/       rutas de la API (/api/...): qué URL llama a qué controlador
 controllers/   validan los datos de la petición y responden (respuesta.js)
-services/      reglas del negocio que usan varios modelos (aplicar pagos, caja, cierre de mes, plan de pagos)
-models/        consultas SQL y transacciones; dao.js es el único que habla con la base
+services/      reglas del negocio que usan varios modelos (aplicar pagos, caja, cierre de mes, deuda, plan de pagos)
+models/        un modelo por entidad (xxxModel.js): sus consultas SQL y transacciones
+dao/           dao.js: el único que habla con la base (consultas y transacciones con pg-promise)
 utils/         funciones pequeñas sin reglas de negocio (fecha de hoy, períodos, contraseñas)
 views/         aplicación React (ver abajo)
 public/        CSS, íconos y el app.js compilado (lo genera npm run build)
@@ -261,14 +259,14 @@ views/pages/PlanesPago.jsx          crud.ejecutar('/api/plan-pago/aprobarSolicit
   → models/planPagoModel.js         objDao.transaccion(async (t) => { ...consultas con t... })
       usa services/planPago.js      armarCuotas, cerrarPlan
       y services/aplicarPagos.js    aplicar(t, idDepartamento)
-  → models/dao.js                   db.tx de pg-promise: BEGIN, las consultas, COMMIT (o ROLLBACK si algo falla)
+  → dao/dao.js                      db.tx de pg-promise: BEGIN, las consultas, COMMIT (o ROLLBACK si algo falla)
 ```
 
 Dónde va cada cosa:
 
 - **Validar datos de la petición** (campos vacíos, formatos, montos): en el controlador, con las funciones de `controllers/respuesta.js` (`leerCampos`, `esMonto`, `esFecha`, `esFechaFutura`...). Si algo no es válido, `rechazar(res, 'mensaje')` y no se llama al modelo.
 - **Reglas del negocio** que usan varios modelos: en `services/`. Si la regla es de un solo modelo, puede quedar en ese modelo.
-- **Consultas SQL**: solo en `models/`, siempre con parámetros (`$1`, `$2`...), nunca concatenando datos del usuario.
+- **Consultas SQL**: en `models/` (y en `services/` cuando una regla compartida las necesita), siempre con parámetros (`$1`, `$2`...), nunca concatenando datos del usuario. Se ejecutan con `dao/dao.js` o, dentro de una transacción, con su `t`.
 - **Operaciones que cambian varias tablas**: dentro de `objDao.transaccion(async function (t) { ... })`, usando `t` en todas sus consultas. Si se lanza un error (`throw new Error('mensaje para el usuario')`), pg-promise deshace todo.
 - **Errores**: el modelo lanza `new Error('...')` con un texto para el usuario. `responder` lo envía, y traduce los errores de PostgreSQL con `controllers/mensajeError.js`.
 - **Respuesta de la API**: siempre `{ Success, Data }` o `{ Success: false, Mensaje }`.
@@ -289,8 +287,6 @@ opciones.js    valores fijos de los formularios (coinciden con los CHECK de sche
 ```
 
 Lo de `views/logica` solo sirve para mostrar el resultado antes de guardar: el servidor vuelve a aplicar las reglas y su resultado es el que vale.
-
-Las reglas visuales del sistema están en [DESIGN.md](DESIGN.md).
 
 ---
 

@@ -1,4 +1,4 @@
-const dao = require('./dao');
+const dao = require('../dao/dao');
 const { calcularSaldos, origenDe, cuentaDeOrigen, cuentaDeDestino } = require('../services/caja');
 const { validarMesAbierto } = require('../services/cierreMes');
 const objDao = new dao();

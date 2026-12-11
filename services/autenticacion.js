@@ -6,11 +6,15 @@ const objCondominioModel = new condominioModel();
 
 // Reglas del inicio de sesión y del cambio de contraseña.
 
+// Huella con el formato de utils/contrasena.js que no coincide con ninguna contraseña. Se compara contra ella
+// cuando el correo no existe, para que la respuesta tarde lo mismo que con un correo existente.
+const HUELLA_FALSA = 'scrypt$' + '0'.repeat(32) + '$' + '0'.repeat(128);
+
 // Comprueba el correo y la contraseña. Devuelve los datos del usuario (sin la huella de la contraseña).
-// El mensaje es el mismo si falla el correo o la contraseña: no revela qué correos existen.
+// El mensaje y el tiempo de respuesta son los mismos si falla el correo o la contraseña: no revela qué correos existen.
 async function autenticar(correo, contrasena) {
     let usuario = await objUsuarioModel.ObtenerPorCorreo(correo);
-    let coincide = usuario ? await verificar(contrasena, usuario.password_hash) : false;
+    let coincide = await verificar(contrasena, usuario ? usuario.password_hash : HUELLA_FALSA) && usuario !== null;
     if (!coincide) {
         throw new Error('El correo o la contraseña no son correctos');
     }

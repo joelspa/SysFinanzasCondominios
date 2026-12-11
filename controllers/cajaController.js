@@ -1,6 +1,6 @@
 const cajaModel = require('../models/cajaModel');
 const { SENTIDOS } = require('../services/caja');
-const { responder, rechazar, leerCampos, leerMotivo, esFecha, esFechaFutura } = require('./respuesta');
+const { responder, rechazar, leerCampos, leerMotivo, esMonto, esFecha, esFechaFutura } = require('./respuesta');
 const objCajaModel = new cajaModel();
 
 const CAMPOS = ['sentido', 'monto', 'fecha', 'observacion'];
@@ -14,8 +14,8 @@ module.exports = {
         if (!SENTIDOS.includes(data.sentido)) {
             return rechazar(res, 'Indique si es un depósito al banco o un retiro del banco');
         }
-        if (!(Number(data.monto) > 0)) {
-            return rechazar(res, 'Escriba el monto que se movió');
+        if (!esMonto(data.monto)) {
+            return rechazar(res, 'El monto debe ser mayor que 0 y con a lo sumo 2 decimales');
         }
         if (!data.fecha || !esFecha(data.fecha)) {
             return rechazar(res, 'Indique la fecha del movimiento (AAAA-MM-DD)');

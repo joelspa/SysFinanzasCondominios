@@ -1,4 +1,4 @@
-const dao = require('./dao');
+const dao = require('../dao/dao');
 const { aplicar } = require('../services/aplicarPagos');
 const { generarExpensas } = require('../services/expensas');
 const { validarDepartamento } = require('../services/condominio');
@@ -94,7 +94,7 @@ class cargoModel {
             let cargo = await t.oneOrNone('SELECT id_departamento, pagado, tipo, en_plan FROM v_cargo WHERE id_cargo = $1 AND ' + delCondominio('$2'),
                 [data.id_cargo, idCondominio]);
             if (!cargo) {
-                return;
+                throw new Error('El cargo no existe');
             }
             if (motivoBloqueo(cargo)) {
                 throw new Error(motivoBloqueo(cargo));

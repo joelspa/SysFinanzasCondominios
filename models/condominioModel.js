@@ -1,4 +1,4 @@
-const dao = require('./dao');
+const dao = require('../dao/dao');
 const { SQL_PERMITIDO } = require('../services/condominio');
 const objDao = new dao();
 

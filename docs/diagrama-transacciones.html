@@ -1,5 +1,4 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><title>Plan de pagos transaccional</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -263,7 +262,7 @@ Aprobar(idCondominio, data) {
         <h3>La clave: todas las consultas usan <code>t</code></h3>
         <p class="muted">Dentro de la transacción, cada consulta se hace con <code>t</code>, la conexión de esa transacción. Una consulta hecha con <code>db</code> quedaría fuera y no se desharía con el ROLLBACK.</p>
         <ul class="donde">
-          <li><code>models/dao.js</code>transaccion(): envuelve db.tx (BEGIN, COMMIT, ROLLBACK)</li>
+          <li><code>dao/dao.js</code>transaccion(): envuelve db.tx (BEGIN, COMMIT, ROLLBACK)</li>
           <li><code>models/planPagoModel.js</code>Solicitar, VistaPrevia, Aprobar, Rechazar y Cerrar</li>
           <li><code>services/planPago.js</code>cómo se arman las cuotas y cómo se cierra un plan</li>
           <li><code>services/aplicarPagos.js</code>aplica los pagos a la deuda más antigua; bloquea el mismo departamento</li>

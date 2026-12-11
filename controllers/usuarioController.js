@@ -9,7 +9,7 @@ const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Ids de los condominios marcados en el formulario (lista vacía si no vino ninguno)
 function leerCondominios(body) {
     let lista = Array.isArray(body.condominios) ? body.condominios : [];
-    return lista.map(Number).filter(Number.isInteger);
+    return [...new Set(lista.map(Number).filter(Number.isInteger))];
 }
 
 module.exports = {
@@ -18,13 +18,13 @@ module.exports = {
     },
     guardarUsuario: (req, res) => {
         let data = {
-            id_usuario: req.body.id_usuario, ...leerCampos(req.body, CAMPOS), contrasena: req.body.contrasena || '',
+            id_usuario: req.body.id_usuario, ...leerCampos(req.body, CAMPOS), contrasena: String(req.body.contrasena || ''),
             condominios: leerCondominios(req.body)
         };
         let esNuevo = data.id_usuario == 0;
         // El correo se guarda siempre en minúsculas: Ana@x.com y ana@x.com son el mismo correo
         if (data.correo) {
-            data.correo = data.correo.trim().toLowerCase();
+            data.correo = String(data.correo).trim().toLowerCase();
         }
         if (data.correo && !CORREO.test(data.correo)) {
             return rechazar(res, 'El correo electrónico no es válido');

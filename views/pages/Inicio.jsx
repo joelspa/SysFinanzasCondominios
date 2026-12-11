@@ -112,7 +112,7 @@ export default function Inicio({ usuario }) {
         .map((c) => c.id_departamento));
     const sinExpensa = activos.filter((d) => !conExpensa.has(d.id_departamento)).length;
 
-    // Los departamentos que más deben hoy (deuda_hoy viene del servidor: models/deuda.js)
+    // Los departamentos que más deben hoy (deuda_hoy viene del servidor: services/deuda.js)
     const morosos = listaDepartamentos
         .map((d) => ({ ...d, deuda: Number(d.deuda_hoy) }))
         .filter((d) => d.deuda > 0)

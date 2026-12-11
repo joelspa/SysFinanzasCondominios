@@ -1,4 +1,4 @@
-const dao = require('./dao');
+const dao = require('../dao/dao');
 const cajaModel = require('./cajaModel');
 const { siguienteNumero } = require('../services/correlativo');
 const { validarMesAbierto } = require('../services/cierreMes');

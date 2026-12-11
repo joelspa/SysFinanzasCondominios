@@ -1,4 +1,4 @@
-const dao = require('./dao');
+const dao = require('../dao/dao');
 const { aplicar } = require('../services/aplicarPagos');
 const { centavos, repartir, pesosDe } = require('../services/reparto');
 const { validarMesAbierto } = require('../services/cierreMes');
@@ -206,6 +206,9 @@ class cuotaModel {
     // Los planes de pago activos no lo impiden: sus cuotas se siguen cobrando mes a mes.
     Cerrar(idCondominio, data) {
         return objDao.transaccion(async function (t) {
+            // Primero el condominio, como al registrar o anular un pago: si a la vez se anula un pago que cubría
+            // esta cuota, uno espera al otro (no queda cerrada con un pago anulado después de revisarla)
+            await t.one('SELECT id_condominio FROM condominio WHERE id_condominio = $1 FOR NO KEY UPDATE', [idCondominio]);
             let cuota = await t.oneOrNone('SELECT estado FROM cuota_extraordinaria WHERE id_cuota_extraordinaria = $1 '
                 + 'AND id_condominio = $2 FOR UPDATE', [data.id_cuota_extraordinaria, idCondominio]);
             if (!cuota) {
