@@ -189,7 +189,9 @@ CREATE TABLE solicitud_plan_pago (
     CONSTRAINT solicitud_plan_pago_departamento_condominio_fkey FOREIGN KEY (id_departamento, id_condominio)
         REFERENCES departamento (id_departamento, id_condominio)
 );
--- Un departamento no puede tener dos solicitudes pendientes a la vez
+-- ACID6 (Consistencia): reglas que la base revisa en cada escritura de la transacción del plan de pagos
+-- (models/planPagoModel.js). Si una no se cumple, la escritura falla y pg-promise hace ROLLBACK.
+-- ACID6: un departamento no puede tener dos solicitudes pendientes a la vez
 CREATE UNIQUE INDEX solicitud_plan_pago_pendiente ON solicitud_plan_pago (id_departamento) WHERE estado = 'pendiente';
 
 -- Se crea al aprobar una solicitud, en la misma transacción que sus cuotas. El saldo y el estado
@@ -201,19 +203,19 @@ CREATE UNIQUE INDEX solicitud_plan_pago_pendiente ON solicitud_plan_pago (id_dep
 CREATE TABLE plan_pago (
     id_plan_pago        INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_condominio       INT NOT NULL REFERENCES condominio(id_condominio),
-    id_solicitud        INT NOT NULL UNIQUE REFERENCES solicitud_plan_pago(id_solicitud),   -- una solicitud, un plan
+    id_solicitud        INT NOT NULL UNIQUE REFERENCES solicitud_plan_pago(id_solicitud),   -- ACID6: una solicitud, un plan
     id_departamento     INT NOT NULL REFERENCES departamento(id_departamento),
     id_persona          INT NOT NULL REFERENCES persona(id_persona),          -- propietario al aprobarlo
     monto               DECIMAL(18,2) NOT NULL CHECK (monto > 0),             -- deuda atrasada que pasó al plan
     cuota_mensual       DECIMAL(18,2) NOT NULL CHECK (cuota_mensual > 0),     -- lo que paga de más cada mes
-    cuotas              INT NOT NULL CHECK (cuotas BETWEEN 1 AND 60),
+    cuotas              INT NOT NULL CHECK (cuotas BETWEEN 1 AND 60),         -- ACID6: de 1 a 60 cuotas
     fecha_primera_cuota DATE NOT NULL,
     fecha_registro      TIMESTAMP NOT NULL DEFAULT now(),
     estado_cierre       VARCHAR(15) CONSTRAINT plan_pago_estado_cierre_check CHECK (estado_cierre IN ('anulado', 'incumplido')),
     fecha_cierre        TIMESTAMP,
     cerrado_por         INT CONSTRAINT plan_pago_cerrado_por_fkey REFERENCES usuario(id_usuario),
     motivo_cierre       VARCHAR(200),
-    CHECK (cuota_mensual <= monto),
+    CHECK (cuota_mensual <= monto),                                           -- ACID6: la cuota no supera la deuda
     CONSTRAINT plan_pago_cierre_check
         CHECK (estado_cierre IS NULL OR (fecha_cierre IS NOT NULL AND cerrado_por IS NOT NULL AND motivo_cierre IS NOT NULL)),
     CONSTRAINT plan_pago_departamento_condominio_fkey FOREIGN KEY (id_departamento, id_condominio)
@@ -263,9 +265,9 @@ CREATE TABLE plan_pago_cargo (
     id_plan_pago       INT NOT NULL REFERENCES plan_pago(id_plan_pago),
     id_cargo           INT NOT NULL REFERENCES cargo(id_cargo),
     monto              DECIMAL(18,2) NOT NULL CHECK (monto > 0),
-    UNIQUE (id_plan_pago, id_cargo),
+    UNIQUE (id_plan_pago, id_cargo),                -- ACID6: un cargo entra una sola vez a cada plan
     devuelto           DECIMAL(18,2) NOT NULL DEFAULT 0
-                       CONSTRAINT plan_pago_cargo_devuelto_check CHECK (devuelto >= 0 AND devuelto <= monto)
+                       CONSTRAINT plan_pago_cargo_devuelto_check CHECK (devuelto >= 0 AND devuelto <= monto)   -- ACID6: no se devuelve más de lo que entró
 );
 CREATE INDEX idx_plan_pago_cargo_cargo ON plan_pago_cargo (id_cargo);
 

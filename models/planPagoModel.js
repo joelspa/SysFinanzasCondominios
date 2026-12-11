@@ -149,10 +149,13 @@ class planPagoModel {
 
     // Transacción: aprueba la solicitud y aplica el plan (pasos a y b de arriba)
     //   data: { id_solicitud, numero_acta, cuota_mensual, fecha_primera_cuota, id_usuario }
+    // Recorrido ACID (buscar «ACID»): ACID1 dao.transaccion · ACID2 BEGIN · ACID3 bloqueos · ACID4 verificación ·
+    // ACID5 escrituras · ACID6 reglas de la base · ACID7 saldo a favor · ACID8 COMMIT · ACID9 cierre de un plan
     Aprobar(idCondominio, data) {
+        // ACID2 (Atomicidad): empieza la transacción (BEGIN). Todas las consultas de abajo usan «t»: la misma conexión
         return objDao.transaccion(async function (t) {
-            // Bloqueos: la solicitud (nadie la aprueba dos veces) y el departamento (mientras tanto no se le aplica
-            // ningún pago: services/aplicarPagos.js espera este mismo bloqueo)
+            // ACID3 (Aislamiento): bloqueos hasta el COMMIT. La solicitud (nadie la aprueba dos veces) y el departamento
+            // (mientras tanto no se le aplica ningún pago: services/aplicarPagos.js espera este mismo bloqueo)
             let fila = await t.oneOrNone('SELECT id_departamento FROM solicitud_plan_pago WHERE id_solicitud = $1 AND id_condominio = $2 FOR UPDATE',
                 [data.id_solicitud, idCondominio]);
             if (!fila) {
@@ -163,6 +166,8 @@ class planPagoModel {
             // pasa también las cuotas del plan al nuevo propietario
             await t.any("SELECT 1 FROM residente WHERE id_departamento = $1 AND estado = 'activo' FOR UPDATE", [fila.id_departamento]);
 
+            // ACID4 (Consistencia): con las filas ya bloqueadas se verifican las reglas (sigue pendiente, no tiene otro
+            // plan, tiene deuda vencida, máximo 60 cuotas, tiene propietario). Si una no se cumple: throw → ROLLBACK
             let plan = await calcularPlan(t, idCondominio, data.id_solicitud, data);
             let s = plan.solicitud;
             let duenio = await t.oneOrNone('SELECT id_propietario FROM v_departamento WHERE id_departamento = $1', [s.id_departamento]);
@@ -170,6 +175,9 @@ class planPagoModel {
                 throw new Error('El departamento ya no tiene propietario: no se puede aprobar el plan');
             }
 
+            // ACID5 (Atomicidad): se escribe en las tablas, todas con la misma «t»: solicitud_plan_pago, plan_pago,
+            // plan_pago_cargo y cargo (ingreso_cargo en ACID7). Si falla cualquiera, no queda guardada ninguna.
+            // ACID6 (Consistencia): en cada escritura la base revisa sus reglas (UNIQUE, CHECK: database/schema.sql)
             await t.none("UPDATE solicitud_plan_pago SET estado = 'aprobada', resuelta_por = $2, fecha_resolucion = now(), numero_acta = $3 "
                 + 'WHERE id_solicitud = $1', [s.id_solicitud, data.id_usuario, data.numero_acta]);
 
@@ -191,15 +199,20 @@ class planPagoModel {
                 await t.none(sqlCargo, [s.id_departamento, duenio.id_propietario, concepto, c.vencimiento.slice(0, 7) + '-01', c.monto,
                     c.vencimiento, idPlan]);
             }
-            // Si el departamento tiene saldo a favor, se aplica a las cuotas (como en cualquier cargo nuevo)
+            // ACID7 (Atomicidad y Aislamiento): si el departamento tiene saldo a favor, se aplica a las cuotas con la misma
+            // «t» (escribe ingreso_cargo). aplicar() pide el mismo bloqueo del departamento que un pago: si llega uno a la vez, espera
             await aplicar(t, s.id_departamento);
 
+            // ACID8 (Durabilidad): la función terminó bien → pg-promise envía COMMIT. Desde aquí los demás ven el plan
+            // y ya no se pierde
             return { id_plan_pago: idPlan, cuotas: plan.cuotas.length };
         });
     }
 
     // Transacción: cierra un plan activo antes de terminar ('anulado' o 'incumplido', ver services/planPago.js)
     //   data: { id_plan_pago, tipo, motivo, id_usuario }
+    // ACID9: otra transacción con los mismos pasos: bloquea el plan y el departamento, cerrarPlan() verifica y escribe
+    // con la misma «t» (services/planPago.js) y termina con COMMIT, o con ROLLBACK si algo falla
     Cerrar(idCondominio, data) {
         return objDao.transaccion(async function (t) {
             // Bloqueos: el plan (nadie lo cierra dos veces) y el departamento (mientras tanto no se le aplica ningún pago)

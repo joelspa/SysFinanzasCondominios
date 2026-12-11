@@ -56,6 +56,7 @@ const SQL_PAGOS_DEL_PLAN = 'SELECT COUNT(*)::int AS pagos FROM ingreso_cargo ic 
 //                 antiguo). Las cuotas con un pago parcial siguen cobrándose: así ningún cargo anulado tiene
 //                 pagos y, si después se anula un recibo, no se pierde dinero.
 //   plan: la fila de v_plan_pago, ya bloqueada por quien llama
+// ACID9: se ejecuta dentro de la transacción de planPagoModel.Cerrar; todas sus consultas usan esa «t»
 async function cerrarPlan(t, plan, tipo, motivo, idUsuario) {
     if (plan.estado !== 'activo') {
         throw new Error('Solo se puede cerrar un plan activo (este está ' + plan.estado + ')');
